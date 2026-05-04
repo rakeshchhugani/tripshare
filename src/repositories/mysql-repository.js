@@ -669,5 +669,6 @@ export function createMysqlRepository(config) {
       }));
     },
 
+    pool,
   };
 }

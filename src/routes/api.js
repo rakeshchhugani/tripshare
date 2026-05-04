@@ -13,16 +13,20 @@ export function createApiRouter(service, sessions) {
   // SSE registry: tripId (string) → Set of active response objects
   const tripSseClients = new Map();
 
-  function requireAuth(req, res, next) {
-    const token = getBearerToken(req);
-    const session = sessions.resolve(token);
-    if (!session) {
-      res.status(401).json({ message: 'Authentication required' });
-      return;
+  async function requireAuth(req, res, next) {
+    try {
+      const token = getBearerToken(req);
+      const session = await sessions.resolve(token);
+      if (!session) {
+        res.status(401).json({ message: 'Authentication required' });
+        return;
+      }
+      req.auth = session;
+      req.token = token;
+      next();
+    } catch (err) {
+      next(err);
     }
-    req.auth = session;
-    req.token = token;
-    next();
   }
 
   router.get('/health', (_req, res) => {
@@ -262,7 +266,7 @@ export function createApiRouter(service, sessions) {
         res.status(401).json({ message: 'Invalid email or password' });
         return;
       }
-      const token = sessions.create(user.id);
+      const token = await sessions.create(user.id);
       res.json({ token, user });
     } catch (error) {
       next(error);
@@ -272,7 +276,7 @@ export function createApiRouter(service, sessions) {
   router.post('/auth/register', async (req, res, next) => {
     try {
       const user = await service.register(req.body);
-      const token = sessions.create(user.id);
+      const token = await sessions.create(user.id);
       // Send verification email (non-blocking — don't fail registration if email fails)
       service.createEmailVerificationToken(user.id).then((result) => {
         if (result) {
@@ -295,7 +299,7 @@ export function createApiRouter(service, sessions) {
   });
 
   router.post('/auth/logout', requireAuth, async (req, res) => {
-    sessions.revoke(req.token);
+    await sessions.revoke(req.token);
     res.json({ success: true });
   });
 

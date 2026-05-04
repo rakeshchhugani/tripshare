@@ -5,12 +5,14 @@ import { mockRepository } from './repositories/mock-repository.js';
 import { createMysqlRepository } from './repositories/mysql-repository.js';
 import { createApiRouter } from './routes/api.js';
 import { createTripshareService } from './services/tripshare-service.js';
-import { createSessionStore } from './utils/auth.js';
+import { createDbSessionStore, createSessionStore } from './utils/auth.js';
 import { errorHandler } from './utils/error-handler.js';
 
 const repository = env.useMockData ? mockRepository : createMysqlRepository(env.mysql);
 const service = createTripshareService(repository);
-const sessions = createSessionStore();
+const sessions = (!env.useMockData && repository.pool)
+  ? createDbSessionStore(repository.pool)
+  : createSessionStore();
 
 const app = express();
 
