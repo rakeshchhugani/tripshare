@@ -1,13 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <!-- Profile view (signed in) -->
     <section class="container section" *ngIf="auth.isAuthenticated(); else authTpl">
@@ -113,6 +113,7 @@ import { AuthService } from '../services/auth.service';
               <span *ngIf="signingIn()" class="btn-spinner"></span>
               {{ signingIn() ? 'Signing in...' : 'Sign in' }}
             </button>
+            <p class="forgot-link"><a routerLink="/forgot-password">Forgot your password?</a></p>
           </form>
 
           <!-- Register form -->
@@ -242,6 +243,9 @@ import { AuthService } from '../services/auth.service';
     @keyframes spin { to { transform:rotate(360deg); } }
     .btn-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:6px; }
     button:disabled { opacity:.65; cursor:not-allowed; }
+    .forgot-link { margin:4px 0 0; text-align:center; font-size:13px; color:var(--body); }
+    .forgot-link a { color:var(--blue); text-decoration:none; font-weight:700; }
+    .forgot-link a:hover { text-decoration:underline; }
     .field-block { display:grid; gap:6px; }
     .field-label { color:var(--body); font-size:12px; font-weight:800; }
     .field-hint { margin:0; font-size:12px; color:#8a96a8; line-height:1.4; }

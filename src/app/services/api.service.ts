@@ -107,4 +107,12 @@ export class ApiService {
   getUserReviews(userId: number | string): Observable<UserReview[]> {
     return this.http.get<UserReview[]>(`${this.baseUrl}/users/${userId}/reviews`);
   }
+
+  forgotPassword(email: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/auth/forgot-password`, { email });
+  }
+
+  resetPassword(token: string, password: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/auth/reset-password`, { token, password });
+  }
 }

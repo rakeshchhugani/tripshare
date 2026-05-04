@@ -10,6 +10,8 @@ import { LandingPageComponent } from './pages/landing-page.component';
 import { MyTripsPageComponent } from './pages/my-trips-page.component';
 import { TripDetailPageComponent } from './pages/trip-detail-page.component';
 import { UserProfilePageComponent } from './pages/user-profile-page.component';
+import { ForgotPasswordPageComponent } from './pages/forgot-password-page.component';
+import { ResetPasswordPageComponent } from './pages/reset-password-page.component';
 import { hostGuard } from './guards/host.guard';
 
 export const routes: Routes = [
@@ -22,6 +24,8 @@ export const routes: Routes = [
   { path: 'host/create', component: CreateTripPageComponent, canActivate: [hostGuard] },
   { path: 'host/dashboard', component: HostDashboardPageComponent, canActivate: [hostGuard] },
   { path: 'auth', component: AuthPageComponent },
+  { path: 'forgot-password', component: ForgotPasswordPageComponent },
+  { path: 'reset-password', component: ResetPasswordPageComponent },
   { path: 'help', component: HelpPageComponent },
   { path: 'users/:id', component: UserProfilePageComponent },
   { path: '**', redirectTo: '' }
