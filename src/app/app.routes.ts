@@ -13,15 +13,16 @@ import { UserProfilePageComponent } from './pages/user-profile-page.component';
 import { ForgotPasswordPageComponent } from './pages/forgot-password-page.component';
 import { ResetPasswordPageComponent } from './pages/reset-password-page.component';
 import { VerifyEmailPageComponent } from './pages/verify-email-page.component';
+import { authGuard } from './guards/auth.guard';
 import { hostGuard } from './guards/host.guard';
 
 export const routes: Routes = [
   { path: '', component: LandingPageComponent },
   { path: 'discover', component: DiscoverPageComponent },
   { path: 'trips/:id', component: TripDetailPageComponent },
-  { path: 'trips/:id/chat', component: ChatPageComponent },
+  { path: 'trips/:id/chat', component: ChatPageComponent, canActivate: [authGuard] },
   { path: 'trips/:id/edit', component: EditTripPageComponent, canActivate: [hostGuard] },
-  { path: 'my-trips', component: MyTripsPageComponent },
+  { path: 'my-trips', component: MyTripsPageComponent, canActivate: [authGuard] },
   { path: 'host/create', component: CreateTripPageComponent, canActivate: [hostGuard] },
   { path: 'host/dashboard', component: HostDashboardPageComponent, canActivate: [hostGuard] },
   { path: 'auth', component: AuthPageComponent },
