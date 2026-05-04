@@ -3,10 +3,10 @@ import { hashPassword } from '../utils/auth.js';
 const demoPasswordHash = hashPassword('demo123');
 
 const users = [
-  { id: 1, name: 'Aarav Sharma', email: 'aarav@tripshare.app', phone: '+91 9876543210', city: 'Delhi', role: 'host', rating: 4.8, verified: true, bio: 'Weekend road trip host who likes early starts and scenic breakfast stops.', passwordHash: demoPasswordHash },
-  { id: 2, name: 'Sara Khan', email: 'sara@tripshare.app', phone: '+91 9988776655', city: 'Bangalore', role: 'host', rating: 4.9, verified: true, bio: 'Careful planner, women-friendly trips, and clear cost splits.', passwordHash: demoPasswordHash },
-  { id: 3, name: 'Rohan Patel', email: 'rohan@tripshare.app', phone: '+91 9123456789', city: 'Pune', role: 'traveler', rating: 4.6, verified: true, bio: 'Flexible traveler who likes budget-friendly weekend plans.', passwordHash: demoPasswordHash },
-  { id: 4, name: 'Meera Das', email: 'meera@tripshare.app', phone: '+91 9234567810', city: 'Delhi', role: 'traveler', rating: 4.7, verified: true, bio: 'Nature lover, light packer, and always on time for pickups.', passwordHash: demoPasswordHash }
+  { id: 1, name: 'Aarav Sharma', email: 'aarav@tripshare.app', phone: '+91 9876543210', city: 'Delhi', role: 'host', rating: 4.8, verified: true, emailVerified: true, bio: 'Weekend road trip host who likes early starts and scenic breakfast stops.', passwordHash: demoPasswordHash },
+  { id: 2, name: 'Sara Khan', email: 'sara@tripshare.app', phone: '+91 9988776655', city: 'Bangalore', role: 'host', rating: 4.9, verified: true, emailVerified: true, bio: 'Careful planner, women-friendly trips, and clear cost splits.', passwordHash: demoPasswordHash },
+  { id: 3, name: 'Rohan Patel', email: 'rohan@tripshare.app', phone: '+91 9123456789', city: 'Pune', role: 'traveler', rating: 4.6, verified: true, emailVerified: true, bio: 'Flexible traveler who likes budget-friendly weekend plans.', passwordHash: demoPasswordHash },
+  { id: 4, name: 'Meera Das', email: 'meera@tripshare.app', phone: '+91 9234567810', city: 'Delhi', role: 'traveler', rating: 4.7, verified: true, emailVerified: true, bio: 'Nature lover, light packer, and always on time for pickups.', passwordHash: demoPasswordHash }
 ];
 
 const trips = [

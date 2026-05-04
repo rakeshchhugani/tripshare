@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { sendPasswordResetEmail } from '../utils/email.js';
+import { sendEmailVerificationEmail, sendPasswordResetEmail } from '../utils/email.js';
 import { env } from '../config/env.js';
 
 function getBearerToken(req) {
@@ -217,6 +217,13 @@ export function createApiRouter(service, sessions) {
     try {
       const user = await service.register(req.body);
       const token = sessions.create(user.id);
+      // Send verification email (non-blocking — don't fail registration if email fails)
+      service.createEmailVerificationToken(user.id).then((result) => {
+        if (result) {
+          const verifyUrl = `${env.appBaseUrl}/verify-email?token=${result.rawToken}`;
+          sendEmailVerificationEmail(result.email, verifyUrl).catch(() => {});
+        }
+      }).catch(() => {});
       res.status(201).json({ token, user });
     } catch (error) {
       if (error.code === 'EMAIL_EXISTS' || error.errno === 1062) {
@@ -294,6 +301,34 @@ export function createApiRouter(service, sessions) {
   router.get('/users/:userId/reviews', async (req, res, next) => {
     try {
       res.json(await service.getUserReviews(req.params.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/auth/verify-email', async (req, res, next) => {
+    try {
+      const { token } = req.body;
+      if (!token) { res.status(400).json({ message: 'Token is required.' }); return; }
+      const ok = await service.verifyEmailToken(token);
+      if (!ok) {
+        res.status(400).json({ message: 'This verification link is invalid or has expired. Please request a new one.' });
+        return;
+      }
+      res.json({ message: 'Email verified successfully.' });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/auth/resend-verification', requireAuth, async (req, res, next) => {
+    try {
+      const result = await service.createEmailVerificationToken(req.auth.userId);
+      if (result) {
+        const verifyUrl = `${env.appBaseUrl}/verify-email?token=${result.rawToken}`;
+        await sendEmailVerificationEmail(result.email, verifyUrl);
+      }
+      res.json({ message: 'Verification email sent.' });
     } catch (error) {
       next(error);
     }

@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   bio TEXT,
   rating DECIMAL(3,2) NOT NULL DEFAULT 5.00,
   is_verified TINYINT(1) NOT NULL DEFAULT 0,
+  email_verified TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
@@ -92,12 +93,22 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-INSERT INTO users (id, full_name, email, password_hash, phone, city, role, bio, rating, is_verified)
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  token_hash VARCHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_email_verify_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+INSERT INTO users (id, full_name, email, password_hash, phone, city, role, bio, rating, is_verified, email_verified)
 VALUES
-  (1, 'Aarav Sharma', 'aarav@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9876543210', 'Delhi', 'host', 'Weekend road trip host who likes scenic breakfast stops.', 4.80, 1),
-  (2, 'Sara Khan', 'sara@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9988776655', 'Bangalore', 'both', 'Careful planner with a focus on comfort and safety.', 4.90, 1),
-  (3, 'Rohan Patel', 'rohan@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9123456789', 'Pune', 'traveler', 'Budget traveler who likes shared weekend escapes.', 4.60, 1),
-  (4, 'Meera Das', 'meera@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9234567810', 'Delhi', 'traveler', 'Nature lover and light packer.', 4.70, 1)
+  (1, 'Aarav Sharma', 'aarav@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9876543210', 'Delhi', 'host', 'Weekend road trip host who likes scenic breakfast stops.', 4.80, 1, 1),
+  (2, 'Sara Khan', 'sara@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9988776655', 'Bangalore', 'both', 'Careful planner with a focus on comfort and safety.', 4.90, 1, 1),
+  (3, 'Rohan Patel', 'rohan@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9123456789', 'Pune', 'traveler', 'Budget traveler who likes shared weekend escapes.', 4.60, 1, 1),
+  (4, 'Meera Das', 'meera@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9234567810', 'Delhi', 'traveler', 'Nature lover and light packer.', 4.70, 1, 1)
 ON DUPLICATE KEY UPDATE full_name = VALUES(full_name);
 
 INSERT INTO trips (id, host_user_id, title, origin, destination, departure_date, departure_time, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, status)

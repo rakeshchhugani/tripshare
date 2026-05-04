@@ -4,6 +4,7 @@ import { hashPassword, sanitizeUser, verifyPassword } from '../utils/auth.js';
 
 const store = createMockStore();
 const resetTokens = new Map(); // tokenHash → { userId, expiresAt, used }
+const emailVerifyTokens = new Map(); // tokenHash → { userId, expiresAt, used }
 
 function enrichTrip(trip) {
   return {
@@ -184,6 +185,7 @@ export const mockRepository = {
       role: payload.role || 'traveler',
       rating: 5,
       verified: false,
+      emailVerified: false,
       bio: '',
       passwordHash: hashPassword(payload.password)
     };
@@ -193,6 +195,29 @@ export const mockRepository = {
 
   async getCurrentUser(userId) {
     return sanitizeUser(store.users.find((user) => user.id === Number(userId)) || null);
+  },
+
+  async createEmailVerificationToken(userId) {
+    const user = store.users.find((u) => u.id === Number(userId));
+    if (!user) return null;
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    for (const [hash, entry] of emailVerifyTokens) {
+      if (entry.userId === user.id && !entry.used) emailVerifyTokens.delete(hash);
+    }
+    emailVerifyTokens.set(tokenHash, { userId: user.id, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), used: false });
+    return { email: user.email, rawToken };
+  },
+
+  async verifyEmailToken(rawToken) {
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const entry = emailVerifyTokens.get(tokenHash);
+    if (!entry || entry.used || entry.expiresAt < new Date()) return false;
+    const user = store.users.find((u) => u.id === entry.userId);
+    if (!user) return false;
+    user.emailVerified = true;
+    entry.used = true;
+    return true;
   },
 
   async createPasswordResetToken(email) {

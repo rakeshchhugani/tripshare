@@ -4,7 +4,7 @@ import mysql from 'mysql2/promise';
 
 function normalizeUser(row) {
   if (!row) return null;
-  return { ...row, rating: Number(row.rating), verified: Boolean(row.verified) };
+  return { ...row, rating: Number(row.rating), verified: Boolean(row.verified), emailVerified: Boolean(row.emailVerified) };
 }
 
 export function createMysqlRepository(config) {
@@ -357,7 +357,7 @@ export function createMysqlRepository(config) {
 
     async login(payload) {
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, password_hash AS passwordHash FROM users WHERE email = ? LIMIT 1`,
+        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, password_hash AS passwordHash FROM users WHERE email = ? LIMIT 1`,
         [payload.email]
       );
       const user = rows[0] || null;
@@ -380,7 +380,7 @@ export function createMysqlRepository(config) {
         [payload.name, payload.email, payload.phone, payload.city, payload.role || 'traveler', payload.gender || null, hashPassword(payload.password)]
       );
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified FROM users WHERE id = ?`,
+        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified FROM users WHERE id = ?`,
         [result.insertId]
       );
       return normalizeUser(rows[0] || null);
@@ -388,7 +388,7 @@ export function createMysqlRepository(config) {
 
     async getCurrentUser(userId) {
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified FROM users WHERE id = ? LIMIT 1`,
+        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified FROM users WHERE id = ? LIMIT 1`,
         [userId]
       );
       return normalizeUser(rows[0] || null);
@@ -497,6 +497,35 @@ export function createMysqlRepository(config) {
         [userId]
       );
       return rows;
+    },
+
+    async createEmailVerificationToken(userId) {
+      const [[user]] = await pool.query('SELECT id, email FROM users WHERE id = ? LIMIT 1', [userId]);
+      if (!user) return null;
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      await pool.query(
+        'UPDATE email_verification_tokens SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL',
+        [userId]
+      );
+      await pool.query(
+        'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
+        [userId, tokenHash, expiresAt]
+      );
+      return { email: user.email, rawToken };
+    },
+
+    async verifyEmailToken(rawToken) {
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      const [[row]] = await pool.query(
+        'SELECT id, user_id, expires_at, used_at FROM email_verification_tokens WHERE token_hash = ? LIMIT 1',
+        [tokenHash]
+      );
+      if (!row || row.used_at || new Date(row.expires_at) < new Date()) return false;
+      await pool.query('UPDATE users SET email_verified = 1 WHERE id = ?', [row.user_id]);
+      await pool.query('UPDATE email_verification_tokens SET used_at = NOW() WHERE id = ?', [row.id]);
+      return true;
     },
 
     async createPasswordResetToken(email) {
