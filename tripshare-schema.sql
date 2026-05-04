@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS trip_requests (
   traveler_user_id BIGINT NOT NULL,
   intro TEXT,
   pickup_preference VARCHAR(180),
-  status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  status ENUM('pending', 'approved', 'rejected', 'withdrawn') NOT NULL DEFAULT 'pending',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_requests_trip FOREIGN KEY (trip_id) REFERENCES trips(id),

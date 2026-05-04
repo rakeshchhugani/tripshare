@@ -100,6 +100,10 @@ export function createTripshareService(repository) {
       return repository.getUserReviews(userId);
     },
 
+    getRequestById(requestId) {
+      return repository.getRequestById(requestId);
+    },
+
     createEmailVerificationToken(userId) {
       return repository.createEmailVerificationToken(userId);
     },

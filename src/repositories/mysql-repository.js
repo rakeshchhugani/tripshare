@@ -263,6 +263,18 @@ export function createMysqlRepository(config) {
       return rows[0] || null;
     },
 
+    async getRequestById(requestId) {
+      const [[row]] = await pool.query(
+        `SELECT tr.id, tr.trip_id AS tripId, tr.traveler_user_id AS travelerUserId,
+          tr.status, t.departure_date AS departureDate, t.host_user_id AS hostUserId
+         FROM trip_requests tr
+         INNER JOIN trips t ON t.id = tr.trip_id
+         WHERE tr.id = ? LIMIT 1`,
+        [requestId]
+      );
+      return row || null;
+    },
+
     async updateRequestStatus(requestId, status) {
       const [[req]] = await pool.query('SELECT trip_id FROM trip_requests WHERE id = ? LIMIT 1', [requestId]);
       if (!req) return null;
@@ -579,6 +591,7 @@ export function createMysqlRepository(config) {
           u.full_name AS hostName,
           u.rating AS hostRating,
           u.is_verified AS hostVerified,
+          tr.id AS requestId,
           tr.status AS requestStatus
         FROM trip_requests tr
         INNER JOIN trips t ON t.id = tr.trip_id

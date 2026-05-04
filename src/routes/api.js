@@ -183,9 +183,30 @@ export function createApiRouter(service, sessions) {
     }
   });
 
-  router.patch('/requests/:requestId', async (req, res, next) => {
+  router.patch('/requests/:requestId', requireAuth, async (req, res, next) => {
     try {
-      res.json(await service.updateRequestStatus(req.params.requestId, req.body.status));
+      const { status } = req.body;
+      const info = await service.getRequestById(req.params.requestId);
+      if (!info) { res.status(404).json({ message: 'Request not found.' }); return; }
+
+      const userId = req.auth.userId;
+      const isHost = Number(info.hostUserId) === Number(userId);
+      const isTraveler = Number(info.travelerUserId) === Number(userId);
+
+      if (!isHost && !isTraveler) {
+        res.status(403).json({ message: 'Not authorised.' }); return;
+      }
+      if (isTraveler && status !== 'withdrawn') {
+        res.status(403).json({ message: 'Travelers can only withdraw their own request.' }); return;
+      }
+      if (isHost && !['approved', 'rejected'].includes(status)) {
+        res.status(400).json({ message: 'Invalid status.' }); return;
+      }
+      if (status === 'withdrawn' && new Date(info.departureDate) <= new Date()) {
+        res.status(400).json({ message: 'Cannot withdraw after the trip departure date.' }); return;
+      }
+
+      res.json(await service.updateRequestStatus(req.params.requestId, status));
     } catch (error) {
       next(error);
     }
