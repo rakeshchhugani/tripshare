@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Trip } from '../models';
@@ -8,6 +8,7 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 
 interface MyTrip extends Trip {
   requestStatus: string;
+  requestId: number;
 }
 
 @Component({
@@ -57,7 +58,23 @@ interface MyTrip extends Trip {
 
           <div class="trip-actions">
             <a class="button secondary" [routerLink]="['/trips', trip.id]">View trip</a>
-            <a class="button primary" [routerLink]="['/trips', trip.id, 'chat']" *ngIf="trip.requestStatus === 'approved'">Open chat</a>
+            <a class="button primary" [routerLink]="['/trips', trip.id, 'chat']"
+               *ngIf="trip.requestStatus === 'approved'">Open chat</a>
+            <ng-container *ngIf="trip.requestStatus === 'approved' && isUpcoming(trip.departureDate)">
+              <button *ngIf="confirmWithdrawId() !== trip.requestId"
+                      class="button danger-outline"
+                      [disabled]="withdrawingId() === trip.requestId"
+                      (click)="confirmWithdrawId.set(trip.requestId)">Withdraw</button>
+              <ng-container *ngIf="confirmWithdrawId() === trip.requestId">
+                <span class="confirm-text">Are you sure?</span>
+                <button class="button danger" [disabled]="withdrawingId() === trip.requestId"
+                        (click)="withdraw(trip)">
+                  <span *ngIf="withdrawingId() === trip.requestId" class="btn-spinner"></span>
+                  {{ withdrawingId() === trip.requestId ? 'Withdrawing…' : 'Yes, withdraw' }}
+                </button>
+                <button class="button secondary" (click)="confirmWithdrawId.set(null)">Cancel</button>
+              </ng-container>
+            </ng-container>
           </div>
         </article>
       </div>
@@ -81,9 +98,17 @@ interface MyTrip extends Trip {
     .route-label { font-size:13px; font-weight:800; color:var(--ink); }
     .route-arrow { color:var(--body); font-size:13px; }
     .status-chip { padding:5px 12px; border-radius:999px; font-size:12px; font-weight:800; flex-shrink:0; }
-    .req-approved { background:#e8faf4; color:#0b5f4b; }
-    .req-pending  { background:#fff8e1; color:#a07800; }
-    .req-rejected { background:#fff0ee; color:#b24331; }
+    .req-approved   { background:#e8faf4; color:#0b5f4b; }
+    .req-pending    { background:#fff8e1; color:#a07800; }
+    .req-rejected   { background:#fff0ee; color:#b24331; }
+    .req-withdrawn  { background:#f3f4f6; color:#6b7280; }
+    .danger-outline { border:1.5px solid #f87171; background:transparent; color:#b24331; }
+    .danger-outline:hover { background:#fff0ee; }
+    .danger { background:#b24331; color:#fff; border-color:#b24331; }
+    .danger:disabled { opacity:.6; cursor:not-allowed; }
+    .confirm-text { font-size:13px; font-weight:700; color:#b24331; white-space:nowrap; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .btn-spinner { display:inline-block; width:13px; height:13px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:5px; }
     h3 { margin:0; font-size:20px; font-family:var(--font-display); }
     .trip-meta { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
     .trip-meta div { padding:12px 14px; border-radius:16px; background:var(--soft); }
@@ -100,6 +125,8 @@ export class MyTripsPageComponent {
   readonly loading = signal(true);
   readonly error = signal('');
   readonly trips = signal<MyTrip[]>([]);
+  readonly confirmWithdrawId = signal<number | null>(null);
+  readonly withdrawingId = signal<number | null>(null);
 
   constructor() {
     this.api.getMyTrips().subscribe({
@@ -114,10 +141,32 @@ export class MyTripsPageComponent {
     });
   }
 
+  isUpcoming(departureDate: string): boolean {
+    return new Date(departureDate) > new Date();
+  }
+
+  withdraw(trip: MyTrip): void {
+    this.withdrawingId.set(trip.requestId);
+    this.api.withdrawRequest(trip.requestId).subscribe({
+      next: () => {
+        this.trips.update(list =>
+          list.map(t => t.requestId === trip.requestId ? { ...t, requestStatus: 'withdrawn' } : t)
+        );
+        this.withdrawingId.set(null);
+        this.confirmWithdrawId.set(null);
+      },
+      error: () => {
+        this.withdrawingId.set(null);
+        this.confirmWithdrawId.set(null);
+      }
+    });
+  }
+
   statusLabel(status: string): string {
     if (status === 'approved') return 'Approved';
     if (status === 'pending') return 'Pending';
     if (status === 'rejected') return 'Not approved';
+    if (status === 'withdrawn') return 'Withdrawn';
     return status;
   }
 }

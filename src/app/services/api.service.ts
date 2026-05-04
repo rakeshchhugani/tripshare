@@ -84,8 +84,12 @@ export class ApiService {
     return this.http.patch<Trip>(`${this.baseUrl}/trips/${tripId}`, payload);
   }
 
-  getMyTrips(): Observable<(Trip & { requestStatus: string })[]> {
-    return this.http.get<(Trip & { requestStatus: string })[]>(`${this.baseUrl}/me/trips`);
+  getMyTrips(): Observable<(Trip & { requestStatus: string; requestId: number })[]> {
+    return this.http.get<(Trip & { requestStatus: string; requestId: number })[]>(`${this.baseUrl}/me/trips`);
+  }
+
+  withdrawRequest(requestId: number): Observable<{ id: number; status: string }> {
+    return this.http.patch<{ id: number; status: string }>(`${this.baseUrl}/requests/${requestId}`, { status: 'withdrawn' });
   }
 
   submitContact(payload: { name: string; email: string; subject: string; message: string }): Observable<{ message: string }> {

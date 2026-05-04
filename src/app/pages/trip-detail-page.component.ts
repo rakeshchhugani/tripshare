@@ -111,6 +111,21 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             <p>{{ memberCardBody(trip()!.status) }}</p>
             <a *ngIf="trip()!.status === 'open' || trip()!.status === 'in_progress'"
                class="button primary full" [routerLink]="['/trips', trip()!.id, 'chat']">Open chat</a>
+            <ng-container *ngIf="trip()!.status === 'open' && isUpcomingTrip()">
+              <div class="withdraw-row" *ngIf="!confirmWithdraw()">
+                <button class="button danger-outline full" (click)="confirmWithdraw.set(true)">Withdraw from trip</button>
+              </div>
+              <div class="withdraw-confirm" *ngIf="confirmWithdraw()">
+                <p class="withdraw-warn">Are you sure? Your seat will open up for other travelers.</p>
+                <div class="withdraw-btns">
+                  <button class="button danger" [disabled]="withdrawing()" (click)="submitWithdraw()">
+                    <span *ngIf="withdrawing()" class="btn-spinner"></span>
+                    {{ withdrawing() ? 'Withdrawing…' : 'Yes, withdraw' }}
+                  </button>
+                  <button class="button secondary" (click)="confirmWithdraw.set(false)">Cancel</button>
+                </div>
+              </div>
+            </ng-container>
           </div>
 
           <div *ngIf="currentUserRole() === 'host'" class="request-card host-actions">
@@ -453,6 +468,14 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .stars-display { color:#f5a623; letter-spacing:1px; font-size:16px; }
     .review-sub { font-size:11px; color:var(--body); font-weight:700; display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:.5px; }
     .review-comment { margin:0; font-size:14px; color:var(--ink); line-height:1.6; }
+    .withdraw-row { margin-top:10px; }
+    .withdraw-confirm { margin-top:10px; display:grid; gap:10px; }
+    .withdraw-warn { margin:0; font-size:13px; color:#b24331; font-weight:600; }
+    .withdraw-btns { display:flex; gap:10px; }
+    .danger-outline { border:1.5px solid #f87171; background:transparent; color:#b24331; }
+    .danger-outline:hover { background:#fff0ee; }
+    .danger { background:#b24331; color:#fff; border-color:#b24331; }
+    .danger:disabled { opacity:.6; cursor:not-allowed; }
     @media (max-width:980px) {
       .hero-card, .hero-meta, .detail-grid { grid-template-columns:1fr; }
       .expense-form-grid { grid-template-columns:1fr 1fr; }
@@ -500,6 +523,12 @@ export class TripDetailPageComponent {
   });
 
   readonly emailUnverified = computed(() => this.auth.user()?.emailVerified === false);
+  readonly confirmWithdraw = signal(false);
+  readonly withdrawing = signal(false);
+  readonly isUpcomingTrip = computed(() => {
+    const d = this.trip()?.departureDate;
+    return d ? new Date(d) > new Date() : false;
+  });
 
   intro = '';
   pickupPreference = '';
@@ -646,6 +675,23 @@ export class TripDetailPageComponent {
     this.api.getReviews(tripId).subscribe({
       next: (reviews) => this.reviews.set(reviews),
       error: () => {}
+    });
+  }
+
+  submitWithdraw(): void {
+    const trip = this.trip();
+    if (!trip) return;
+    const myRequest = trip.requests?.find(r => r.travelerId === this.auth.user()?.id);
+    if (!myRequest) return;
+    this.withdrawing.set(true);
+    this.api.withdrawRequest(myRequest.id).subscribe({
+      next: () => {
+        this.withdrawing.set(false);
+        this.confirmWithdraw.set(false);
+        // Reload trip to reflect new seat count and request status
+        this.api.getTrip(String(trip.id)).subscribe(updated => this.trip.set(updated));
+      },
+      error: () => this.withdrawing.set(false)
     });
   }
 
