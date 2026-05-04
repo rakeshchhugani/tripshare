@@ -32,11 +32,16 @@ import { ApiService } from '../services/api.service';
               {{ genderLabel(profile()!.gender!) }}
             </span>
           </div>
-          <div class="rating-row">
+          <div class="rating-row" *ngIf="profile()!.reviewCount > 0; else noRatingTpl">
             <span class="stars">{{ starDisplay(profile()!.rating) }}</span>
             <span class="rating-num">{{ profile()!.rating }}</span>
             <span class="review-count">{{ profile()!.reviewCount }} {{ profile()!.reviewCount === 1 ? 'review' : 'reviews' }}</span>
           </div>
+          <ng-template #noRatingTpl>
+            <div class="rating-row">
+              <span class="review-count muted">No ratings yet</span>
+            </div>
+          </ng-template>
           <p *ngIf="profile()!.bio" class="bio">{{ profile()!.bio }}</p>
           <p *ngIf="!profile()!.bio" class="bio muted">No bio added yet.</p>
         </div>
@@ -107,6 +112,7 @@ import { ApiService } from '../services/api.service';
 
     .bio { margin:0; font-size:14px; color:var(--body); line-height:1.6; max-width:600px; }
     .bio.muted { color:#bbb; font-style:italic; }
+    .review-count.muted { color:#9ca3af; font-size:14px; }
 
     .card { background:#fff; border:1px solid var(--line); border-radius:22px; padding:24px; box-shadow:0 14px 34px rgba(20,69,128,.06); }
     .reviews-card { }

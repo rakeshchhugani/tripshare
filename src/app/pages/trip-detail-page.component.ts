@@ -45,8 +45,28 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
         <div class="side-panel">
           <div class="host-card">
             <span class="eyebrow small">Hosted by</span>
-            <h3><a class="host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a></h3>
-            <p>Rating {{ trip()!.host.rating }} | {{ trip()!.host.verified ? 'Verified' : 'Profile pending verification' }}</p>
+            <div class="host-name-row">
+              <div class="host-avatar">{{ trip()!.host.name | slice:0:1 }}</div>
+              <div class="host-info">
+                <h3><a class="host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a></h3>
+                <div class="host-badge-row">
+                  <span *ngIf="trip()!.host.role" class="role-badge">{{ hostRoleLabel(trip()!.host.role!) }}</span>
+                  <span *ngIf="trip()!.host.verified" class="verified-badge">✓ Verified</span>
+                </div>
+              </div>
+            </div>
+            <div class="host-meta-row">
+              <span *ngIf="trip()!.host.city" class="host-meta-item">📍 {{ trip()!.host.city }}</span>
+              <span *ngIf="trip()!.host.gender && trip()!.host.gender !== 'prefer_not_to_say'" class="host-meta-item">
+                {{ hostGenderLabel(trip()!.host.gender!) }}
+              </span>
+              <span class="host-meta-item">🧳 {{ trip()!.host.tripsCompleted ?? 0 }} {{ (trip()!.host.tripsCompleted ?? 0) === 1 ? 'trip' : 'trips' }} completed</span>
+            </div>
+            <div class="host-rating-row" *ngIf="(trip()!.host.reviewCount ?? 0) > 0">
+              <span class="host-stars">★ {{ trip()!.host.rating }}</span>
+              <span class="host-review-count">{{ trip()!.host.reviewCount }} {{ trip()!.host.reviewCount === 1 ? 'review' : 'reviews' }}</span>
+            </div>
+            <p *ngIf="trip()!.host.bio" class="host-bio">{{ trip()!.host.bio }}</p>
           </div>
 
           <div *ngIf="noticeForStatus(trip()!.status, trip()!.seatsLeft) as notice" class="request-card" [class]="notice.cls">
@@ -105,6 +125,28 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             <h3>Request not approved</h3>
             <p>The host has reviewed your request and decided not to add you to this trip.</p>
           </div>
+
+          <ng-container *ngIf="currentUserRole() === 'withdrawn'">
+            <div *ngIf="!showRerequestForm()" class="request-card withdrawn-state">
+              <h3>You withdrew from this trip</h3>
+              <p>Your seat was released. Changed your mind? You can request to join again.</p>
+              <button class="button primary full" *ngIf="trip()!.status === 'open' && !isFull() && isUpcomingTrip()"
+                      (click)="showRerequestForm.set(true)">Request to join again</button>
+            </div>
+            <form *ngIf="showRerequestForm()" class="request-card" (ngSubmit)="submitRequest()">
+              <h3>Request to join again</h3>
+              <p class="request-error" *ngIf="requestError()">{{ requestError() }}</p>
+              <textarea [(ngModel)]="intro" name="intro" rows="4" placeholder="Share a short intro — who you are, why you want to join"></textarea>
+              <input [(ngModel)]="pickupPreference" name="pickupPreference" placeholder="Pickup preference (e.g. Hebbal, or flexible)" />
+              <div style="display:flex;gap:10px">
+                <button class="button primary" type="submit" [disabled]="submittingRequest()">
+                  <span *ngIf="submittingRequest()" class="btn-spinner"></span>
+                  {{ submittingRequest() ? 'Sending...' : 'Send request' }}
+                </button>
+                <button class="button secondary" type="button" (click)="showRerequestForm.set(false)">Cancel</button>
+              </div>
+            </form>
+          </ng-container>
 
           <div *ngIf="currentUserRole() === 'member'" class="request-card" [ngClass]="memberCardClass(trip()!.status)">
             <h3>{{ memberCardTitle(trip()!.status) }}</h3>
@@ -372,7 +414,19 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hero-meta span { display:block; color:var(--body); font-size:11px; font-weight:800; }
     .hero-meta strong { display:block; margin-top:4px; }
     .side-panel { display:grid; gap:14px; }
-    .host-card p { margin:0 0 14px; }
+    .host-name-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+    .host-avatar { width:44px; height:44px; border-radius:50%; background:#1269f3; color:#fff; font-weight:800; font-size:18px; display:flex; align-items:center; justify-content:center; text-transform:uppercase; flex-shrink:0; }
+    .host-info { min-width:0; }
+    .host-card h3 { margin:0 0 4px; font-size:17px; }
+    .host-badge-row { display:flex; gap:6px; flex-wrap:wrap; }
+    .role-badge { padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800; background:#e8f0ff; color:#1269f3; }
+    .verified-badge { padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800; background:#e8faf4; color:#0b5f4b; }
+    .host-meta-row { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:8px; }
+    .host-meta-item { font-size:13px; color:var(--body); }
+    .host-rating-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+    .host-stars { font-size:14px; font-weight:800; color:#f5a623; }
+    .host-review-count { font-size:12px; color:var(--body); }
+    .host-bio { margin:8px 0 0; font-size:13px; color:var(--body); line-height:1.55; }
     .request-card { display:grid; gap:12px; background:#fff5ec; }
     .signin-prompt { background:#f0f3ff; border:1px solid #c4cfff; }
     .signin-prompt h3 { color:#4456d4; }
@@ -380,6 +434,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .request-card.pending-state h3 { color:#f0ad4e; }
     .request-card.rejected-state { background:#fff0ee; border:1px solid #f5c5be; }
     .request-card.rejected-state h3 { color:#b24331; }
+    .request-card.withdrawn-state { background:#f3f4f6; border:1px solid #d1d5db; }
+    .request-card.withdrawn-state h3 { color:#6b7280; }
     .request-card.approved-state { background:#e8faf4; border:1px solid #52c689; }
     .request-card.approved-state h3 { color:#0b5f4b; }
     .request-card.inprogress-member-state { background:#e8f0ff; border:1px solid #7b96ff; }
@@ -525,6 +581,7 @@ export class TripDetailPageComponent {
   readonly emailUnverified = computed(() => this.auth.user()?.emailVerified === false);
   readonly confirmWithdraw = signal(false);
   readonly withdrawing = signal(false);
+  readonly showRerequestForm = signal(false);
   readonly isUpcomingTrip = computed(() => {
     const d = this.trip()?.departureDate;
     return d ? new Date(d) > new Date() : false;
@@ -537,7 +594,7 @@ export class TripDetailPageComponent {
   newExpenseNotes = '';
   readonly expenseTypes = ['Fuel', 'Tolls', 'Food', 'Stay', 'Other'];
 
-  readonly currentUserRole = computed<'host' | 'member' | 'pending' | 'rejected' | 'none'>(() => {
+  readonly currentUserRole = computed<'host' | 'member' | 'pending' | 'rejected' | 'withdrawn' | 'none'>(() => {
     const user = this.auth.user();
     const trip = this.trip();
     if (!user || !trip) return 'none';
@@ -546,6 +603,7 @@ export class TripDetailPageComponent {
     if (req?.status === 'approved') return 'member';
     if (req?.status === 'pending') return 'pending';
     if (req?.status === 'rejected') return 'rejected';
+    if (req?.status === 'withdrawn') return 'withdrawn';
     return 'none';
   });
 
@@ -712,6 +770,7 @@ export class TripDetailPageComponent {
         this.submittingRequest.set(false);
         this.intro = '';
         this.pickupPreference = '';
+        this.showRerequestForm.set(false);
         const id = String(activeTrip.id);
         this.loading.set(true);
         this.api.getTrip(id).subscribe({
@@ -758,7 +817,8 @@ export class TripDetailPageComponent {
   }
 
   noticeForStatus(status: string, seatsLeft: number): { title: string; body: string; cls: string } | null {
-    if (this.currentUserRole() !== 'none') return null;
+    const role = this.currentUserRole();
+    if (role !== 'none' && role !== 'withdrawn') return null;
     if (status === 'open' && (this.isFull() || seatsLeft <= 0)) return { title: 'Trip full', body: 'All traveler seats are filled. This trip is no longer accepting join requests.', cls: 'sold-out-notice' };
     if (status === 'in_progress') return { title: 'Trip in progress', body: 'This trip has already started and is no longer accepting new members.', cls: 'progress-notice' };
     if (status === 'completed') return { title: 'Trip completed', body: 'This trip has ended.', cls: 'completed-notice' };
@@ -800,6 +860,19 @@ export class TripDetailPageComponent {
     if (pref === 'women_only') return '♀ Women only';
     if (pref === 'men_only') return '♂ Men only';
     return '👥 Mix — everyone welcome';
+  }
+
+  hostGenderLabel(gender: string): string {
+    if (gender === 'female') return '♀ Female';
+    if (gender === 'male') return '♂ Male';
+    return '';
+  }
+
+  hostRoleLabel(role: string): string {
+    if (role === 'host') return 'Host';
+    if (role === 'traveler') return 'Traveler';
+    if (role === 'both') return 'Host & Traveler';
+    return role;
   }
 
   genderBlockedMessage(): string {

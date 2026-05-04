@@ -3,6 +3,12 @@ export interface Host {
   name: string;
   rating: number;
   verified: boolean;
+  reviewCount?: number;
+  city?: string | null;
+  gender?: string | null;
+  role?: string | null;
+  bio?: string | null;
+  tripsCompleted?: number;
 }
 
 export type UserRole = 'host' | 'traveler' | 'both';
