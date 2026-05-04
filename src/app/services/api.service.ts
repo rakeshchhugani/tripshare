@@ -2,11 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { AuthResponse, ChatMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripExpense, User, UserReview } from '../models';
+import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:4000/api';
+  private readonly baseUrl = environment.apiUrl;
 
   getLanding(): Observable<LandingData> {
     return this.http.get<LandingData>(`${this.baseUrl}/landing`);

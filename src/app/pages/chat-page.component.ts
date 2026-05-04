@@ -6,6 +6,7 @@ import { Subscription } from 'rxjs';
 import { ChatMessage } from '../models';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { environment } from '../../environments/environment';
 
 @Component({
   standalone: true,
@@ -152,7 +153,7 @@ export class ChatPageComponent implements OnDestroy {
   }
 
   connectSse(): void {
-    const url = `http://localhost:4000/api/trips/${this.tripId}/messages/stream`;
+    const url = `${environment.apiUrl}/trips/${this.tripId}/messages/stream`;
     this.eventSource = new EventSource(url);
 
     // EventSource fires outside Angular's change detection — call detectChanges()
