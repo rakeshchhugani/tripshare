@@ -1,0 +1,544 @@
+import { hashPassword, verifyPassword } from '../utils/auth.js';
+import mysql from 'mysql2/promise';
+
+function normalizeUser(row) {
+  if (!row) return null;
+  return { ...row, rating: Number(row.rating), verified: Boolean(row.verified) };
+}
+
+export function createMysqlRepository(config) {
+  const pool = mysql.createPool({
+    host: config.host,
+    port: config.port,
+    database: config.database,
+    user: config.user,
+    password: config.password,
+    waitForConnections: true,
+    connectionLimit: 10
+  });
+
+  pool.query(`CREATE TABLE IF NOT EXISTS reviews (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    trip_id INT NOT NULL,
+    reviewer_user_id INT NOT NULL,
+    reviewee_user_id INT NOT NULL,
+    rating TINYINT NOT NULL,
+    comment TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_review (trip_id, reviewer_user_id, reviewee_user_id)
+  )`).catch(console.error);
+
+  pool.query(`CREATE TABLE IF NOT EXISTS contact_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`).catch(console.error);
+
+  return {
+    async getLandingStats() {
+      const [[stats]] = await pool.query(
+        `SELECT
+          (SELECT COUNT(*) FROM trips WHERE status = 'open') AS openTrips,
+          (SELECT COUNT(DISTINCT host_user_id) FROM trips) AS activeHosts,
+          (SELECT COUNT(*) FROM users WHERE is_verified = 1) AS verifiedTravelers`
+      );
+      return stats;
+    },
+
+    async getCategories() {
+      return {
+        travelModes: ['Car', 'SUV', 'Bike convoy', 'Train meet-up'],
+        vibes: ['Chill', 'Scenic', 'Adventure', 'Flexible', 'Fast'],
+        preferences: ['No smoking', 'Women-friendly', 'Budget', 'Music', 'Backpackers']
+      };
+    },
+
+    async getTrips() {
+      const [rows] = await pool.query(
+        `SELECT
+          t.id,
+          t.title,
+          t.origin,
+          t.destination,
+          t.departure_date AS departureDate,
+          t.departure_time AS departureTime,
+          t.seats_total AS seatsTotal,
+          t.seats_left AS seatsLeft,
+          t.estimated_split AS estimatedSplit,
+          t.vibe,
+          t.travel_mode AS travelMode,
+          t.status,
+          t.gender_preference AS genderPreference,
+          t.description,
+          t.meeting_point AS meetingPoint,
+          u.id AS hostId,
+          u.full_name AS hostName,
+          u.rating AS hostRating,
+          u.is_verified AS hostVerified
+        FROM trips t
+        INNER JOIN users u ON u.id = t.host_user_id
+        ORDER BY t.departure_date, t.departure_time`
+      );
+
+      return rows.map((row) => ({
+        ...row,
+        host: {
+          id: row.hostId,
+          name: row.hostName,
+          rating: Number(row.hostRating),
+          verified: Boolean(row.hostVerified)
+        }
+      }));
+    },
+
+    async getFeaturedTrips() {
+      const [rows] = await pool.query(
+        `SELECT
+          t.id,
+          t.title,
+          t.origin,
+          t.destination,
+          t.departure_date AS departureDate,
+          t.departure_time AS departureTime,
+          t.seats_total AS seatsTotal,
+          t.seats_left AS seatsLeft,
+          t.estimated_split AS estimatedSplit,
+          t.vibe,
+          t.travel_mode AS travelMode,
+          t.status,
+          t.gender_preference AS genderPreference,
+          t.description,
+          t.meeting_point AS meetingPoint,
+          u.id AS hostId,
+          u.full_name AS hostName,
+          u.rating AS hostRating,
+          u.is_verified AS hostVerified
+        FROM trips t
+        INNER JOIN users u ON u.id = t.host_user_id
+        ORDER BY t.departure_date, t.departure_time
+        LIMIT 3`
+      );
+      return rows.map((row) => ({
+        ...row,
+        host: {
+          id: row.hostId,
+          name: row.hostName,
+          rating: Number(row.hostRating),
+          verified: Boolean(row.hostVerified)
+        }
+      }));
+    },
+
+    async getTripById(id) {
+      const [rows] = await pool.query(
+        `SELECT
+          t.id,
+          t.host_user_id AS hostId,
+          t.title,
+          t.origin,
+          t.destination,
+          t.departure_date AS departureDate,
+          t.departure_time AS departureTime,
+          t.seats_total AS seatsTotal,
+          t.seats_left AS seatsLeft,
+          t.estimated_split AS estimatedSplit,
+          t.vibe,
+          t.travel_mode AS travelMode,
+          t.status,
+          t.gender_preference AS genderPreference,
+          t.description,
+          t.meeting_point AS meetingPoint,
+          t.rules,
+          t.itinerary,
+          u.full_name AS hostName,
+          u.rating AS hostRating,
+          u.is_verified AS hostVerified
+        FROM trips t
+        INNER JOIN users u ON u.id = t.host_user_id
+        WHERE t.id = ?
+        LIMIT 1`,
+        [id]
+      );
+      if (!rows[0]) return null;
+      const row = rows[0];
+      const trip = {
+        ...row,
+        rules: typeof row.rules === 'string' ? JSON.parse(row.rules) : (row.rules || []),
+        itinerary: typeof row.itinerary === 'string' ? JSON.parse(row.itinerary) : (row.itinerary || []),
+        host: {
+          id: row.hostId,
+          name: row.hostName,
+          rating: Number(row.hostRating),
+          verified: Boolean(row.hostVerified)
+        }
+      };
+      [trip.requests, trip.messages] = await Promise.all([
+        this.getTripRequests(id),
+        this.getTripMessages(id)
+      ]);
+      return trip;
+    },
+
+    async createTrip(payload) {
+      const [result] = await pool.query(
+        `INSERT INTO trips
+          (host_user_id, title, origin, destination, departure_date, departure_time, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, rules, itinerary, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')`,
+        [
+          payload.hostUserId || 1,
+          `${payload.origin} to ${payload.destination} Shared Trip`,
+          payload.origin,
+          payload.destination,
+          payload.departureDate,
+          payload.departureTime,
+          payload.seatsTotal,
+          payload.seatsTotal,
+          payload.estimatedSplit,
+          payload.vibe,
+          payload.travelMode,
+          payload.description,
+          payload.meetingPoint,
+          payload.genderPreference || 'mix',
+          JSON.stringify(payload.rules || []),
+          JSON.stringify(payload.itinerary || [])
+        ]
+      );
+      return this.getTripById(result.insertId);
+    },
+
+    async getHostDashboard(hostId) {
+      const trips = (await this.getTrips()).filter((trip) => trip.host.id === Number(hostId));
+      const [users] = await pool.query(`SELECT id, full_name AS name, email, city, gender, rating, is_verified AS verified FROM users WHERE id = ?`, [hostId]);
+      const allRequests = await Promise.all(trips.map((trip) => this.getTripRequests(trip.id)));
+      const tripsWithRequests = trips.map((trip, i) => ({ ...trip, requests: allRequests[i] }));
+      return {
+        host: users[0] || null,
+        stats: {
+          tripsHosted: trips.length,
+          pendingRequests: allRequests.flat().filter((r) => r.status === 'pending').length,
+          seatsLeft: trips.reduce((total, trip) => total + Number(trip.seatsLeft), 0)
+        },
+        trips: tripsWithRequests
+      };
+    },
+
+    async getTripRequests(tripId) {
+      const [rows] = await pool.query(
+        `SELECT
+          tr.id,
+          tr.trip_id AS tripId,
+          tr.traveler_user_id AS travelerId,
+          u.full_name AS travelerName,
+          tr.intro,
+          tr.pickup_preference AS pickupPreference,
+          tr.status,
+          tr.created_at AS createdAt
+        FROM trip_requests tr
+        INNER JOIN users u ON u.id = tr.traveler_user_id
+        WHERE tr.trip_id = ?
+        ORDER BY tr.created_at DESC`,
+        [tripId]
+      );
+      return rows;
+    },
+
+    async createJoinRequest(tripId, payload) {
+      const [result] = await pool.query(
+        `INSERT INTO trip_requests (trip_id, traveler_user_id, intro, pickup_preference, status)
+         VALUES (?, ?, ?, ?, 'pending')`,
+        [tripId, payload.travelerId || 3, payload.intro, payload.pickupPreference]
+      );
+      const [rows] = await pool.query(
+        `SELECT tr.id, tr.trip_id AS tripId, tr.traveler_user_id AS travelerId,
+                u.full_name AS travelerName, tr.intro, tr.pickup_preference AS pickupPreference,
+                tr.status, tr.created_at AS createdAt
+         FROM trip_requests tr INNER JOIN users u ON u.id = tr.traveler_user_id
+         WHERE tr.id = ? LIMIT 1`,
+        [result.insertId]
+      );
+      return rows[0] || null;
+    },
+
+    async updateRequestStatus(requestId, status) {
+      const [[req]] = await pool.query('SELECT trip_id FROM trip_requests WHERE id = ? LIMIT 1', [requestId]);
+      if (!req) return null;
+      await pool.query(`UPDATE trip_requests SET status = ? WHERE id = ?`, [status, requestId]);
+      // Keep seats_left accurate by recalculating from approved count
+      await pool.query(
+        `UPDATE trips SET seats_left = seats_total - (SELECT COUNT(*) FROM trip_requests WHERE trip_id = ? AND status = 'approved') WHERE id = ?`,
+        [req.trip_id, req.trip_id]
+      );
+      const [rows] = await pool.query(`SELECT id, trip_id AS tripId, status FROM trip_requests WHERE id = ?`, [requestId]);
+      return rows[0] || null;
+    },
+
+    async updateTripStatus(tripId, status) {
+      await pool.query(`UPDATE trips SET status = ? WHERE id = ?`, [status, tripId]);
+      return this.getTripById(tripId);
+    },
+
+    async updateProfile(userId, payload) {
+      const fields = [];
+      const values = [];
+      if (payload.name) { fields.push('full_name = ?'); values.push(payload.name); }
+      if (payload.phone !== undefined) { fields.push('phone = ?'); values.push(payload.phone); }
+      if (payload.city !== undefined) { fields.push('city = ?'); values.push(payload.city); }
+      if (payload.bio !== undefined) { fields.push('bio = ?'); values.push(payload.bio); }
+      if (payload.role) { fields.push('role = ?'); values.push(payload.role); }
+      if (payload.gender !== undefined) { fields.push('gender = ?'); values.push(payload.gender || null); }
+      if (!fields.length) return this.getCurrentUser(userId);
+      values.push(userId);
+      await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, values);
+      return this.getCurrentUser(userId);
+    },
+
+    async getTripExpenses(tripId) {
+      const [rows] = await pool.query(
+        `SELECT id, trip_id AS tripId, expense_type AS expenseType, amount, notes, created_at AS createdAt
+         FROM trip_expenses WHERE trip_id = ? ORDER BY created_at ASC`,
+        [tripId]
+      );
+      return rows.map((row) => ({ ...row, amount: Number(row.amount) }));
+    },
+
+    async addExpense(tripId, payload) {
+      const [result] = await pool.query(
+        `INSERT INTO trip_expenses (trip_id, expense_type, amount, notes) VALUES (?, ?, ?, ?)`,
+        [tripId, payload.expenseType, payload.amount, payload.notes || '']
+      );
+      const [rows] = await pool.query(
+        `SELECT id, trip_id AS tripId, expense_type AS expenseType, amount, notes, created_at AS createdAt
+         FROM trip_expenses WHERE id = ? LIMIT 1`,
+        [result.insertId]
+      );
+      return rows[0] ? { ...rows[0], amount: Number(rows[0].amount) } : null;
+    },
+
+    async getTripMessages(tripId) {
+      const [rows] = await pool.query(
+        `SELECT
+          tm.id,
+          tm.trip_id AS tripId,
+          tm.sender_user_id AS senderId,
+          u.full_name AS senderName,
+          tm.message,
+          tm.created_at AS createdAt
+        FROM trip_messages tm
+        INNER JOIN users u ON u.id = tm.sender_user_id
+        WHERE tm.trip_id = ?
+        ORDER BY tm.created_at ASC`,
+        [tripId]
+      );
+      return rows;
+    },
+
+    async createMessage(tripId, payload) {
+      const senderId = payload.senderId || 1;
+      const [[userRows], [insertResult]] = await Promise.all([
+        pool.query('SELECT full_name FROM users WHERE id = ? LIMIT 1', [senderId]),
+        pool.query(
+          'INSERT INTO trip_messages (trip_id, sender_user_id, message) VALUES (?, ?, ?)',
+          [tripId, senderId, payload.message]
+        )
+      ]);
+      return {
+        id: insertResult.insertId,
+        tripId: Number(tripId),
+        senderId,
+        senderName: userRows?.[0]?.full_name ?? '',
+        message: payload.message,
+        createdAt: new Date().toISOString()
+      };
+    },
+
+    async login(payload) {
+      const [rows] = await pool.query(
+        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, password_hash AS passwordHash FROM users WHERE email = ? LIMIT 1`,
+        [payload.email]
+      );
+      const user = rows[0] || null;
+      if (!user || !verifyPassword(payload.password || '', user.passwordHash)) {
+        return null;
+      }
+      delete user.passwordHash;
+      return normalizeUser(user);
+    },
+
+    async register(payload) {
+      const [existing] = await pool.query('SELECT id FROM users WHERE email = ? LIMIT 1', [payload.email]);
+      if (existing.length > 0) {
+        const err = new Error('This email address is already registered.');
+        err.code = 'EMAIL_EXISTS';
+        throw err;
+      }
+      const [result] = await pool.query(
+        `INSERT INTO users (full_name, email, phone, city, role, gender, rating, is_verified, password_hash) VALUES (?, ?, ?, ?, ?, ?, 5, 0, ?)`,
+        [payload.name, payload.email, payload.phone, payload.city, payload.role || 'traveler', payload.gender || null, hashPassword(payload.password)]
+      );
+      const [rows] = await pool.query(
+        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified FROM users WHERE id = ?`,
+        [result.insertId]
+      );
+      return normalizeUser(rows[0] || null);
+    },
+
+    async getCurrentUser(userId) {
+      const [rows] = await pool.query(
+        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified FROM users WHERE id = ? LIMIT 1`,
+        [userId]
+      );
+      return normalizeUser(rows[0] || null);
+    },
+
+    async updateTrip(tripId, payload) {
+      const fields = [];
+      const values = [];
+      if (payload.origin !== undefined) { fields.push('origin = ?'); values.push(payload.origin); }
+      if (payload.destination !== undefined) { fields.push('destination = ?'); values.push(payload.destination); }
+      if (payload.origin !== undefined || payload.destination !== undefined) {
+        const [[cur]] = await pool.query('SELECT origin, destination FROM trips WHERE id = ? LIMIT 1', [tripId]);
+        if (cur) {
+          const o = payload.origin ?? cur.origin;
+          const d = payload.destination ?? cur.destination;
+          fields.push('title = ?');
+          values.push(`${o} to ${d} Shared Trip`);
+        }
+      }
+      if (payload.departureDate !== undefined) { fields.push('departure_date = ?'); values.push(payload.departureDate); }
+      if (payload.departureTime !== undefined) { fields.push('departure_time = ?'); values.push(payload.departureTime); }
+      if (payload.seatsTotal !== undefined) { fields.push('seats_total = ?'); values.push(payload.seatsTotal); }
+      if (payload.estimatedSplit !== undefined) { fields.push('estimated_split = ?'); values.push(payload.estimatedSplit); }
+      if (payload.vibe !== undefined) { fields.push('vibe = ?'); values.push(payload.vibe); }
+      if (payload.travelMode !== undefined) { fields.push('travel_mode = ?'); values.push(payload.travelMode); }
+      if (payload.description !== undefined) { fields.push('description = ?'); values.push(payload.description); }
+      if (payload.meetingPoint !== undefined) { fields.push('meeting_point = ?'); values.push(payload.meetingPoint); }
+      if (payload.genderPreference !== undefined) { fields.push('gender_preference = ?'); values.push(payload.genderPreference); }
+      if (payload.rules !== undefined) { fields.push('rules = ?'); values.push(JSON.stringify(payload.rules)); }
+      if (payload.itinerary !== undefined) { fields.push('itinerary = ?'); values.push(JSON.stringify(payload.itinerary)); }
+      if (!fields.length) return this.getTripById(tripId);
+      values.push(tripId);
+      await pool.query(`UPDATE trips SET ${fields.join(', ')} WHERE id = ?`, values);
+      return this.getTripById(tripId);
+    },
+
+    async getTripReviews(tripId) {
+      const [rows] = await pool.query(
+        `SELECT r.id, r.trip_id AS tripId, r.reviewer_user_id AS reviewerUserId,
+          ru.full_name AS reviewerName, r.reviewee_user_id AS revieweeUserId,
+          re.full_name AS revieweeName, r.rating, r.comment, r.created_at AS createdAt
+         FROM reviews r
+         INNER JOIN users ru ON ru.id = r.reviewer_user_id
+         INNER JOIN users re ON re.id = r.reviewee_user_id
+         WHERE r.trip_id = ?
+         ORDER BY r.created_at DESC`,
+        [tripId]
+      );
+      return rows;
+    },
+
+    async submitReview(tripId, reviewerUserId, revieweeUserId, rating, comment) {
+      const [[trip]] = await pool.query('SELECT status FROM trips WHERE id = ? LIMIT 1', [tripId]);
+      if (!trip || trip.status !== 'completed') {
+        throw Object.assign(new Error('Trip not completed'), { code: 'TRIP_NOT_COMPLETED' });
+      }
+      if (Number(reviewerUserId) === Number(revieweeUserId)) {
+        throw Object.assign(new Error('Cannot review yourself'), { code: 'SELF_REVIEW' });
+      }
+      const [[hostRow]] = await pool.query('SELECT id FROM trips WHERE id = ? AND host_user_id = ? LIMIT 1', [tripId, reviewerUserId]);
+      const [[travelerRow]] = await pool.query('SELECT id FROM trip_requests WHERE trip_id = ? AND traveler_user_id = ? AND status = "approved" LIMIT 1', [tripId, reviewerUserId]);
+      if (!hostRow && !travelerRow) {
+        throw Object.assign(new Error('Not a participant'), { code: 'NOT_PARTICIPANT' });
+      }
+      const [result] = await pool.query(
+        'INSERT INTO reviews (trip_id, reviewer_user_id, reviewee_user_id, rating, comment) VALUES (?, ?, ?, ?, ?)',
+        [tripId, reviewerUserId, revieweeUserId, rating, comment || null]
+      );
+      await pool.query(
+        'UPDATE users SET rating = (SELECT ROUND(AVG(rating),1) FROM reviews WHERE reviewee_user_id = ?) WHERE id = ?',
+        [revieweeUserId, revieweeUserId]
+      );
+      return { id: result.insertId };
+    },
+
+    async submitContactMessage({ name, email, subject, message }) {
+      const [result] = await pool.query(
+        'INSERT INTO contact_messages (name, email, subject, message) VALUES (?, ?, ?, ?)',
+        [name, email, subject, message]
+      );
+      return { id: result.insertId };
+    },
+
+    async getUserById(userId) {
+      const [rows] = await pool.query(
+        `SELECT u.id, u.full_name AS name, u.city, u.role, u.gender, u.rating, u.is_verified AS verified, u.bio,
+          (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS reviewCount
+         FROM users u WHERE u.id = ? LIMIT 1`,
+        [userId]
+      );
+      if (!rows[0]) return null;
+      const row = rows[0];
+      return { ...row, rating: Number(row.rating), verified: Boolean(row.verified), reviewCount: Number(row.reviewCount) };
+    },
+
+    async getUserReviews(userId) {
+      const [rows] = await pool.query(
+        `SELECT r.id, r.trip_id AS tripId, t.title AS tripTitle,
+          r.reviewer_user_id AS reviewerUserId, ru.full_name AS reviewerName,
+          r.rating, r.comment, r.created_at AS createdAt
+         FROM reviews r
+         INNER JOIN users ru ON ru.id = r.reviewer_user_id
+         INNER JOIN trips t ON t.id = r.trip_id
+         WHERE r.reviewee_user_id = ?
+         ORDER BY r.created_at DESC`,
+        [userId]
+      );
+      return rows;
+    },
+
+    async getUserTrips(userId) {
+      const [rows] = await pool.query(
+        `SELECT
+          t.id,
+          t.title,
+          t.origin,
+          t.destination,
+          t.departure_date AS departureDate,
+          t.departure_time AS departureTime,
+          t.seats_total AS seatsTotal,
+          t.seats_left AS seatsLeft,
+          t.estimated_split AS estimatedSplit,
+          t.vibe,
+          t.travel_mode AS travelMode,
+          t.status,
+          t.gender_preference AS genderPreference,
+          t.description,
+          t.meeting_point AS meetingPoint,
+          u.id AS hostId,
+          u.full_name AS hostName,
+          u.rating AS hostRating,
+          u.is_verified AS hostVerified,
+          tr.status AS requestStatus
+        FROM trip_requests tr
+        INNER JOIN trips t ON t.id = tr.trip_id
+        INNER JOIN users u ON u.id = t.host_user_id
+        WHERE tr.traveler_user_id = ?
+        ORDER BY t.departure_date, t.departure_time`,
+        [userId]
+      );
+      return rows.map((row) => ({
+        ...row,
+        requestStatus: row.requestStatus,
+        host: {
+          id: row.hostId,
+          name: row.hostName,
+          rating: Number(row.hostRating),
+          verified: Boolean(row.hostVerified)
+        }
+      }));
+    },
+
+  };
+}

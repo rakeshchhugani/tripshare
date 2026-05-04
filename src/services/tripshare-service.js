@@ -1,0 +1,103 @@
+export function createTripshareService(repository) {
+  return {
+    getLandingData() {
+      return Promise.all([repository.getLandingStats(), repository.getFeaturedTrips(), repository.getCategories()]).then(([stats, featuredTrips, categories]) => ({
+        stats,
+        featuredTrips,
+        categories
+      }));
+    },
+
+    getTrips() {
+      return repository.getTrips();
+    },
+
+    getTripById(id) {
+      return repository.getTripById(id);
+    },
+
+    createTrip(payload) {
+      return repository.createTrip(payload);
+    },
+
+    getHostDashboard(hostId) {
+      return repository.getHostDashboard(hostId);
+    },
+
+    getTripRequests(tripId) {
+      return repository.getTripRequests(tripId);
+    },
+
+    createJoinRequest(tripId, payload) {
+      return repository.createJoinRequest(tripId, payload);
+    },
+
+    updateRequestStatus(requestId, status) {
+      return repository.updateRequestStatus(requestId, status);
+    },
+
+    updateTripStatus(tripId, status) {
+      return repository.updateTripStatus(tripId, status);
+    },
+
+    updateProfile(userId, payload) {
+      return repository.updateProfile(userId, payload);
+    },
+
+    getTripExpenses(tripId) {
+      return repository.getTripExpenses(tripId);
+    },
+
+    addExpense(tripId, payload) {
+      return repository.addExpense(tripId, payload);
+    },
+
+    getTripMessages(tripId) {
+      return repository.getTripMessages(tripId);
+    },
+
+    createMessage(tripId, payload) {
+      return repository.createMessage(tripId, payload);
+    },
+
+    login(payload) {
+      return repository.login(payload);
+    },
+
+    register(payload) {
+      return repository.register(payload);
+    },
+
+    getCurrentUser(userId) {
+      return repository.getCurrentUser(userId);
+    },
+
+    updateTrip(tripId, payload) {
+      return repository.updateTrip(tripId, payload);
+    },
+
+    getUserTrips(userId) {
+      return repository.getUserTrips(userId);
+    },
+
+    submitContactMessage(payload) {
+      return repository.submitContactMessage(payload);
+    },
+
+    getTripReviews(tripId) {
+      return repository.getTripReviews(tripId);
+    },
+
+    submitReview(tripId, reviewerUserId, revieweeUserId, rating, comment) {
+      return repository.submitReview(tripId, reviewerUserId, revieweeUserId, rating, comment);
+    },
+
+    getUserById(userId) {
+      return repository.getUserById(userId);
+    },
+
+    getUserReviews(userId) {
+      return repository.getUserReviews(userId);
+    }
+  };
+}

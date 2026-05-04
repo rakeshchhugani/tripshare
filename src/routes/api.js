@@ -1,0 +1,315 @@
+import { Router } from 'express';
+
+function getBearerToken(req) {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice(7) : null;
+}
+
+export function createApiRouter(service, sessions) {
+  const router = Router();
+
+  // SSE registry: tripId (string) → Set of active response objects
+  const tripSseClients = new Map();
+
+  function requireAuth(req, res, next) {
+    const token = getBearerToken(req);
+    const session = sessions.resolve(token);
+    if (!session) {
+      res.status(401).json({ message: 'Authentication required' });
+      return;
+    }
+    req.auth = session;
+    req.token = token;
+    next();
+  }
+
+  router.get('/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+
+  router.get('/landing', async (_req, res, next) => {
+    try {
+      res.json(await service.getLandingData());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips', async (_req, res, next) => {
+    try {
+      res.json(await service.getTrips());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips', requireAuth, async (req, res, next) => {
+    try {
+      res.status(201).json(await service.createTrip({ ...req.body, hostUserId: req.auth.userId }));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId', async (req, res, next) => {
+    try {
+      const trip = await service.getTripById(req.params.tripId);
+      if (!trip) {
+        res.status(404).json({ message: 'Trip not found' });
+        return;
+      }
+      res.json(trip);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/requests', async (req, res, next) => {
+    try {
+      res.json(await service.getTripRequests(req.params.tripId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/requests', requireAuth, async (req, res, next) => {
+    try {
+      res.status(201).json(await service.createJoinRequest(req.params.tripId, { ...req.body, travelerId: req.auth.userId }));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/expenses', async (req, res, next) => {
+    try {
+      res.json(await service.getTripExpenses(req.params.tripId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/expenses', requireAuth, async (req, res, next) => {
+    try {
+      res.status(201).json(await service.addExpense(req.params.tripId, req.body));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/messages', async (req, res, next) => {
+    try {
+      res.json(await service.getTripMessages(req.params.tripId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/messages/stream', (req, res) => {
+    const { tripId } = req.params;
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no'
+    });
+    res.flushHeaders();
+
+    if (!tripSseClients.has(tripId)) tripSseClients.set(tripId, new Set());
+    tripSseClients.get(tripId).add(res);
+
+    const heartbeat = setInterval(() => res.write(':heartbeat\n\n'), 25000);
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      tripSseClients.get(tripId)?.delete(res);
+    });
+  });
+
+  router.post('/trips/:tripId/messages', requireAuth, async (req, res, next) => {
+    try {
+      const message = await service.createMessage(req.params.tripId, { ...req.body, senderId: req.auth.userId });
+      const clients = tripSseClients.get(req.params.tripId);
+      if (clients) {
+        const payload = `data: ${JSON.stringify(message)}\n\n`;
+        clients.forEach((client) => client.write(payload));
+      }
+      res.status(201).json(message);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch('/trips/:tripId', requireAuth, async (req, res, next) => {
+    try {
+      const trip = await service.updateTrip(req.params.tripId, req.body);
+      if (!trip) {
+        res.status(404).json({ message: 'Trip not found' });
+        return;
+      }
+      res.json(trip);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/me/trips', requireAuth, async (req, res, next) => {
+    try {
+      res.json(await service.getUserTrips(req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch('/trips/:tripId/status', requireAuth, async (req, res, next) => {
+    try {
+      const trip = await service.updateTripStatus(req.params.tripId, req.body.status);
+      if (!trip) {
+        res.status(404).json({ message: 'Trip not found' });
+        return;
+      }
+      res.json(trip);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch('/me', requireAuth, async (req, res, next) => {
+    try {
+      const user = await service.updateProfile(req.auth.userId, req.body);
+      res.json(user);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch('/requests/:requestId', async (req, res, next) => {
+    try {
+      res.json(await service.updateRequestStatus(req.params.requestId, req.body.status));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/hosts/:hostId/dashboard', async (req, res, next) => {
+    try {
+      res.json(await service.getHostDashboard(req.params.hostId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/auth/login', async (req, res, next) => {
+    try {
+      const user = await service.login(req.body);
+      if (!user) {
+        res.status(401).json({ message: 'Invalid email or password' });
+        return;
+      }
+      const token = sessions.create(user.id);
+      res.json({ token, user });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/auth/register', async (req, res, next) => {
+    try {
+      const user = await service.register(req.body);
+      const token = sessions.create(user.id);
+      res.status(201).json({ token, user });
+    } catch (error) {
+      if (error.code === 'EMAIL_EXISTS' || error.errno === 1062) {
+        res.status(409).json({ message: 'This email address is already registered.' });
+        return;
+      }
+      next(error);
+    }
+  });
+
+  router.post('/auth/logout', requireAuth, async (req, res) => {
+    sessions.revoke(req.token);
+    res.json({ success: true });
+  });
+
+  router.get('/me', requireAuth, async (req, res, next) => {
+    try {
+      res.json(await service.getCurrentUser(req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/reviews', async (req, res, next) => {
+    try {
+      res.json(await service.getTripReviews(req.params.tripId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/reviews', requireAuth, async (req, res, next) => {
+    try {
+      const { revieweeUserId, rating, comment } = req.body;
+      if (!revieweeUserId || !rating || rating < 1 || rating > 5) {
+        res.status(400).json({ message: 'revieweeUserId and rating (1–5) are required.' });
+        return;
+      }
+      const result = await service.submitReview(req.params.tripId, req.auth.userId, revieweeUserId, rating, comment);
+      res.status(201).json(result);
+    } catch (error) {
+      if (error.code === 'TRIP_NOT_COMPLETED') {
+        res.status(400).json({ message: 'Reviews can only be submitted for completed trips.' });
+        return;
+      }
+      if (error.code === 'NOT_PARTICIPANT') {
+        res.status(403).json({ message: 'You must be a participant to review this trip.' });
+        return;
+      }
+      if (error.code === 'SELF_REVIEW') {
+        res.status(400).json({ message: 'You cannot review yourself.' });
+        return;
+      }
+      if (error.errno === 1062) {
+        res.status(409).json({ message: 'You have already reviewed this person for this trip.' });
+        return;
+      }
+      next(error);
+    }
+  });
+
+  router.get('/users/:userId', async (req, res, next) => {
+    try {
+      const user = await service.getUserById(req.params.userId);
+      if (!user) {
+        res.status(404).json({ message: 'User not found' });
+        return;
+      }
+      res.json(user);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/users/:userId/reviews', async (req, res, next) => {
+    try {
+      res.json(await service.getUserReviews(req.params.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/contact', async (req, res, next) => {
+    try {
+      const { name, email, subject, message } = req.body;
+      if (!name || !email || !subject || !message) {
+        res.status(400).json({ message: 'All fields are required.' });
+        return;
+      }
+      await service.submitContactMessage({ name, email, subject, message });
+      res.status(201).json({ message: 'Message received. We\'ll get back to you shortly.' });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
+}
