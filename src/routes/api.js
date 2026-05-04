@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { sendPasswordResetEmail } from '../utils/email.js';
+import { env } from '../config/env.js';
 
 function getBearerToken(req) {
   const header = req.headers.authorization || '';
@@ -292,6 +294,40 @@ export function createApiRouter(service, sessions) {
   router.get('/users/:userId/reviews', async (req, res, next) => {
     try {
       res.json(await service.getUserReviews(req.params.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/auth/forgot-password', async (req, res, next) => {
+    try {
+      const { email } = req.body;
+      if (!email) { res.status(400).json({ message: 'Email is required.' }); return; }
+      const result = await service.createPasswordResetToken(email);
+      if (result) {
+        const resetUrl = `${env.appBaseUrl}/reset-password?token=${result.rawToken}`;
+        await sendPasswordResetEmail(result.email, resetUrl);
+      }
+      // Always respond with success to avoid revealing whether the email exists
+      res.json({ message: 'If that email is registered, a reset link has been sent.' });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/auth/reset-password', async (req, res, next) => {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password || password.length < 8) {
+        res.status(400).json({ message: 'A valid token and a password of at least 8 characters are required.' });
+        return;
+      }
+      const ok = await service.resetPasswordByToken(token, password);
+      if (!ok) {
+        res.status(400).json({ message: 'This reset link is invalid or has expired. Please request a new one.' });
+        return;
+      }
+      res.json({ message: 'Password updated successfully. You can now sign in.' });
     } catch (error) {
       next(error);
     }

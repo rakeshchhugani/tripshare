@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { hashPassword, verifyPassword } from '../utils/auth.js';
 import mysql from 'mysql2/promise';
 
@@ -496,6 +497,35 @@ export function createMysqlRepository(config) {
         [userId]
       );
       return rows;
+    },
+
+    async createPasswordResetToken(email) {
+      const [[user]] = await pool.query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+      if (!user) return null;
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      await pool.query(
+        'UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL',
+        [user.id]
+      );
+      await pool.query(
+        'INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
+        [user.id, tokenHash, expiresAt]
+      );
+      return { email, rawToken };
+    },
+
+    async resetPasswordByToken(rawToken, newPassword) {
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      const [[row]] = await pool.query(
+        'SELECT id, user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ? LIMIT 1',
+        [tokenHash]
+      );
+      if (!row || row.used_at || new Date(row.expires_at) < new Date()) return false;
+      await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [hashPassword(newPassword), row.user_id]);
+      await pool.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE id = ?', [row.id]);
+      return true;
     },
 
     async getUserTrips(userId) {

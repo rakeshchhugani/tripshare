@@ -1,7 +1,9 @@
+import crypto from 'node:crypto';
 import { createMockStore } from '../data/mock-data.js';
 import { hashPassword, sanitizeUser, verifyPassword } from '../utils/auth.js';
 
 const store = createMockStore();
+const resetTokens = new Map(); // tokenHash → { userId, expiresAt, used }
 
 function enrichTrip(trip) {
   return {
@@ -191,5 +193,28 @@ export const mockRepository = {
 
   async getCurrentUser(userId) {
     return sanitizeUser(store.users.find((user) => user.id === Number(userId)) || null);
+  },
+
+  async createPasswordResetToken(email) {
+    const user = store.users.find((u) => u.email === email);
+    if (!user) return null;
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    for (const [hash, entry] of resetTokens) {
+      if (entry.userId === user.id && !entry.used) resetTokens.delete(hash);
+    }
+    resetTokens.set(tokenHash, { userId: user.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000), used: false });
+    return { email, rawToken };
+  },
+
+  async resetPasswordByToken(rawToken, newPassword) {
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const entry = resetTokens.get(tokenHash);
+    if (!entry || entry.used || entry.expiresAt < new Date()) return false;
+    const user = store.users.find((u) => u.id === entry.userId);
+    if (!user) return false;
+    user.passwordHash = hashPassword(newPassword);
+    entry.used = true;
+    return true;
   }
 };

@@ -98,6 +98,14 @@ export function createTripshareService(repository) {
 
     getUserReviews(userId) {
       return repository.getUserReviews(userId);
+    },
+
+    createPasswordResetToken(email) {
+      return repository.createPasswordResetToken(email);
+    },
+
+    resetPasswordByToken(rawToken, newPassword) {
+      return repository.resetPasswordByToken(rawToken, newPassword);
     }
   };
 }

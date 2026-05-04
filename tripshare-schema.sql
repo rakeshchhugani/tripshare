@@ -82,6 +82,16 @@ CREATE TABLE IF NOT EXISTS trip_expenses (
   CONSTRAINT fk_expenses_trip FOREIGN KEY (trip_id) REFERENCES trips(id)
 );
 
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  token_hash VARCHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 INSERT INTO users (id, full_name, email, password_hash, phone, city, role, bio, rating, is_verified)
 VALUES
   (1, 'Aarav Sharma', 'aarav@tripshare.app', 'tripdemo1:1e140374a3fe3d5c6c694ea16c6005d7e3e868b1c12acb1c8331c65183d17788a86c99510fbd9336c29db8607b8490c18ba75558439fcd56e313343e3689608c', '+91 9876543210', 'Delhi', 'host', 'Weekend road trip host who likes scenic breakfast stops.', 4.80, 1),
