@@ -25,6 +25,13 @@ import { AuthService } from '../services/auth.service';
 
         <p class="error-msg" *ngIf="error()">{{ error() }}</p>
 
+        <label>
+          <span>Trip title</span>
+          <input [(ngModel)]="form.title" name="title" required placeholder="e.g. Chill drive to Coorg this weekend!"
+                 #titleField="ngModel" [class.input-error]="titleField.invalid && titleField.touched" />
+          <span class="field-error" *ngIf="titleField.touched && titleField.errors?.['required']">Title is required.</span>
+        </label>
+
         <div class="grid cols-2">
           <label>
             <span>Origin</span>
@@ -82,6 +89,8 @@ import { AuthService } from '../services/auth.service';
               <option>SUV</option>
               <option>Bike convoy</option>
               <option>Train meet-up</option>
+              <option>Bus</option>
+              <option>Flight</option>
             </select>
           </label>
 
@@ -239,6 +248,7 @@ export class CreateTripPageComponent {
   readonly error = signal('');
 
   form = {
+    title: '',
     origin: '',
     destination: '',
     departureDate: '',
