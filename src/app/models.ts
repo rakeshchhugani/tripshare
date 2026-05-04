@@ -1,0 +1,149 @@
+export interface Host {
+  id: number;
+  name: string;
+  rating: number;
+  verified: boolean;
+}
+
+export type UserRole = 'host' | 'traveler' | 'both';
+export type UserGender = 'female' | 'male' | 'prefer_not_to_say';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string;
+  city?: string;
+  role: UserRole;
+  gender?: UserGender | null;
+  rating: number;
+  verified: boolean;
+  bio?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
+export type GenderPreference = 'mix' | 'women_only' | 'men_only';
+
+export interface Trip {
+  id: number;
+  hostId?: number;
+  title: string;
+  origin: string;
+  destination: string;
+  departureDate: string;
+  departureTime: string;
+  seatsTotal: number;
+  seatsLeft: number;
+  estimatedSplit: number;
+  vibe: string;
+  travelMode: string;
+  status: string;
+  genderPreference: GenderPreference;
+  description: string;
+  tags?: string[];
+  meetingPoint: string;
+  rules?: string[];
+  host: Host;
+  itinerary?: { label: string; time: string; place: string }[];
+  requests?: JoinRequest[];
+  messages?: ChatMessage[];
+}
+
+export interface JoinRequest {
+  id: number;
+  tripId: number;
+  travelerId: number;
+  travelerName: string;
+  intro: string;
+  pickupPreference: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface ChatMessage {
+  id: number;
+  tripId: number;
+  senderId: number;
+  senderName: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface TripExpense {
+  id: number;
+  tripId: number;
+  expenseType: string;
+  amount: number;
+  notes: string;
+  createdAt: string;
+}
+
+export interface LandingData {
+  stats: {
+    openTrips: number;
+    activeHosts: number;
+    verifiedTravelers: number;
+  };
+  featuredTrips: Trip[];
+  categories: {
+    travelModes: string[];
+    vibes: string[];
+    preferences: string[];
+  };
+}
+
+export interface Review {
+  id: number;
+  tripId: number;
+  reviewerUserId: number;
+  reviewerName: string;
+  revieweeUserId: number;
+  revieweeName: string;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+}
+
+export interface PublicUser {
+  id: number;
+  name: string;
+  city?: string;
+  role: UserRole;
+  gender?: UserGender | null;
+  rating: number;
+  verified: boolean;
+  bio?: string;
+  reviewCount: number;
+}
+
+export interface UserReview {
+  id: number;
+  tripId: number;
+  tripTitle: string;
+  reviewerUserId: number;
+  reviewerName: string;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+}
+
+export interface HostDashboard {
+  host: {
+    id: number;
+    name: string;
+    email?: string;
+    city?: string;
+    rating: number;
+    verified: boolean;
+  } | null;
+  stats: {
+    tripsHosted: number;
+    pendingRequests: number;
+    seatsLeft: number;
+  };
+  trips: Trip[];
+}

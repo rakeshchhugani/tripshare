@@ -1,0 +1,110 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { AuthResponse, ChatMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripExpense, User, UserReview } from '../models';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = 'http://localhost:4000/api';
+
+  getLanding(): Observable<LandingData> {
+    return this.http.get<LandingData>(`${this.baseUrl}/landing`);
+  }
+
+  getTrips(): Observable<Trip[]> {
+    return this.http.get<Trip[]>(`${this.baseUrl}/trips`);
+  }
+
+  getTrip(id: string): Observable<Trip> {
+    return this.http.get<Trip>(`${this.baseUrl}/trips/${id}`);
+  }
+
+  createTrip(payload: Record<string, unknown>): Observable<Trip> {
+    return this.http.post<Trip>(`${this.baseUrl}/trips`, payload);
+  }
+
+  getHostDashboard(hostId = 1): Observable<HostDashboard> {
+    return this.http.get<HostDashboard>(`${this.baseUrl}/hosts/${hostId}/dashboard`);
+  }
+
+  getTripRequests(tripId: string): Observable<JoinRequest[]> {
+    return this.http.get<JoinRequest[]>(`${this.baseUrl}/trips/${tripId}/requests`);
+  }
+
+  createJoinRequest(tripId: string, payload: Record<string, unknown>): Observable<JoinRequest> {
+    return this.http.post<JoinRequest>(`${this.baseUrl}/trips/${tripId}/requests`, payload);
+  }
+
+  updateRequestStatus(requestId: number, status: string): Observable<JoinRequest> {
+    return this.http.patch<JoinRequest>(`${this.baseUrl}/requests/${requestId}`, { status });
+  }
+
+  getTripExpenses(tripId: string): Observable<TripExpense[]> {
+    return this.http.get<TripExpense[]>(`${this.baseUrl}/trips/${tripId}/expenses`);
+  }
+
+  addExpense(tripId: string, payload: Record<string, unknown>): Observable<TripExpense> {
+    return this.http.post<TripExpense>(`${this.baseUrl}/trips/${tripId}/expenses`, payload);
+  }
+
+  getMessages(tripId: string): Observable<ChatMessage[]> {
+    return this.http.get<ChatMessage[]>(`${this.baseUrl}/trips/${tripId}/messages`);
+  }
+
+  sendMessage(tripId: string, payload: Record<string, unknown>): Observable<ChatMessage> {
+    return this.http.post<ChatMessage>(`${this.baseUrl}/trips/${tripId}/messages`, payload);
+  }
+
+  login(payload: Record<string, unknown>): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.baseUrl}/auth/login`, payload);
+  }
+
+  register(payload: Record<string, unknown>): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.baseUrl}/auth/register`, payload);
+  }
+
+  logout(): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${this.baseUrl}/auth/logout`, {});
+  }
+
+  me(): Observable<User> {
+    return this.http.get<User>(`${this.baseUrl}/me`);
+  }
+
+  updateProfile(payload: Record<string, unknown>): Observable<User> {
+    return this.http.patch<User>(`${this.baseUrl}/me`, payload);
+  }
+
+  updateTripStatus(tripId: number, status: string): Observable<Trip> {
+    return this.http.patch<Trip>(`${this.baseUrl}/trips/${tripId}/status`, { status });
+  }
+
+  updateTrip(tripId: string | number, payload: Record<string, unknown>): Observable<Trip> {
+    return this.http.patch<Trip>(`${this.baseUrl}/trips/${tripId}`, payload);
+  }
+
+  getMyTrips(): Observable<(Trip & { requestStatus: string })[]> {
+    return this.http.get<(Trip & { requestStatus: string })[]>(`${this.baseUrl}/me/trips`);
+  }
+
+  submitContact(payload: { name: string; email: string; subject: string; message: string }): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/contact`, payload);
+  }
+
+  getReviews(tripId: string): Observable<Review[]> {
+    return this.http.get<Review[]>(`${this.baseUrl}/trips/${tripId}/reviews`);
+  }
+
+  submitReview(tripId: string, payload: { revieweeUserId: number; rating: number; comment?: string }): Observable<{ id: number }> {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/trips/${tripId}/reviews`, payload);
+  }
+
+  getUser(userId: number | string): Observable<PublicUser> {
+    return this.http.get<PublicUser>(`${this.baseUrl}/users/${userId}`);
+  }
+
+  getUserReviews(userId: number | string): Observable<UserReview[]> {
+    return this.http.get<UserReview[]>(`${this.baseUrl}/users/${userId}/reviews`);
+  }
+}

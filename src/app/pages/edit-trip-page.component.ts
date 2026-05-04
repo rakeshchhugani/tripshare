@@ -1,0 +1,330 @@
+import { CommonModule } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule, NgForm } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ApiService } from '../services/api.service';
+import { AuthService } from '../services/auth.service';
+
+@Component({
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  template: `
+    <section class="container section">
+      <div class="section-head">
+        <h1>Edit trip</h1>
+        <p>Update the route details, seats, vibe, and meeting point for this trip.</p>
+      </div>
+
+      <div class="state-card" *ngIf="loading()">
+        <h2>Loading trip…</h2>
+      </div>
+
+      <div class="state-card error-card" *ngIf="loadError()">
+        <h2>Trip not found</h2>
+        <p>{{ loadError() }}</p>
+      </div>
+
+      <form class="form-card" #tripForm="ngForm" (ngSubmit)="submit(tripForm)" *ngIf="!loading() && !loadError()">
+
+        <p class="error-msg" *ngIf="error()">{{ error() }}</p>
+
+        <div class="grid cols-2">
+          <label>
+            <span>Origin</span>
+            <span class="field-error" *ngIf="origin.touched && origin.errors?.['required']">Origin is required.</span>
+            <input [(ngModel)]="form.origin" name="origin" required placeholder="e.g. Bangalore"
+                   #origin="ngModel" [class.input-error]="origin.invalid && origin.touched" />
+          </label>
+
+          <label>
+            <span>Destination</span>
+            <span class="field-error" *ngIf="destination.touched && destination.errors?.['required']">Destination is required.</span>
+            <input [(ngModel)]="form.destination" name="destination" required placeholder="e.g. Coorg"
+                   #destination="ngModel" [class.input-error]="destination.invalid && destination.touched" />
+          </label>
+
+          <label>
+            <span>Departure date</span>
+            <span class="field-error" *ngIf="depDate.touched && depDate.errors?.['required']">Departure date is required.</span>
+            <input [(ngModel)]="form.departureDate" name="departureDate" type="date" required
+                   #depDate="ngModel" [class.input-error]="depDate.invalid && depDate.touched" />
+          </label>
+
+          <label>
+            <span>Departure time</span>
+            <span class="field-error" *ngIf="depTime.touched && depTime.errors?.['required']">Departure time is required.</span>
+            <input [(ngModel)]="form.departureTime" name="departureTime" type="time" required
+                   #depTime="ngModel" [class.input-error]="depTime.invalid && depTime.touched" />
+          </label>
+
+          <label>
+            <span>Total seats</span>
+            <span class="field-error" *ngIf="seats.touched && seats.errors?.['required']">Number of seats is required.</span>
+            <span class="field-error" *ngIf="seats.touched && seats.errors?.['min']">Must be at least 1 seat.</span>
+            <input [(ngModel)]="form.seatsTotal" name="seatsTotal" type="number" required min="1"
+                   placeholder="e.g. 4"
+                   #seats="ngModel" [class.input-error]="seats.invalid && seats.touched" />
+          </label>
+
+          <label>
+            <span>Estimated split per person (Rs)</span>
+            <span class="field-error" *ngIf="split.touched && split.errors?.['required']">Estimated split is required.</span>
+            <span class="field-error" *ngIf="split.touched && split.errors?.['min']">Amount must be greater than 0.</span>
+            <div class="input-prefix-wrap">
+              <span class="input-prefix">Rs</span>
+              <input [(ngModel)]="form.estimatedSplit" name="estimatedSplit" type="number" required min="1"
+                     placeholder="e.g. 1200"
+                     #split="ngModel" [class.input-error]="split.invalid && split.touched" />
+            </div>
+          </label>
+
+          <label>
+            <span>Travel mode</span>
+            <select [(ngModel)]="form.travelMode" name="travelMode">
+              <option>Car</option>
+              <option>SUV</option>
+              <option>Bike convoy</option>
+              <option>Train meet-up</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Vibe</span>
+            <select [(ngModel)]="form.vibe" name="vibe">
+              <option>Chill</option>
+              <option>Scenic</option>
+              <option>Adventure</option>
+              <option>Flexible</option>
+              <option>Fast</option>
+            </select>
+          </label>
+
+          <div class="field-group">
+            <span class="field-label">Who can join?</span>
+            <div class="gender-options">
+              <label class="gender-option" [class.selected]="form.genderPreference === 'mix'" (click)="form.genderPreference = 'mix'">
+                <span class="gender-icon">👥</span>
+                <span>Mix</span>
+                <span class="gender-sub">Everyone welcome</span>
+              </label>
+              <label class="gender-option" [class.selected]="form.genderPreference === 'women_only'" (click)="form.genderPreference = 'women_only'">
+                <span class="gender-icon">♀</span>
+                <span>Women only</span>
+                <span class="gender-sub">Female travelers only</span>
+              </label>
+              <label class="gender-option" [class.selected]="form.genderPreference === 'men_only'" (click)="form.genderPreference = 'men_only'">
+                <span class="gender-icon">♂</span>
+                <span>Men only</span>
+                <span class="gender-sub">Male travelers only</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <label>
+          <span>Meeting point</span>
+          <span class="field-error" *ngIf="meetingPt.touched && meetingPt.errors?.['required']">Meeting point is required.</span>
+          <input [(ngModel)]="form.meetingPoint" name="meetingPoint" required
+                 placeholder="e.g. Hebbal flyover, near petrol pump"
+                 #meetingPt="ngModel" [class.input-error]="meetingPt.invalid && meetingPt.touched" />
+        </label>
+
+        <label>
+          <span>Description</span>
+          <span class="field-error" *ngIf="desc.touched && desc.errors?.['required']">Please add a short description for travelers.</span>
+          <textarea [(ngModel)]="form.description" name="description" rows="4" required
+                    placeholder="Describe the route, stops, and what travelers should expect…"
+                    #desc="ngModel" [class.input-error]="desc.invalid && desc.touched"></textarea>
+        </label>
+
+        <div class="optional-section">
+          <div class="optional-head">
+            <span class="section-label">Trip rules <em>(optional)</em></span>
+            <span class="section-hint">Ground rules for travelers — e.g. "No smoking", "Be on time"</span>
+          </div>
+          <div class="rules-list" *ngIf="form.rules.length > 0">
+            <div class="rule-chip" *ngFor="let rule of form.rules; let i = index">
+              <span>{{ rule }}</span>
+              <button type="button" class="remove-btn" (click)="removeRule(i)">×</button>
+            </div>
+          </div>
+          <div class="add-row">
+            <input [(ngModel)]="newRule" name="newRule" placeholder="Add a rule…" (keydown.enter)="$event.preventDefault(); addRule()" />
+            <button type="button" class="button secondary sm" (click)="addRule()">Add</button>
+          </div>
+        </div>
+
+        <div class="optional-section">
+          <div class="optional-head">
+            <span class="section-label">Trip plan <em>(optional)</em></span>
+            <span class="section-hint">Key stops along the route with time and place</span>
+          </div>
+          <div class="itinerary-list" *ngIf="form.itinerary.length > 0">
+            <div class="itinerary-row" *ngFor="let stop of form.itinerary; let i = index">
+              <input [(ngModel)]="stop.label" [name]="'stopLabel' + i" placeholder="Label (e.g. Departure)" />
+              <input [(ngModel)]="stop.time" [name]="'stopTime' + i" type="time" />
+              <input [(ngModel)]="stop.place" [name]="'stopPlace' + i" placeholder="Place (e.g. Hebbal flyover)" />
+              <button type="button" class="remove-btn" (click)="removeStop(i)">×</button>
+            </div>
+          </div>
+          <button type="button" class="button secondary sm" (click)="addStop()">+ Add stop</button>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="button secondary" (click)="cancel()">Cancel</button>
+          <button class="button primary" type="submit" [disabled]="saving()">
+            <span *ngIf="saving()" class="btn-spinner"></span>
+            {{ saving() ? 'Saving...' : 'Save changes' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  `,
+  styles: [`
+    .section { padding:24px 0 50px; }
+    .section-head h1 { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(34px,5vw,58px); line-height:1.02; }
+    .section-head p { margin:0 0 24px; color:var(--body); line-height:1.6; }
+    .state-card { max-width:520px; margin:40px auto; padding:40px 32px; text-align:center; border:1px solid var(--line); border-radius:30px; background:#fff; }
+    .state-card h2 { margin:0 0 12px; font-family:var(--font-display); font-size:32px; }
+    .state-card p { margin:0; color:var(--body); }
+    .error-card { border-color:#f5c5be; background:#fff0ee; }
+    .form-card { display:grid; gap:16px; padding:28px; border:1px solid var(--line); border-radius:28px; background:#fff; box-shadow:0 14px 34px rgba(20,69,128,.06); }
+    .grid { display:grid; gap:14px; }
+    .cols-2 { grid-template-columns:repeat(2,1fr); }
+    label { display:grid; gap:6px; }
+    label span { color:var(--body); font-size:12px; font-weight:800; }
+    input, select, textarea { width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:#fff; font-size:14px; font-family:inherit; transition:border-color .15s; }
+    input { height:48px; }
+    input:focus, select:focus, textarea:focus { outline:none; border-color:var(--blue); }
+    input.input-error, textarea.input-error { border-color:#b24331; }
+    .field-error { font-size:12px; color:#b24331; font-weight:600; }
+    .input-prefix-wrap { position:relative; }
+    .input-prefix { position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:13px; font-weight:700; color:var(--body); pointer-events:none; }
+    .input-prefix-wrap input { padding-left:36px; }
+    .error-msg { margin:0; padding:12px; border-radius:14px; background:#fff0ee; color:#b24331; font-size:14px; }
+    .optional-section { display:grid; gap:10px; padding:18px; border:1px solid var(--line); border-radius:18px; background:var(--soft); }
+    .optional-head { display:grid; gap:3px; }
+    .section-label { font-size:12px; font-weight:800; color:var(--body); }
+    .section-label em { font-style:normal; font-weight:600; color:#aab2be; }
+    .section-hint { font-size:12px; color:#aab2be; }
+    .rules-list { display:flex; flex-wrap:wrap; gap:8px; }
+    .rule-chip { display:flex; align-items:center; gap:6px; padding:6px 10px 6px 12px; border-radius:999px; background:#fff; border:1px solid var(--line); font-size:13px; }
+    .remove-btn { background:none; border:none; cursor:pointer; font-size:16px; line-height:1; color:#aab2be; padding:0; width:auto; height:auto; }
+    .remove-btn:hover { color:#b24331; }
+    .add-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; }
+    .add-row input { height:42px; }
+    .itinerary-list { display:grid; gap:8px; }
+    .itinerary-row { display:grid; grid-template-columns:1fr 120px 1fr auto; gap:8px; align-items:center; }
+    .itinerary-row input { height:42px; }
+    .sm { height:42px; padding:0 16px; font-size:13px; white-space:nowrap; }
+    .actions { display:flex; justify-content:flex-end; gap:12px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .btn-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:6px; }
+    button:disabled { opacity:.65; cursor:not-allowed; }
+    .field-group { grid-column:span 2; display:grid; gap:10px; }
+    .field-label { color:var(--body); font-size:12px; font-weight:800; }
+    .gender-options { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .gender-option { display:grid; grid-template-rows:auto auto auto; justify-items:center; gap:4px; padding:16px 12px; border:2px solid var(--line); border-radius:16px; background:#fff; cursor:pointer; transition:border-color .15s, background .15s; text-align:center; }
+    .gender-option .gender-icon { font-size:22px; line-height:1; }
+    .gender-option span:nth-child(3) { font-size:13px; font-weight:800; color:var(--ink); }
+    .gender-sub { font-size:11px; color:var(--body); font-weight:600; }
+    .gender-option.selected { border-color:var(--blue); background:#f0f5ff; }
+    .gender-option.selected span:nth-child(3) { color:var(--blue); }
+    @media (max-width:980px) { .cols-2 { grid-template-columns:1fr; } .field-group { grid-column:span 1; } }
+  `]
+})
+export class EditTripPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly loading = signal(true);
+  readonly loadError = signal('');
+  readonly saving = signal(false);
+  readonly error = signal('');
+
+  tripId = '';
+
+  form = {
+    origin: '',
+    destination: '',
+    departureDate: '',
+    departureTime: '',
+    seatsTotal: null as number | null,
+    estimatedSplit: null as number | null,
+    travelMode: 'Car',
+    vibe: 'Chill',
+    genderPreference: 'mix' as 'mix' | 'women_only' | 'men_only',
+    meetingPoint: '',
+    description: '',
+    rules: [] as string[],
+    itinerary: [] as { label: string; time: string; place: string }[]
+  };
+
+  newRule = '';
+
+  constructor() {
+    this.tripId = this.route.snapshot.paramMap.get('id') || '';
+    this.api.getTrip(this.tripId).subscribe({
+      next: (trip) => {
+        const user = this.auth.user();
+        const tripHostId = trip.hostId ?? trip.host?.id;
+        if (!user || user.id !== tripHostId) {
+          this.loadError.set('You are not authorized to edit this trip.');
+          this.loading.set(false);
+          return;
+        }
+        this.form.origin = trip.origin;
+        this.form.destination = trip.destination;
+        this.form.departureDate = trip.departureDate;
+        this.form.departureTime = trip.departureTime;
+        this.form.seatsTotal = trip.seatsTotal;
+        this.form.estimatedSplit = trip.estimatedSplit;
+        this.form.travelMode = trip.travelMode;
+        this.form.vibe = trip.vibe;
+        this.form.genderPreference = trip.genderPreference;
+        this.form.meetingPoint = trip.meetingPoint;
+        this.form.description = trip.description;
+        this.form.rules = trip.rules ? [...trip.rules] : [];
+        this.form.itinerary = trip.itinerary ? trip.itinerary.map((s) => ({ ...s })) : [];
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set('Trip not found.');
+        this.loading.set(false);
+      }
+    });
+  }
+
+  addRule(): void {
+    const r = this.newRule.trim();
+    if (r) { this.form.rules.push(r); this.newRule = ''; }
+  }
+
+  removeRule(i: number): void { this.form.rules.splice(i, 1); }
+
+  addStop(): void { this.form.itinerary.push({ label: '', time: '', place: '' }); }
+
+  removeStop(i: number): void { this.form.itinerary.splice(i, 1); }
+
+  cancel(): void { this.router.navigate(['/trips', this.tripId]); }
+
+  submit(tripForm: NgForm): void {
+    tripForm.form.markAllAsTouched();
+    if (tripForm.invalid) return;
+
+    this.error.set('');
+    this.saving.set(true);
+    this.api.updateTrip(this.tripId, this.form as unknown as Record<string, unknown>).subscribe({
+      next: (trip) => {
+        this.saving.set(false);
+        this.router.navigate(['/trips', trip.id]);
+      },
+      error: () => {
+        this.saving.set(false);
+        this.error.set('Failed to save changes. Please try again.');
+      }
+    });
+  }
+}
