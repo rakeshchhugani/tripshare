@@ -24,6 +24,14 @@
     </ng-template>
   </header>
 
+  <div class="verify-banner" *ngIf="auth.isAuthenticated() && !auth.isEmailVerified()">
+    <span>Please verify your email address to unlock join requests and trip creation.</span>
+    <button *ngIf="!resendSent()" class="resend-btn" [disabled]="resending()" (click)="resendVerification()">
+      {{ resending() ? 'Sending…' : 'Resend email' }}
+    </button>
+    <span *ngIf="resendSent()" class="resend-done">✓ Email sent — check your inbox</span>
+  </div>
+
   <main class="page-body">
     <router-outlet></router-outlet>
   </main>

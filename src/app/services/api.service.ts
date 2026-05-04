@@ -108,6 +108,14 @@ export class ApiService {
     return this.http.get<UserReview[]>(`${this.baseUrl}/users/${userId}/reviews`);
   }
 
+  verifyEmail(token: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/auth/verify-email`, { token });
+  }
+
+  resendVerification(): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/auth/resend-verification`, {});
+  }
+
   forgotPassword(email: string): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/auth/forgot-password`, { email });
   }

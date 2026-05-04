@@ -1,13 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <section class="container section">
       <div class="section-head">
@@ -15,7 +15,13 @@ import { AuthService } from '../services/auth.service';
         <p>Publish the route, seats, vibe, and meeting point so travelers can request to join.</p>
       </div>
 
-      <form class="form-card" #tripForm="ngForm" (ngSubmit)="submit(tripForm)">
+      <div class="verify-notice" *ngIf="!auth.isEmailVerified()">
+        <strong>Email verification required</strong>
+        <p>Please verify your email address before creating a trip. Check your inbox or
+          <a routerLink="/verify-email">resend the link</a>.</p>
+      </div>
+
+      <form class="form-card" #tripForm="ngForm" (ngSubmit)="submit(tripForm)" *ngIf="auth.isEmailVerified()">
 
         <p class="error-msg" *ngIf="error()">{{ error() }}</p>
 
@@ -188,6 +194,10 @@ import { AuthService } from '../services/auth.service';
     .input-prefix { position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:13px; font-weight:700; color:var(--body); pointer-events:none; }
     .input-prefix-wrap input { padding-left:36px; }
     .error-msg { margin:0; padding:12px; border-radius:14px; background:#fff0ee; color:#b24331; font-size:14px; }
+    .verify-notice { max-width:600px; padding:20px 24px; border-radius:18px; background:#f0f5ff; border:1.5px solid #c7d9ff; margin-bottom:24px; }
+    .verify-notice strong { display:block; margin-bottom:6px; color:#1269f3; font-size:15px; }
+    .verify-notice p { margin:0; color:var(--body); font-size:14px; line-height:1.6; }
+    .verify-notice a { color:#1269f3; font-weight:700; text-decoration:underline; }
     .optional-section { display:grid; gap:10px; padding:18px; border:1px solid var(--line); border-radius:18px; background:var(--soft); }
     .optional-head { display:grid; gap:3px; }
     .section-label { font-size:12px; font-weight:800; color:var(--body); }
@@ -222,7 +232,7 @@ import { AuthService } from '../services/auth.service';
 })
 export class CreateTripPageComponent {
   private readonly api = inject(ApiService);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   readonly publishing = signal(false);

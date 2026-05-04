@@ -75,8 +75,15 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               <a class="button primary full" routerLink="/auth">Update profile</a>
             </div>
 
+            <!-- Email not verified -->
+            <div *ngIf="!genderBlocked() && !genderUnset() && emailUnverified()" class="request-card verify-email-card">
+              <h3>Verify your email first</h3>
+              <p>Please verify your email address before requesting to join a trip. Check your inbox for a verification link.</p>
+              <a class="button primary full" routerLink="/verify-email">Verify email</a>
+            </div>
+
             <!-- Normal join form -->
-            <form *ngIf="!genderBlocked() && !genderUnset()" class="request-card" (ngSubmit)="submitRequest()">
+            <form *ngIf="!genderBlocked() && !genderUnset() && !emailUnverified()" class="request-card" (ngSubmit)="submitRequest()">
               <h3>Request to join</h3>
               <p class="request-error" *ngIf="requestError()">{{ requestError() }}</p>
               <textarea [(ngModel)]="intro" name="intro" rows="4" placeholder="Share a short intro — who you are, why you want to join"></textarea>
@@ -378,6 +385,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .gender-blocked-card h3 { color:#b0388a; }
     .gender-unset-card { background:#fff8e1; border:1px solid #f0c550; }
     .gender-unset-card h3 { color:#a07800; }
+    .verify-email-card { background:#f0f5ff; border:1px solid #c7d9ff; }
+    .verify-email-card h3 { color:#1269f3; }
     @keyframes spin { to { transform:rotate(360deg); } }
     .btn-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:6px; }
     textarea, input, select { width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:#fff; font-size:14px; }
@@ -489,6 +498,8 @@ export class TripDetailPageComponent {
     if (!pref || pref === 'mix') return false;
     return !userGender || userGender === 'prefer_not_to_say';
   });
+
+  readonly emailUnverified = computed(() => this.auth.user()?.emailVerified === false);
 
   intro = '';
   pickupPreference = '';

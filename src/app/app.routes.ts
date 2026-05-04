@@ -12,6 +12,7 @@ import { TripDetailPageComponent } from './pages/trip-detail-page.component';
 import { UserProfilePageComponent } from './pages/user-profile-page.component';
 import { ForgotPasswordPageComponent } from './pages/forgot-password-page.component';
 import { ResetPasswordPageComponent } from './pages/reset-password-page.component';
+import { VerifyEmailPageComponent } from './pages/verify-email-page.component';
 import { hostGuard } from './guards/host.guard';
 
 export const routes: Routes = [
@@ -26,6 +27,7 @@ export const routes: Routes = [
   { path: 'auth', component: AuthPageComponent },
   { path: 'forgot-password', component: ForgotPasswordPageComponent },
   { path: 'reset-password', component: ResetPasswordPageComponent },
+  { path: 'verify-email', component: VerifyEmailPageComponent },
   { path: 'help', component: HelpPageComponent },
   { path: 'users/:id', component: UserProfilePageComponent },
   { path: '**', redirectTo: '' }

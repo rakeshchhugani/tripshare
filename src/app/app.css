@@ -129,6 +129,44 @@
   gap: 16px;
 }
 
+.verify-banner {
+  background: #fffbeb;
+  border-bottom: 1px solid #fcd34d;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 13px;
+  color: #78350f;
+  font-weight: 600;
+  flex-wrap: wrap;
+  text-align: center;
+}
+
+.resend-btn {
+  padding: 6px 16px;
+  border: 1.5px solid #f59e0b;
+  border-radius: 999px;
+  background: transparent;
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.resend-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.resend-done {
+  color: #0b5f4b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 @media (max-width: 760px) {
   .topbar,
   .footer {

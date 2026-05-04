@@ -12,6 +12,7 @@ export class AuthService {
   readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY));
   readonly user = signal<User | null>(this.readUser());
   readonly isAuthenticated = computed(() => !!this.token() && !!this.user());
+  readonly isEmailVerified = computed(() => this.user()?.emailVerified !== false);
   readonly isHost = computed(() => {
     const role = this.user()?.role;
     return role === 'host' || role === 'both';

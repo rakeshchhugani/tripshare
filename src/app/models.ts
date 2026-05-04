@@ -18,6 +18,7 @@ export interface User {
   gender?: UserGender | null;
   rating: number;
   verified: boolean;
+  emailVerified?: boolean;
   bio?: string;
 }
 
