@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS trip_requests (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_requests_trip FOREIGN KEY (trip_id) REFERENCES trips(id),
-  CONSTRAINT fk_requests_user FOREIGN KEY (traveler_user_id) REFERENCES users(id)
+  CONSTRAINT fk_requests_user FOREIGN KEY (traveler_user_id) REFERENCES users(id),
+  UNIQUE KEY uq_trip_user (trip_id, traveler_user_id)
 );
 
 CREATE TABLE IF NOT EXISTS trip_messages (

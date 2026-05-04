@@ -78,6 +78,10 @@ export function createApiRouter(service, sessions) {
     try {
       res.status(201).json(await service.createJoinRequest(req.params.tripId, { ...req.body, travelerId: req.auth.userId }));
     } catch (error) {
+      if (error.errno === 1062) {
+        res.status(409).json({ message: 'You have already requested to join this trip.' });
+        return;
+      }
       next(error);
     }
   });
