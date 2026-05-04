@@ -39,6 +39,98 @@ export async function sendEmailVerificationEmail(toEmail, verifyUrl) {
   });
 }
 
+export async function sendNewRequestEmail(toEmail, hostName, travelerName, tripTitle, tripUrl) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] New request notify → ${toEmail}: ${tripUrl}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: `New join request for "${tripTitle}"`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">New join request</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Hi ${hostName}, <strong>${travelerName}</strong> has requested to join your trip
+          <strong>"${tripTitle}"</strong>. Review their request and approve or decline.
+        </p>
+        <a href="${tripUrl}"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          Review Request
+        </a>
+      </div>
+    `
+  });
+}
+
+export async function sendRequestStatusEmail(toEmail, travelerName, approved, tripTitle, tripUrl) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] Request ${approved ? 'approved' : 'rejected'} notify → ${toEmail}: ${tripUrl}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: approved ? `You're in! Request approved for "${tripTitle}"` : `Request update for "${tripTitle}"`,
+    html: approved ? `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0b5f4b;">You're approved! 🎉</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Hi ${travelerName}, great news — the host has approved your request to join
+          <strong>"${tripTitle}"</strong>. Head to the trip page to access the group chat.
+        </p>
+        <a href="${tripUrl}"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          Open Trip
+        </a>
+      </div>
+    ` : `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">Request not approved</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Hi ${travelerName}, the host has reviewed your request for
+          <strong>"${tripTitle}"</strong> and decided not to add you this time.
+          Browse other trips and find your next adventure.
+        </p>
+        <a href="${env.appBaseUrl}/discover"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          Browse Trips
+        </a>
+      </div>
+    `
+  });
+}
+
+export async function sendTripCancelledEmail(toEmail, memberName, tripTitle, origin, destination, departureDate) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] Trip cancelled notify → ${toEmail}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: `Trip cancelled: "${tripTitle}"`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#b24331;">Trip cancelled</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Hi ${memberName}, unfortunately the host has cancelled the trip
+          <strong>"${tripTitle}"</strong> (${origin} → ${destination}, ${departureDate}).
+          Browse other trips to find an alternative.
+        </p>
+        <a href="${env.appBaseUrl}/discover"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          Browse Trips
+        </a>
+      </div>
+    `
+  });
+}
+
 export async function sendPasswordResetEmail(toEmail, resetUrl) {
   const client = getClient();
   if (!client) {

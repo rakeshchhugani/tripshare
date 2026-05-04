@@ -15,7 +15,8 @@ export function createMysqlRepository(config) {
     user: config.user,
     password: config.password,
     waitForConnections: true,
-    connectionLimit: 10
+    connectionLimit: 10,
+    dateStrings: true
   });
 
   pool.query(`CREATE TABLE IF NOT EXISTS reviews (
@@ -156,7 +157,13 @@ export function createMysqlRepository(config) {
           t.itinerary,
           u.full_name AS hostName,
           u.rating AS hostRating,
-          u.is_verified AS hostVerified
+          u.is_verified AS hostVerified,
+          u.city AS hostCity,
+          u.gender AS hostGender,
+          u.role AS hostRole,
+          u.bio AS hostBio,
+          (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS hostReviewCount,
+          (SELECT COUNT(*) FROM trips WHERE host_user_id = u.id AND status = 'completed') AS hostTripsCompleted
         FROM trips t
         INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.id = ?
@@ -173,7 +180,13 @@ export function createMysqlRepository(config) {
           id: row.hostId,
           name: row.hostName,
           rating: Number(row.hostRating),
-          verified: Boolean(row.hostVerified)
+          verified: Boolean(row.hostVerified),
+          reviewCount: Number(row.hostReviewCount),
+          city: row.hostCity || null,
+          gender: row.hostGender || null,
+          role: row.hostRole || null,
+          bio: row.hostBio || null,
+          tripsCompleted: Number(row.hostTripsCompleted)
         }
       };
       [trip.requests, trip.messages] = await Promise.all([
@@ -190,7 +203,7 @@ export function createMysqlRepository(config) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')`,
         [
           payload.hostUserId || 1,
-          `${payload.origin} to ${payload.destination} Shared Trip`,
+          payload.title || `${payload.origin} to ${payload.destination} Shared Trip`,
           payload.origin,
           payload.destination,
           payload.departureDate,
@@ -247,18 +260,33 @@ export function createMysqlRepository(config) {
     },
 
     async createJoinRequest(tripId, payload) {
-      const [result] = await pool.query(
-        `INSERT INTO trip_requests (trip_id, traveler_user_id, intro, pickup_preference, status)
-         VALUES (?, ?, ?, ?, 'pending')`,
-        [tripId, payload.travelerId || 3, payload.intro, payload.pickupPreference]
+      const travelerId = payload.travelerId || 3;
+      const [[existing]] = await pool.query(
+        `SELECT id FROM trip_requests WHERE trip_id = ? AND traveler_user_id = ? AND status = 'withdrawn' LIMIT 1`,
+        [tripId, travelerId]
       );
+      let requestId;
+      if (existing) {
+        await pool.query(
+          `UPDATE trip_requests SET status = 'pending', intro = ?, pickup_preference = ?, updated_at = NOW() WHERE id = ?`,
+          [payload.intro, payload.pickupPreference, existing.id]
+        );
+        requestId = existing.id;
+      } else {
+        const [result] = await pool.query(
+          `INSERT INTO trip_requests (trip_id, traveler_user_id, intro, pickup_preference, status)
+           VALUES (?, ?, ?, ?, 'pending')`,
+          [tripId, travelerId, payload.intro, payload.pickupPreference]
+        );
+        requestId = result.insertId;
+      }
       const [rows] = await pool.query(
         `SELECT tr.id, tr.trip_id AS tripId, tr.traveler_user_id AS travelerId,
                 u.full_name AS travelerName, tr.intro, tr.pickup_preference AS pickupPreference,
                 tr.status, tr.created_at AS createdAt
          FROM trip_requests tr INNER JOIN users u ON u.id = tr.traveler_user_id
          WHERE tr.id = ? LIMIT 1`,
-        [result.insertId]
+        [requestId]
       );
       return rows[0] || null;
     },
@@ -266,11 +294,39 @@ export function createMysqlRepository(config) {
     async getRequestById(requestId) {
       const [[row]] = await pool.query(
         `SELECT tr.id, tr.trip_id AS tripId, tr.traveler_user_id AS travelerUserId,
-          tr.status, t.departure_date AS departureDate, t.host_user_id AS hostUserId
+          tr.status, t.departure_date AS departureDate, t.host_user_id AS hostUserId,
+          t.title AS tripTitle, t.origin, t.destination,
+          traveler.full_name AS travelerName, traveler.email AS travelerEmail,
+          host.full_name AS hostName, host.email AS hostEmail
          FROM trip_requests tr
          INNER JOIN trips t ON t.id = tr.trip_id
+         INNER JOIN users traveler ON traveler.id = tr.traveler_user_id
+         INNER JOIN users host ON host.id = t.host_user_id
          WHERE tr.id = ? LIMIT 1`,
         [requestId]
+      );
+      return row || null;
+    },
+
+    async getTripCancelContacts(tripId) {
+      const [rows] = await pool.query(
+        `SELECT u.email, u.full_name AS name, t.title, t.origin, t.destination,
+          t.departure_date AS departureDate
+         FROM trip_requests tr
+         INNER JOIN users u ON u.id = tr.traveler_user_id
+         INNER JOIN trips t ON t.id = tr.trip_id
+         WHERE tr.trip_id = ? AND tr.status = 'approved'`,
+        [tripId]
+      );
+      return rows;
+    },
+
+    async getTripHostContact(tripId) {
+      const [[row]] = await pool.query(
+        `SELECT u.email AS hostEmail, u.full_name AS hostName, t.title AS tripTitle
+         FROM trips t INNER JOIN users u ON u.id = t.host_user_id
+         WHERE t.id = ? LIMIT 1`,
+        [tripId]
       );
       return row || null;
     },
@@ -409,9 +465,10 @@ export function createMysqlRepository(config) {
     async updateTrip(tripId, payload) {
       const fields = [];
       const values = [];
+      if (payload.title !== undefined) { fields.push('title = ?'); values.push(payload.title); }
       if (payload.origin !== undefined) { fields.push('origin = ?'); values.push(payload.origin); }
       if (payload.destination !== undefined) { fields.push('destination = ?'); values.push(payload.destination); }
-      if (payload.origin !== undefined || payload.destination !== undefined) {
+      if (payload.title === undefined && (payload.origin !== undefined || payload.destination !== undefined)) {
         const [[cur]] = await pool.query('SELECT origin, destination FROM trips WHERE id = ? LIMIT 1', [tripId]);
         if (cur) {
           const o = payload.origin ?? cur.origin;

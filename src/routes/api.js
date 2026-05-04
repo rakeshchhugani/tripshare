@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { sendEmailVerificationEmail, sendPasswordResetEmail } from '../utils/email.js';
+import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail } from '../utils/email.js';
 import { env } from '../config/env.js';
 
 function getBearerToken(req) {
@@ -76,7 +76,17 @@ export function createApiRouter(service, sessions) {
 
   router.post('/trips/:tripId/requests', requireAuth, async (req, res, next) => {
     try {
-      res.status(201).json(await service.createJoinRequest(req.params.tripId, { ...req.body, travelerId: req.auth.userId }));
+      const request = await service.createJoinRequest(req.params.tripId, { ...req.body, travelerId: req.auth.userId });
+      res.status(201).json(request);
+      // Notify host (non-blocking)
+      service.getTripHostContact(req.params.tripId).then((contact) => {
+        if (contact) {
+          const tripUrl = `${env.appBaseUrl}/trips/${req.params.tripId}`;
+          console.log(`[email] Sending new request notify to ${contact.hostEmail} (${contact.hostName}) for "${contact.tripTitle}"`);
+          sendNewRequestEmail(contact.hostEmail, contact.hostName, request.travelerName, contact.tripTitle, tripUrl)
+            .catch((err) => console.error('[email] sendNewRequestEmail failed:', err?.message ?? err));
+        }
+      }).catch(() => {});
     } catch (error) {
       if (error.errno === 1062) {
         res.status(409).json({ message: 'You have already requested to join this trip.' });
@@ -167,12 +177,25 @@ export function createApiRouter(service, sessions) {
 
   router.patch('/trips/:tripId/status', requireAuth, async (req, res, next) => {
     try {
-      const trip = await service.updateTripStatus(req.params.tripId, req.body.status);
+      const { status } = req.body;
+      // Fetch member contacts before updating (after update, approved list may change)
+      const cancelContacts = status === 'cancelled'
+        ? await service.getTripCancelContacts(req.params.tripId)
+        : [];
+      const trip = await service.updateTripStatus(req.params.tripId, status);
       if (!trip) {
         res.status(404).json({ message: 'Trip not found' });
         return;
       }
       res.json(trip);
+      // Notify approved members if cancelled (non-blocking)
+      if (status === 'cancelled' && cancelContacts.length > 0) {
+        const departureDateStr = new Date(cancelContacts[0].departureDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        for (const member of cancelContacts) {
+          sendTripCancelledEmail(member.email, member.name, member.title, member.origin, member.destination, departureDateStr)
+            .catch((err) => console.error('[email] sendTripCancelledEmail failed:', err?.message ?? err));
+        }
+      }
     } catch (error) {
       next(error);
     }
@@ -210,7 +233,15 @@ export function createApiRouter(service, sessions) {
         res.status(400).json({ message: 'Cannot withdraw after the trip departure date.' }); return;
       }
 
-      res.json(await service.updateRequestStatus(req.params.requestId, status));
+      const updated = await service.updateRequestStatus(req.params.requestId, status);
+      res.json(updated);
+      // Notify traveler on approved/rejected (non-blocking)
+      if (isHost && (status === 'approved' || status === 'rejected')) {
+        const tripUrl = `${env.appBaseUrl}/trips/${info.tripId}`;
+        console.log(`[email] Sending request ${status} notify to ${info.travelerEmail} (${info.travelerName}) for "${info.tripTitle}"`);
+        sendRequestStatusEmail(info.travelerEmail, info.travelerName, status === 'approved', info.tripTitle, tripUrl)
+          .catch((err) => console.error('[email] sendRequestStatusEmail failed:', err?.message ?? err));
+      }
     } catch (error) {
       next(error);
     }
@@ -246,9 +277,13 @@ export function createApiRouter(service, sessions) {
       service.createEmailVerificationToken(user.id).then((result) => {
         if (result) {
           const verifyUrl = `${env.appBaseUrl}/verify-email?token=${result.rawToken}`;
-          sendEmailVerificationEmail(result.email, verifyUrl).catch(() => {});
+          console.log(`[email] Sending verification to ${result.email}: ${verifyUrl}`);
+          sendEmailVerificationEmail(result.email, verifyUrl).catch((err) => {
+            console.error(`[email] Verification send failed for ${result.email}:`, err?.message ?? err);
+            console.log(`[email] Manual verify link: ${verifyUrl}`);
+          });
         }
-      }).catch(() => {});
+      }).catch((err) => console.error('[email] createEmailVerificationToken error:', err?.message ?? err));
       res.status(201).json({ token, user });
     } catch (error) {
       if (error.code === 'EMAIL_EXISTS' || error.errno === 1062) {

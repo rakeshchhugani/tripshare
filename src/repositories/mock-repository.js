@@ -87,6 +87,15 @@ export const mockRepository = {
 
   async createJoinRequest(tripId, payload) {
     const traveler = store.users.find((user) => user.id === Number(payload.travelerId)) || store.users[2];
+    const existing = store.requests.find(
+      (r) => r.tripId === Number(tripId) && r.travelerId === traveler.id && r.status === 'withdrawn'
+    );
+    if (existing) {
+      existing.status = 'pending';
+      existing.intro = payload.intro;
+      existing.pickupPreference = payload.pickupPreference;
+      return existing;
+    }
     const request = {
       id: Date.now(),
       tripId: Number(tripId),
@@ -97,7 +106,6 @@ export const mockRepository = {
       status: 'pending',
       createdAt: new Date().toISOString()
     };
-
     store.requests.push(request);
     return request;
   },

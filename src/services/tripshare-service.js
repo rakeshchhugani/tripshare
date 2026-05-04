@@ -104,6 +104,14 @@ export function createTripshareService(repository) {
       return repository.getRequestById(requestId);
     },
 
+    getTripCancelContacts(tripId) {
+      return repository.getTripCancelContacts(tripId);
+    },
+
+    getTripHostContact(tripId) {
+      return repository.getTripHostContact(tripId);
+    },
+
     createEmailVerificationToken(userId) {
       return repository.createEmailVerificationToken(userId);
     },
