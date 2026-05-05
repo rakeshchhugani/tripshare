@@ -16,7 +16,10 @@ const sessions = (!env.useMockData && repository.pool)
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+  origin: true,
+  credentials: true
+}));
 app.use(express.json());
 app.use('/api', createApiRouter(service, sessions));
 app.use(errorHandler);
