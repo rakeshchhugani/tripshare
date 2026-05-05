@@ -1,14 +1,32 @@
+function parseMysqlUrl(url) {
+  try {
+    const u = new URL(url);
+    return {
+      host: u.hostname,
+      port: Number(u.port || 3306),
+      database: u.pathname.replace(/^\//, ''),
+      user: u.username,
+      password: u.password
+    };
+  } catch {
+    return null;
+  }
+}
+
+const mysqlUrl = process.env.MYSQL_URL || process.env.DATABASE_URL;
+const mysqlFromUrl = mysqlUrl ? parseMysqlUrl(mysqlUrl) : null;
+
 export const env = {
   port: Number(process.env.PORT || 4000),
   useMockData: process.env.USE_MOCK_DATA !== 'false',
   resendApiKey: process.env.RESEND_API_KEY || '',
   appBaseUrl: process.env.APP_BASE_URL || 'http://localhost:4200',
   emailFrom: process.env.EMAIL_FROM || 'Tripshare <onboarding@resend.dev>',
-  mysql: {
-    host: process.env.MYSQL_HOST || 'localhost',
-    port: Number(process.env.MYSQL_PORT || 3306),
-    database: process.env.MYSQL_DATABASE || 'tripshare',
-    user: process.env.MYSQL_USER || 'root',
-    password: process.env.MYSQL_PASSWORD ?? ''
+  mysql: mysqlFromUrl || {
+    host: process.env.MYSQL_HOST || process.env.MYSQLHOST || 'localhost',
+    port: Number(process.env.MYSQL_PORT || process.env.MYSQLPORT || 3306),
+    database: process.env.MYSQL_DATABASE || process.env.MYSQLDATABASE || 'tripshare',
+    user: process.env.MYSQL_USER || process.env.MYSQLUSER || 'root',
+    password: process.env.MYSQL_PASSWORD || process.env.MYSQLPASSWORD || ''
   }
 };
