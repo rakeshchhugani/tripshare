@@ -34,6 +34,19 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
       </div>
     </section>
 
+    <section class="cta-strip">
+      <div class="container cta-strip-inner">
+        <div class="cta-strip-text">
+          <h2>Ready to share the journey?</h2>
+          <p>Host a route for your next trip or find a seat on one that already fits your plan.</p>
+        </div>
+        <div class="cta-strip-actions">
+          <a class="button primary cta-strip-primary" routerLink="/host/create">Host a trip</a>
+          <a class="button secondary cta-strip-secondary" routerLink="/discover">Browse trips</a>
+        </div>
+      </div>
+    </section>
+
     <section class="trust-bar">
       <div class="container trust-inner">
         <div class="trust-stat" [class.trust-loading]="!landing()">
@@ -120,16 +133,24 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
       </div>
     </section>
 
-    <section class="cta-strip">
-      <div class="container cta-inner">
-        <div class="cta-text">
-          <h2>Ready to share the journey?</h2>
-          <p>Host a route for your next trip or find a seat on one that already fits your plan.</p>
+    <section class="container cta-split">
+      <div class="cta-card cta-traveler">
+        <div class="cta-card-icon cta-icon-blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </div>
-        <div class="cta-actions">
-          <a class="button primary" routerLink="/host/create">Host a trip</a>
-          <a class="button secondary cta-secondary" routerLink="/discover">Browse trips</a>
+        <span class="cta-eyebrow cta-eyebrow-blue">For Travelers</span>
+        <h3>Find your next shared route</h3>
+        <p>Browse open trips, request a seat, and travel with people who share your route.</p>
+        <a class="button primary" routerLink="/discover">Browse trips</a>
+      </div>
+      <div class="cta-card cta-host">
+        <div class="cta-card-icon cta-icon-green">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </div>
+        <span class="cta-eyebrow cta-eyebrow-green">For Hosts</span>
+        <h3>Have a route? Share it.</h3>
+        <p>Create a trip, approve travelers, plan together, and split costs clearly from the start.</p>
+        <a class="button primary cta-host-btn" routerLink="/host/create">Host a trip</a>
       </div>
     </section>
   `,
@@ -148,6 +169,16 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
     .route-meta, .trip-meta { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
     .route-meta div, .trip-meta div { padding:14px; border-radius:18px; background:rgba(255,255,255,.14); min-width:0; }
     .route-meta span, .trip-meta span { display:block; font-size:12px; opacity:.8; }
+    .cta-strip { background:linear-gradient(135deg, var(--blue) 0%, var(--mint) 100%); padding:52px 0; }
+    .cta-strip-inner { display:flex; align-items:center; justify-content:space-between; gap:32px; }
+    .cta-strip-text h2 { margin:0 0 8px; font-family:var(--font-display); font-size:clamp(24px,3vw,38px); color:#fff; line-height:1.1; }
+    .cta-strip-text p { margin:0; color:rgba(255,255,255,.82); font-size:16px; line-height:1.6; max-width:480px; }
+    .cta-strip-actions { display:flex; gap:14px; flex-shrink:0; }
+    .cta-strip-primary { background:#fff; color:#1269f3; }
+    .cta-strip-primary:hover { background:#f0f4ff; }
+    .cta-strip-secondary { border-color:rgba(255,255,255,.5); color:#fff; background:rgba(255,255,255,.12); }
+    .cta-strip-secondary:hover { background:rgba(255,255,255,.22); }
+    .trip-meta { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
     .route-meta strong, .trip-meta strong { display:block; margin-top:4px; font-size:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .trust-bar { background:#f0f6ff; border-top:1px solid #dce8ff; border-bottom:1px solid #dce8ff; padding:32px 0; }
     .trust-inner { display:flex; align-items:center; justify-content:center; }
@@ -174,6 +205,7 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
     .card-icon-purple { background:#f0ebff; color:#6c35d4; }
     .card-icon-orange { background:#fff4e6; color:#c2610c; }
     .trip-top { display:flex; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    .trip-top > div:first-child { min-width:0; overflow:hidden; }
     .trip-top span { color:var(--body); font-size:12px; font-weight:700; }
     .chip-group { display:flex; flex-direction:column; gap:6px; align-items:flex-end; flex-shrink:0; }
     .gender-chip { height:fit-content; padding:5px 9px; border-radius:999px; font-size:11px; font-weight:800; }
@@ -190,23 +222,31 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
       .cols-4 { grid-template-columns:1fr; }
       .panel { display:none; }
       .hero { padding:24px 0 32px; }
+      .cta-strip-inner { flex-direction:column; gap:20px; }
+      .cta-strip-actions { width:100%; justify-content:center; }
       .trips-carousel { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; gap:14px; padding-bottom:8px; scrollbar-width:none; }
       .trips-carousel::-webkit-scrollbar { display:none; }
       .trips-carousel .trip-card { min-width:80vw; max-width:80vw; scroll-snap-align:start; flex-shrink:0; overflow:hidden; }
       .trust-bar { padding:24px 0; }
       .trust-divider { height:36px; }
       .trust-stat { padding:0 16px; }
-      .cta-strip { margin:0 16px 32px; border-radius:28px; }
-      .cta-inner { flex-direction:column; gap:24px; text-align:center; }
-      .cta-actions { width:100%; justify-content:center; }
+      .cta-split { grid-template-columns:1fr; }
     }
-    .cta-strip { background:linear-gradient(135deg, var(--blue) 0%, var(--mint) 100%); padding:56px 0; margin-bottom:0; }
-    .cta-inner { display:flex; align-items:center; justify-content:space-between; gap:32px; }
-    .cta-text h2 { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(28px,3.5vw,44px); color:#fff; line-height:1.1; }
-    .cta-text p { margin:0; color:rgba(255,255,255,.82); font-size:17px; line-height:1.6; max-width:480px; }
-    .cta-actions { display:flex; gap:14px; flex-shrink:0; }
-    .cta-secondary { border-color:rgba(255,255,255,.5); color:#fff; background:rgba(255,255,255,.12); }
-    .cta-secondary:hover { background:rgba(255,255,255,.22); }
+    .cta-split { display:grid; grid-template-columns:1fr 1fr; gap:20px; padding-bottom:64px; }
+    .cta-card { padding:36px; border-radius:28px; display:flex; flex-direction:column; }
+    .cta-traveler { background:linear-gradient(135deg,#eef3ff 0%,#f5f8ff 100%); border:1px solid #c5d4f8; }
+    .cta-host { background:linear-gradient(135deg,#e7f8f3 0%,#f0faf7 100%); border:1px solid #b3e8d8; }
+    .cta-card-icon { width:52px; height:52px; border-radius:18px; display:grid; place-items:center; margin-bottom:20px; }
+    .cta-card-icon svg { width:26px; height:26px; }
+    .cta-icon-blue { background:#1269f3; color:#fff; }
+    .cta-icon-green { background:#0b5f4b; color:#fff; }
+    .cta-eyebrow { display:block; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; margin-bottom:10px; }
+    .cta-eyebrow-blue { color:#1269f3; }
+    .cta-eyebrow-green { color:#0b5f4b; }
+    .cta-card h3 { margin:0 0 12px; font-family:var(--font-display); font-size:clamp(24px,2.5vw,32px); line-height:1.1; color:var(--ink); }
+    .cta-card p { margin:0 0 28px; color:var(--body); line-height:1.6; flex:1; }
+    .cta-host-btn { background:#0b5f4b; box-shadow:0 8px 24px rgba(11,95,75,.25); }
+    .cta-host-btn:hover { background:#094d3c; }
   `]
 })
 export class LandingPageComponent {
