@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresh V4 — Left Right with Images</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #fff; color: #0f172a; }
+  .container { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+
+  /* ── NAV ── */
+  .topbar { padding: 20px 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; background: #fff; position: sticky; top: 0; z-index: 100; }
+  .brand { font-size: 20px; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 36px; height: 36px; border-radius: 10px; background: #0f766e; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 900; }
+  .nav-links { display: flex; gap: 32px; font-size: 14px; font-weight: 600; color: #64748b; }
+  .nav-links span:hover { color: #0f766e; cursor: pointer; }
+  .nav-cta { padding: 9px 22px; border-radius: 10px; background: #0f172a; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; border: none; }
+
+  /* ── HERO SPLIT — image mosaic LEFT, text RIGHT ── */
+  .hero { padding: 72px 0 80px; }
+  .hero-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+
+  /* Image mosaic */
+  .img-mosaic { position: relative; height: 520px; }
+  .mosaic-main { position: absolute; top: 0; left: 0; width: 72%; height: 78%; border-radius: 24px; overflow: hidden; box-shadow: 0 24px 64px rgba(0,0,0,.14); }
+  .mosaic-small-1 { position: absolute; bottom: 0; left: 0; width: 46%; height: 40%; border-radius: 20px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.12); }
+  .mosaic-small-2 { position: absolute; top: 12%; right: 0; width: 32%; height: 54%; border-radius: 20px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.12); }
+  .mosaic-main img, .mosaic-small-1 img, .mosaic-small-2 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mosaic-pill { position: absolute; bottom: 28px; right: 0; background: #fff; border-radius: 16px; padding: 14px 20px; box-shadow: 0 8px 32px rgba(0,0,0,.12); display: flex; align-items: center; gap: 12px; min-width: 220px; }
+  .pill-dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; flex-shrink: 0; }
+  .pill-text { font-size: 13px; font-weight: 700; color: #0f172a; }
+  .pill-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; font-weight: 500; }
+
+  /* Hero text */
+  .hero-text { }
+  .hero-kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: #f0fdf9; border: 1px solid #99f6e4; font-size: 12px; font-weight: 700; color: #0f766e; margin-bottom: 24px; text-transform: uppercase; letter-spacing: .06em; }
+  .kicker-dot { width: 6px; height: 6px; border-radius: 50%; background: #14b8a6; }
+  .hero-text h1 { font-size: clamp(38px, 4.5vw, 58px); font-weight: 900; line-height: .95; margin-bottom: 22px; color: #0f172a; }
+  .hero-text h1 span { color: #0f766e; }
+  .hero-text p { font-size: 17px; color: #64748b; line-height: 1.7; margin-bottom: 36px; max-width: 420px; }
+  .hero-btns { display: flex; gap: 12px; margin-bottom: 44px; }
+  .btn-teal { padding: 13px 28px; border-radius: 12px; background: #0f766e; color: #fff; font-size: 15px; font-weight: 800; text-decoration: none; display: inline-flex; }
+  .btn-outline { padding: 13px 28px; border-radius: 12px; border: 1.5px solid #e2e8f0; color: #0f172a; font-size: 15px; font-weight: 800; text-decoration: none; display: inline-flex; }
+  .hero-stats { display: flex; gap: 32px; padding-top: 36px; border-top: 1px solid #f1f5f9; }
+  .h-stat strong { display: block; font-size: 32px; font-weight: 900; color: #0f172a; line-height: 1; }
+  .h-stat span { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; }
+
+  /* ── TRAVELER SECTION — image LEFT, content RIGHT ── */
+  .sec { padding: 96px 0; }
+  .sec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 96px; align-items: center; }
+  .sec-grid.reverse { direction: rtl; }
+  .sec-grid.reverse > * { direction: ltr; }
+
+  .sec-img { border-radius: 28px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.1); position: relative; }
+  .sec-img img { width: 100%; display: block; aspect-ratio: 4/3; object-fit: cover; }
+  .img-badge { position: absolute; bottom: 24px; left: 24px; right: 24px; background: rgba(255,255,255,.92); backdrop-filter: blur(12px); border-radius: 16px; padding: 16px 20px; display: flex; align-items: center; gap: 16px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
+  .badge-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
+  .badge-icon svg { width: 22px; height: 22px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .badge-icon-teal { background: #f0fdf9; }
+  .badge-icon-teal svg { stroke: #0f766e; }
+  .badge-icon-amber { background: #fffbeb; }
+  .badge-icon-amber svg { stroke: #d97706; }
+  .badge-label { font-size: 12px; font-weight: 700; color: #64748b; }
+  .badge-value { font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+
+  .sec-content { }
+  .sec-tag { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 20px; }
+  .tag-teal { background: #f0fdf9; color: #0f766e; border: 1px solid #99f6e4; }
+  .tag-amber { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+  .sec-content h2 { font-size: clamp(28px, 3vw, 42px); font-weight: 900; line-height: 1.05; margin-bottom: 16px; }
+  .sec-content p { font-size: 16px; color: #64748b; line-height: 1.75; margin-bottom: 32px; }
+  .feat-list { list-style: none; margin-bottom: 36px; display: flex; flex-direction: column; gap: 14px; }
+  .feat-list li { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; color: #374151; font-weight: 500; line-height: 1.5; }
+  .check { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; }
+  .check-teal { background: #f0fdf9; }
+  .check-teal svg { stroke: #0f766e; }
+  .check-amber { background: #fffbeb; }
+  .check-amber svg { stroke: #d97706; }
+  .check svg { width: 14px; height: 14px; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ── HOW IT WORKS — full width centered ── */
+  .how { padding: 96px 0; background: #f8fafc; }
+  .how-head { text-align: center; margin-bottom: 64px; }
+  .how-tag { display: inline-block; padding: 5px 14px; border-radius: 999px; background: #f0fdf9; border: 1px solid #99f6e4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: #0f766e; margin-bottom: 16px; }
+  .how-head h2 { font-size: clamp(28px, 3.5vw, 44px); font-weight: 900; color: #0f172a; margin-bottom: 12px; line-height: 1.05; }
+  .how-head p { font-size: 17px; color: #64748b; max-width: 520px; margin: 0 auto; line-height: 1.7; }
+  .how-steps { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; }
+  .how-step { padding: 36px 28px; border-right: 1px solid #e2e8f0; position: relative; }
+  .how-step:last-child { border-right: none; }
+  .step-line { position: absolute; top: 52px; right: -1px; width: 1px; height: 0; }
+  .step-icon { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 20px; }
+  .step-icon svg { width: 26px; height: 26px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .si-1 { background: #e0f2fe; } .si-1 svg { stroke: #0369a1; }
+  .si-2 { background: #dcfce7; } .si-2 svg { stroke: #15803d; }
+  .si-3 { background: #fef3c7; } .si-3 svg { stroke: #b45309; }
+  .si-4 { background: #fce7f3; } .si-4 svg { stroke: #be185d; }
+  .step-num { font-size: 11px; font-weight: 900; color: #cbd5e1; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
+  .step-head { font-size: 17px; font-weight: 800; color: #0f172a; margin-bottom: 8px; }
+  .step-body { font-size: 14px; color: #64748b; line-height: 1.65; }
+
+  /* ── BOTTOM CTA — image left + right split ── */
+  .cta-bottom { padding: 96px 0; }
+  .cta-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .cta-card { border-radius: 28px; overflow: hidden; position: relative; min-height: 400px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .cta-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cta-card::after { content: ''; position: absolute; inset: 0; }
+  .cta-card-traveler::after { background: linear-gradient(to top, rgba(15,118,110,.92) 0%, rgba(15,118,110,.5) 50%, transparent 100%); }
+  .cta-card-host::after { background: linear-gradient(to top, rgba(120,53,15,.92) 0%, rgba(120,53,15,.5) 50%, transparent 100%); }
+  .cta-content { position: relative; z-index: 2; padding: 36px; }
+  .cta-eyebrow { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.75); margin-bottom: 12px; display: block; }
+  .cta-content h3 { font-size: clamp(22px, 2.5vw, 32px); font-weight: 900; color: #fff; margin-bottom: 12px; line-height: 1.1; }
+  .cta-content p { font-size: 15px; color: rgba(255,255,255,.78); line-height: 1.65; margin-bottom: 28px; }
+  .btn-white { display: inline-flex; padding: 12px 26px; border-radius: 12px; background: #fff; font-size: 14px; font-weight: 800; text-decoration: none; }
+  .btn-white-teal { color: #0f766e; }
+  .btn-white-amber { color: #92400e; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<div style="background:#fff; border-bottom:1px solid #f1f5f9; position:sticky; top:0; z-index:100;">
+  <div class="container topbar">
+    <div class="brand"><div class="brand-mark">TS</div> Tripshare</div>
+    <div class="nav-links"><span>Discover</span><span>How it works</span><span>For Hosts</span></div>
+    <button class="nav-cta">Sign in</button>
+  </div>
+</div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container hero-inner">
+
+    <!-- Image Mosaic (LEFT) -->
+    <div class="img-mosaic">
+      <div class="mosaic-main">
+        <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80" alt="Mountain road trip">
+      </div>
+      <div class="mosaic-small-1">
+        <img src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=500&q=80" alt="Road trip view">
+      </div>
+      <div class="mosaic-small-2">
+        <img src="https://images.unsplash.com/photo-1530521954074-e0a103ceff5c?auto=format&fit=crop&w=500&q=80" alt="Travel friends">
+      </div>
+      <div class="mosaic-pill">
+        <div class="pill-dot"></div>
+        <div>
+          <div class="pill-text">Mumbai → Pune · Today</div>
+          <div class="pill-sub">2 seats available · ₹400/seat</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Text (RIGHT) -->
+    <div class="hero-text">
+      <div class="hero-kicker"><span class="kicker-dot"></span> Shared travel for real routes</div>
+      <h1>Travel far.<br>Spend less.<br><span>Go together.</span></h1>
+      <p>Tripshare connects people on the same route. Hosts create trips, approve travelers, plan together, and keep costs visible from the start.</p>
+      <div class="hero-btns">
+        <a href="#" class="btn-teal">Browse open trips</a>
+        <a href="#" class="btn-outline">Host a trip</a>
+      </div>
+      <div class="hero-stats">
+        <div class="h-stat"><strong>24</strong><span>Open trips</span></div>
+        <div class="h-stat"><strong>12</strong><span>Active hosts</span></div>
+        <div class="h-stat"><strong>38</strong><span>Travelers</span></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- TRAVELER SECTION — image LEFT, content RIGHT -->
+<section class="sec" style="background:#f8fafc;">
+  <div class="container">
+    <div class="sec-grid">
+      <div class="sec-img">
+        <img src="https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=800&q=80" alt="Traveler browsing trips">
+        <div class="img-badge">
+          <div class="badge-icon badge-icon-teal">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </div>
+          <div>
+            <div class="badge-label">Available now</div>
+            <div class="badge-value">24 open trips near you</div>
+          </div>
+        </div>
+      </div>
+      <div class="sec-content">
+        <span class="sec-tag tag-teal">For Travelers</span>
+        <h2>Find your seat on the right route</h2>
+        <p>Stop searching for expensive solo travel. Browse trips created by real people going your way — filter by destination, date, and budget.</p>
+        <ul class="feat-list">
+          <li>
+            <span class="check check-teal"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Search by origin, destination, date, budget, and travel style
+          </li>
+          <li>
+            <span class="check check-teal"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Request a seat — host reviews your profile before approving
+          </li>
+          <li>
+            <span class="check check-teal"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Coordinate pickup, timing, and shared stay in the group chat
+          </li>
+          <li>
+            <span class="check check-teal"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+            See the full shared cost before you confirm anything
+          </li>
+        </ul>
+        <a href="#" class="btn-teal">Browse trips</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOST SECTION — content LEFT, image RIGHT -->
+<section class="sec">
+  <div class="container">
+    <div class="sec-grid reverse">
+      <div class="sec-img">
+        <img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=800&q=80" alt="Host planning a road trip">
+        <div class="img-badge">
+          <div class="badge-icon badge-icon-amber">
+            <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div>
+            <div class="badge-label">Trip by Arjun S.</div>
+            <div class="badge-value">Bangalore → Goa · Jun 14</div>
+          </div>
+        </div>
+      </div>
+      <div class="sec-content">
+        <span class="sec-tag tag-amber">For Hosts</span>
+        <h2>Share your route. Build your crew.</h2>
+        <p>Already planning a road trip or a long journey? Post your route and let the right travelers join you — on your own terms, your own timeline.</p>
+        <ul class="feat-list">
+          <li>
+            <span class="check check-amber"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Create a trip with route, dates, seats available, and cost
+          </li>
+          <li>
+            <span class="check check-amber"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Review traveler profiles and approve who joins your trip
+          </li>
+          <li>
+            <span class="check check-amber"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Plan logistics together — pickup, stay, timing — in one place
+          </li>
+          <li>
+            <span class="check check-amber"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+            Split costs clearly so everyone knows what they owe from day one
+          </li>
+        </ul>
+        <a href="#" style="padding:13px 28px; border-radius:12px; background:#d97706; color:#fff; font-size:15px; font-weight:800; text-decoration:none; display:inline-flex;">Host a trip</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how">
+  <div class="container">
+    <div class="how-head">
+      <div class="how-tag">How it works</div>
+      <h2>A structured trip flow — not a chat group</h2>
+      <p>From discovery to departure, every step is clear and host-led. No surprises, no vague arrangements.</p>
+    </div>
+    <div class="how-steps">
+      <div class="how-step">
+        <div class="step-icon si-1">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <div class="step-num">Step 01</div>
+        <div class="step-head">Discover a trip</div>
+        <div class="step-body">Search open routes by origin, destination, date, and budget. See the host's profile and trip details.</div>
+      </div>
+      <div class="how-step">
+        <div class="step-icon si-2">
+          <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <div class="step-num">Step 02</div>
+        <div class="step-head">Request a seat</div>
+        <div class="step-body">Send a join request with your profile. The host reviews it and decides who is a good fit for the group.</div>
+      </div>
+      <div class="how-step">
+        <div class="step-icon si-3">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="step-num">Step 03</div>
+        <div class="step-head">Plan together</div>
+        <div class="step-body">Approved travelers sort pickup points, timing, and stay details in the group trip chat.</div>
+      </div>
+      <div class="how-step">
+        <div class="step-icon si-4">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </div>
+        <div class="step-num">Step 04</div>
+        <div class="step-head">See the split &amp; go</div>
+        <div class="step-body">Everyone sees the estimated shared cost before confirming. Transparent from start to finish.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BOTTOM CTA — image cards with overlay -->
+<section class="cta-bottom">
+  <div class="container">
+    <div class="cta-inner">
+      <div class="cta-card cta-card-traveler">
+        <img src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=900&q=80" alt="Group travel">
+        <div class="cta-content">
+          <span class="cta-eyebrow">For Travelers</span>
+          <h3>Find your next shared route</h3>
+          <p>Browse open trips, request a seat, and travel with people going your way.</p>
+          <a href="#" class="btn-white btn-white-teal">Browse trips</a>
+        </div>
+      </div>
+      <div class="cta-card cta-card-host">
+        <img src="https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=900&q=80" alt="Road trip host">
+        <div class="cta-content">
+          <span class="cta-eyebrow">For Hosts</span>
+          <h3>Have a route? Share it.</h3>
+          <p>Post your trip, pick your travelers, and split the journey cost from day one.</p>
+          <a href="#" class="btn-white btn-white-amber">Host a trip</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

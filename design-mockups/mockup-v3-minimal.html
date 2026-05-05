@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V3 - Minimal Editorial</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #fff; color: #0f172a; }
+  .container { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+
+  .topbar { padding: 20px 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; }
+  .brand { font-size: 20px; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #1269f3, #00c9a7); display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 900; }
+  .nav { display: flex; gap: 24px; font-size: 14px; font-weight: 600; color: #64748b; }
+  .signin { padding: 7px 16px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; font-weight: 700; background: #fff; color: #0f172a; cursor: pointer; }
+
+  /* Minimal hero — typography-led */
+  .hero { padding: 80px 0 60px; border-bottom: 1px solid #f1f5f9; }
+  .hero-inner { display: grid; grid-template-columns: 1fr 400px; gap: 60px; align-items: end; }
+  .hero-left {}
+  .hero-kicker { font-size: 13px; font-weight: 700; color: #1269f3; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 20px; }
+  .hero h1 { font-size: clamp(48px, 6.5vw, 86px); font-weight: 900; line-height: .93; color: #0f172a; margin-bottom: 28px; }
+  .hero h1 span { color: #1269f3; }
+  .hero-sub { font-size: 17px; color: #64748b; line-height: 1.7; max-width: 480px; }
+  .hero-right { padding-bottom: 8px; }
+  .hero-stat-block { padding: 28px; border: 1px solid #f1f5f9; border-radius: 20px; background: #fafbff; margin-bottom: 16px; }
+  .hero-stat-row { display: flex; gap: 24px; margin-bottom: 20px; }
+  .h-stat strong { display: block; font-size: 32px; font-weight: 900; color: #0f172a; line-height: 1; }
+  .h-stat span { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; }
+  .hero-ctas { display: flex; gap: 10px; }
+  .btn-filled { padding: 11px 22px; border-radius: 10px; background: #0f172a; color: #fff; font-size: 14px; font-weight: 800; text-decoration: none; flex: 1; text-align: center; }
+  .btn-line { padding: 11px 22px; border-radius: 10px; border: 1.5px solid #e2e8f0; color: #0f172a; font-size: 14px; font-weight: 800; text-decoration: none; flex: 1; text-align: center; }
+
+  /* Feature list — horizontal tabs style */
+  .features { padding: 64px 0; border-bottom: 1px solid #f1f5f9; }
+  .features h2 { font-size: clamp(26px, 3vw, 40px); font-weight: 900; margin-bottom: 40px; }
+  .feat-list { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; border: 1px solid #f1f5f9; border-radius: 20px; overflow: hidden; }
+  .feat-item { padding: 28px 24px; border-right: 1px solid #f1f5f9; }
+  .feat-item:last-child { border-right: none; }
+  .feat-num { font-size: 11px; font-weight: 900; color: #cbd5e1; margin-bottom: 14px; letter-spacing: .06em; }
+  .feat-item h3 { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+  .feat-item p { font-size: 13px; color: #64748b; line-height: 1.6; }
+
+  /* Audience section — inline cards */
+  .audience { padding: 64px 0; }
+  .audience-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .aud-card { padding: 40px; border-radius: 24px; display: flex; flex-direction: column; }
+  .aud-blue { background: #0f172a; }
+  .aud-green { background: #f0fdf9; border: 1px solid #d1fae5; }
+  .aud-badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 20px; align-self: flex-start; }
+  .badge-white { background: rgba(255,255,255,.1); color: rgba(255,255,255,.8); }
+  .badge-green { background: #d1fae5; color: #065f46; }
+  .aud-card h3 { font-size: clamp(22px, 2.5vw, 32px); font-weight: 900; margin-bottom: 12px; line-height: 1.1; }
+  .aud-blue h3 { color: #fff; }
+  .aud-green h3 { color: #0f172a; }
+  .aud-card p { font-size: 15px; line-height: 1.65; margin-bottom: 28px; flex: 1; }
+  .aud-blue p { color: rgba(255,255,255,.65); }
+  .aud-green p { color: #64748b; }
+  .btn-accent { display: inline-flex; padding: 12px 24px; border-radius: 12px; font-size: 14px; font-weight: 800; text-decoration: none; align-self: flex-start; }
+  .btn-accent-blue { background: #1269f3; color: #fff; }
+  .btn-accent-green { background: #059669; color: #fff; }
+</style>
+</head>
+<body>
+
+<div style="background:#fff; border-bottom:1px solid #f1f5f9;">
+  <div class="container topbar">
+    <div class="brand"><div class="brand-mark">TS</div> Tripshare</div>
+    <div class="nav"><span>Discover</span><span>Account</span></div>
+    <button class="signin">Sign in</button>
+  </div>
+</div>
+
+<section class="hero">
+  <div class="container hero-inner">
+    <div class="hero-left">
+      <div class="hero-kicker">Shared travel platform</div>
+      <h1>Journey<br>together,<br><span>plan clear.</span></h1>
+      <p class="hero-sub">Tripshare helps hosts create trips, approve travelers, plan together, and keep shared costs visible from the beginning.</p>
+    </div>
+    <div class="hero-right">
+      <div class="hero-stat-block">
+        <div class="hero-stat-row">
+          <div class="h-stat"><strong>24</strong><span>Open trips</span></div>
+          <div class="h-stat"><strong>12</strong><span>Active hosts</span></div>
+          <div class="h-stat"><strong>38</strong><span>Travelers</span></div>
+        </div>
+        <div class="hero-ctas">
+          <a href="#" class="btn-filled">Browse trips</a>
+          <a href="#" class="btn-line">Host a trip</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="features">
+  <div class="container">
+    <h2>What makes Tripshare useful</h2>
+    <div class="feat-list">
+      <div class="feat-item"><div class="feat-num">01</div><h3>Route discovery</h3><p>Search by origin, destination, date, budget, and vibe.</p></div>
+      <div class="feat-item"><div class="feat-num">02</div><h3>Request approval</h3><p>Hosts decide who joins — intentional, comfortable groups.</p></div>
+      <div class="feat-item"><div class="feat-num">03</div><h3>Planning chat</h3><p>Sort timings, pickup points, and stay details together.</p></div>
+      <div class="feat-item"><div class="feat-num">04</div><h3>Transparent split</h3><p>Shared cost visible to everyone before confirming.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="audience">
+  <div class="container audience-inner">
+    <div class="aud-card aud-blue">
+      <span class="aud-badge badge-white">For Travelers</span>
+      <h3>Find your next shared route</h3>
+      <p>Browse open trips, request a seat, and travel with people who share your route.</p>
+      <a href="#" class="btn-accent btn-accent-blue">Browse trips</a>
+    </div>
+    <div class="aud-card aud-green">
+      <span class="aud-badge badge-green">For Hosts</span>
+      <h3>Have a route? Share it.</h3>
+      <p>Create a trip, approve travelers, plan together, and split costs clearly from the start.</p>
+      <a href="#" class="btn-accent btn-accent-green">Host a trip</a>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

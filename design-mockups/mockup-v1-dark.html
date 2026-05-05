@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V1 - Dark Premium</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0d1117; color: #e6edf3; }
+  .container { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+
+  .topbar { padding: 20px 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #21262d; }
+  .brand { font-size: 20px; font-weight: 900; color: #e6edf3; display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #1269f3, #00c9a7); display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 900; }
+  .nav { display: flex; gap: 24px; font-size: 14px; font-weight: 600; color: #8b949e; }
+  .signin { padding: 7px 16px; border: 1px solid #30363d; border-radius: 8px; font-size: 14px; font-weight: 700; background: transparent; color: #e6edf3; cursor: pointer; }
+
+  /* Hero — dark, editorial */
+  .hero { padding: 90px 0 80px; position: relative; overflow: hidden; }
+  .hero::before { content: ''; position: absolute; top: -120px; right: -120px; width: 600px; height: 600px; border-radius: 50%; background: radial-gradient(circle, rgba(18,105,243,.18) 0%, transparent 70%); pointer-events: none; }
+  .hero::after { content: ''; position: absolute; bottom: -80px; left: -80px; width: 400px; height: 400px; border-radius: 50%; background: radial-gradient(circle, rgba(0,201,167,.12) 0%, transparent 70%); pointer-events: none; }
+  .hero-tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px solid #21262d; border-radius: 999px; font-size: 12px; font-weight: 700; color: #8b949e; margin-bottom: 28px; }
+  .hero-tag span { width: 6px; height: 6px; border-radius: 50%; background: #00c9a7; }
+  .hero h1 { font-size: clamp(44px, 6vw, 80px); font-weight: 900; line-height: .95; max-width: 820px; margin-bottom: 24px; color: #e6edf3; }
+  .hero h1 em { font-style: normal; background: linear-gradient(90deg, #1269f3, #00c9a7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero-sub { font-size: 18px; color: #8b949e; line-height: 1.7; max-width: 540px; margin-bottom: 44px; }
+  .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+  .btn-primary { padding: 13px 26px; border-radius: 12px; background: #1269f3; color: #fff; font-size: 15px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-outline { padding: 13px 26px; border-radius: 12px; border: 1px solid #30363d; color: #e6edf3; font-size: 15px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: transparent; }
+
+  /* Stats strip */
+  .stats { padding: 32px 0; border-top: 1px solid #21262d; border-bottom: 1px solid #21262d; display: flex; gap: 48px; flex-wrap: wrap; }
+  .stat strong { display: block; font-size: 36px; font-weight: 900; color: #1269f3; line-height: 1; }
+  .stat span { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: #8b949e; text-transform: uppercase; letter-spacing: .05em; }
+
+  /* How it works */
+  .section { padding: 64px 0; }
+  .section-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #1269f3; margin-bottom: 14px; }
+  .section h2 { font-size: clamp(28px, 3.5vw, 44px); font-weight: 900; margin-bottom: 12px; line-height: 1.1; }
+  .section-sub { color: #8b949e; font-size: 16px; line-height: 1.6; margin-bottom: 36px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+  .card { padding: 24px; border: 1px solid #21262d; border-radius: 16px; background: #161b22; }
+  .card-num { font-size: 11px; font-weight: 900; color: #30363d; margin-bottom: 14px; letter-spacing: .05em; }
+  .card h3 { font-size: 16px; font-weight: 800; color: #e6edf3; margin-bottom: 8px; }
+  .card p { font-size: 14px; color: #8b949e; line-height: 1.55; }
+
+  /* Bottom audience split */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-bottom: 64px; }
+  .split-card { padding: 36px; border-radius: 20px; border: 1px solid #21262d; background: #161b22; display: flex; flex-direction: column; }
+  .split-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 12px; }
+  .split-card h3 { font-size: 26px; font-weight: 900; margin-bottom: 10px; line-height: 1.1; color: #e6edf3; }
+  .split-card p { font-size: 15px; color: #8b949e; line-height: 1.6; margin-bottom: 28px; flex: 1; }
+  .tag-blue { color: #1269f3; }
+  .tag-mint { color: #00c9a7; }
+  .btn-blue { padding: 11px 22px; border-radius: 10px; background: #1269f3; color: #fff; font-size: 14px; font-weight: 800; text-decoration: none; display: inline-flex; align-self: flex-start; }
+  .btn-mint { padding: 11px 22px; border-radius: 10px; background: #00c9a7; color: #0d1117; font-size: 14px; font-weight: 800; text-decoration: none; display: inline-flex; align-self: flex-start; }
+</style>
+</head>
+<body>
+
+<div style="background:#0d1117;">
+  <div class="container topbar">
+    <div class="brand"><div class="brand-mark">TS</div> Tripshare</div>
+    <div class="nav"><span>Discover</span><span>Account</span></div>
+    <button class="signin">Sign in</button>
+  </div>
+</div>
+
+<div style="background:#0d1117;">
+  <div class="container">
+    <section class="hero">
+      <div class="hero-tag"><span></span> Now live — shared travel for India</div>
+      <h1>Find company for the <em>journey</em> before it even starts.</h1>
+      <p class="hero-sub">Tripshare connects travelers sharing the same route — hosts create the trip, approve who joins, and keep costs transparent from day one.</p>
+      <div class="hero-actions">
+        <a href="#" class="btn-primary">Browse open trips</a>
+        <a href="#" class="btn-outline">Host a trip</a>
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="stat"><strong>24</strong><span>Open trips</span></div>
+      <div class="stat"><strong>12</strong><span>Active hosts</span></div>
+      <div class="stat"><strong>38</strong><span>Verified travelers</span></div>
+    </div>
+
+    <section class="section">
+      <div class="section-label">How it works</div>
+      <h2>What makes Tripshare useful</h2>
+      <p class="section-sub">Not just a chat room. Not just a listing board. A clear, host-led shared trip flow.</p>
+      <div class="grid4">
+        <div class="card"><div class="card-num">01</div><h3>Route discovery</h3><p>Search trips by origin, destination, date, budget, and vibe.</p></div>
+        <div class="card"><div class="card-num">02</div><h3>Request approval</h3><p>Hosts decide who joins — keeps the group intentional and comfortable.</p></div>
+        <div class="card"><div class="card-num">03</div><h3>Planning chat</h3><p>Approved travelers sort timings, pickup points, and stay details together.</p></div>
+        <div class="card"><div class="card-num">04</div><h3>Transparent split</h3><p>Everyone sees the estimated shared cost before confirming the plan.</p></div>
+      </div>
+    </section>
+
+    <div class="split">
+      <div class="split-card">
+        <div class="split-tag tag-blue">For Travelers</div>
+        <h3>Find your next shared route</h3>
+        <p>Browse open trips, request a seat, and travel with people who share your route.</p>
+        <a href="#" class="btn-blue">Browse trips</a>
+      </div>
+      <div class="split-card">
+        <div class="split-tag tag-mint">For Hosts</div>
+        <h3>Have a route? Share it.</h3>
+        <p>Create a trip, approve travelers, plan together, and split costs clearly.</p>
+        <a href="#" class="btn-mint">Host a trip</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

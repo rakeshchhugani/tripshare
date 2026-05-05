@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V2 - Split Screen</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f7f9fc; color: #1a2233; }
+  .container { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+
+  .topbar { background: #fff; padding: 18px 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e8edf5; position: relative; z-index: 10; }
+  .brand { font-size: 20px; font-weight: 900; color: #1a2233; display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #1269f3, #00c9a7); display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 900; }
+  .nav { display: flex; gap: 24px; font-size: 14px; font-weight: 600; color: #5a6a85; }
+  .signin { padding: 7px 16px; border: 1px solid #dce4f0; border-radius: 8px; font-size: 14px; font-weight: 700; background: #fff; color: #1a2233; cursor: pointer; }
+
+  /* Full-split hero */
+  .hero-split { display: grid; grid-template-columns: 1fr 1fr; min-height: 480px; }
+  .hero-half { padding: 64px; display: flex; flex-direction: column; justify-content: center; }
+  .half-traveler { background: #1269f3; }
+  .half-host { background: #0b5f4b; }
+  .half-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.6); margin-bottom: 20px; }
+  .hero-half h2 { font-size: clamp(28px, 3vw, 44px); font-weight: 900; color: #fff; line-height: 1.08; margin-bottom: 16px; }
+  .hero-half p { font-size: 16px; color: rgba(255,255,255,.78); line-height: 1.65; margin-bottom: 32px; max-width: 340px; }
+  .btn-white { display: inline-flex; padding: 12px 24px; border-radius: 12px; background: #fff; font-size: 15px; font-weight: 800; text-decoration: none; align-self: flex-start; }
+  .btn-traveler { color: #1269f3; }
+  .btn-host { color: #0b5f4b; }
+  .divider-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.15); display: grid; place-items: center; z-index: 5; font-size: 11px; font-weight: 900; color: #8a97b0; }
+  .hero-wrapper { position: relative; }
+
+  /* Trust bar */
+  .trust { background: #fff; border-bottom: 1px solid #e8edf5; padding: 28px 0; }
+  .trust-inner { display: flex; align-items: center; justify-content: center; }
+  .trust-stat { flex: 1; max-width: 200px; text-align: center; padding: 0 20px; }
+  .trust-stat strong { display: block; font-size: 38px; font-weight: 900; line-height: 1; }
+  .trust-stat.blue strong { color: #1269f3; }
+  .trust-stat.green strong { color: #0b5f4b; }
+  .trust-stat span { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: #8a97b0; text-transform: uppercase; letter-spacing: .05em; }
+  .trust-div { width: 1px; height: 44px; background: #e8edf5; flex-shrink: 0; }
+
+  /* Feature section */
+  .section { padding: 56px 0; background: #fff; }
+  .section-head { margin-bottom: 32px; }
+  .section-head h2 { font-size: clamp(26px, 3vw, 40px); font-weight: 900; margin-bottom: 8px; }
+  .section-head p { color: #5a6a85; font-size: 16px; line-height: 1.6; }
+  .grid4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+  .feat-card { padding: 24px; border-radius: 18px; border: 1px solid #e8edf5; background: #f7f9fc; }
+  .feat-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 14px; }
+  .feat-icon svg { width: 20px; height: 20px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .feat-card h3 { font-size: 15px; font-weight: 800; margin-bottom: 6px; }
+  .feat-card p { font-size: 13px; color: #5a6a85; line-height: 1.55; }
+
+  /* Tagline closer */
+  .closer { padding: 64px 0; text-align: center; }
+  .closer h2 { font-size: clamp(28px, 4vw, 52px); font-weight: 900; line-height: 1.08; max-width: 700px; margin: 0 auto 16px; }
+  .closer p { color: #5a6a85; font-size: 17px; line-height: 1.6; max-width: 480px; margin: 0 auto 32px; }
+  .closer-actions { display: flex; gap: 14px; justify-content: center; }
+  .btn-solid-blue { padding: 13px 28px; border-radius: 12px; background: #1269f3; color: #fff; font-size: 15px; font-weight: 800; text-decoration: none; }
+  .btn-solid-green { padding: 13px 28px; border-radius: 12px; background: #0b5f4b; color: #fff; font-size: 15px; font-weight: 800; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<div style="background:#fff; border-bottom:1px solid #e8edf5;">
+  <div class="container topbar">
+    <div class="brand"><div class="brand-mark">TS</div> Tripshare</div>
+    <div class="nav"><span>Discover</span><span>Account</span></div>
+    <button class="signin">Sign in</button>
+  </div>
+</div>
+
+<div class="hero-wrapper">
+  <div class="hero-split">
+    <div class="hero-half half-traveler">
+      <div class="half-label">For Travelers</div>
+      <h2>Find a seat on a shared route</h2>
+      <p>Browse open trips by route, date, and budget. Request approval and travel with people you can trust.</p>
+      <a href="#" class="btn-white btn-traveler">Browse trips</a>
+    </div>
+    <div class="hero-half half-host">
+      <div class="half-label">For Hosts</div>
+      <h2>Share your route, find your crew</h2>
+      <p>Create a trip, approve travelers, coordinate the plan, and split the journey cost clearly.</p>
+      <a href="#" class="btn-white btn-host">Host a trip</a>
+    </div>
+  </div>
+  <div class="divider-badge">OR</div>
+</div>
+
+<section class="trust">
+  <div class="container trust-inner">
+    <div class="trust-stat blue"><strong>24</strong><span>Open trips</span></div>
+    <div class="trust-div"></div>
+    <div class="trust-stat green"><strong>12</strong><span>Active hosts</span></div>
+    <div class="trust-div"></div>
+    <div class="trust-stat blue"><strong>38</strong><span>Verified travelers</span></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <h2>What makes Tripshare useful</h2>
+      <p>Not just a listing board. A clear, host-led shared trip flow.</p>
+    </div>
+    <div class="grid4">
+      <div class="feat-card">
+        <div class="feat-icon" style="background:#e8f0ff;"><svg style="stroke:#1269f3" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+        <h3>Route discovery</h3><p>Search by origin, destination, date, budget, and vibe.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon" style="background:#e7f8f3;"><svg style="stroke:#0b5f4b" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+        <h3>Request approval</h3><p>Hosts decide who joins — keeps the group comfortable.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon" style="background:#f0ebff;"><svg style="stroke:#6c35d4" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <h3>Planning chat</h3><p>Sort timings, pickup points, and stay details together.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon" style="background:#fff4e6;"><svg style="stroke:#c2610c" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+        <h3>Transparent split</h3><p>Everyone sees the shared cost before confirming.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="closer" style="background:#f7f9fc;">
+  <div class="container">
+    <h2>Ready to share the journey?</h2>
+    <p>Join travelers and hosts already using Tripshare to make shared routes simple and fair.</p>
+    <div class="closer-actions">
+      <a href="#" class="btn-solid-blue">Browse trips</a>
+      <a href="#" class="btn-solid-green">Host a trip</a>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

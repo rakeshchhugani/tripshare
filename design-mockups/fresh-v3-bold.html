@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresh V3 — Bold / Route-First</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f0ee; color: #0d0d0d; }
+  .container { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+
+  /* NAV */
+  nav { padding: 18px 0; display: flex; align-items: center; justify-content: space-between; background: #0d0d0d; }
+  .brand { font-size: 19px; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 32px; height: 32px; border-radius: 8px; background: #e63d4b; display: grid; place-items: center; color: #fff; font-size: 10px; font-weight: 900; }
+  .nav-links { display: flex; gap: 28px; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.45); }
+  .nav-cta { padding: 8px 20px; border-radius: 8px; background: #e63d4b; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; border: none; }
+
+  /* HERO — Big bold asymmetric */
+  .hero-wrap { background: #0d0d0d; padding: 64px 0 0; }
+  .hero-grid { display: grid; grid-template-columns: 1fr 480px; gap: 0; align-items: end; }
+  .hero-left { padding-bottom: 60px; }
+  .hero-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 999px; background: rgba(230,61,75,.12); border: 1px solid rgba(230,61,75,.25); font-size: 12px; font-weight: 800; color: #e63d4b; margin-bottom: 28px; text-transform: uppercase; letter-spacing: .06em; }
+  .hero-left h1 { font-size: clamp(52px, 7vw, 96px); font-weight: 900; color: #fff; line-height: .88; margin-bottom: 32px; }
+  .hero-left h1 .stroke { -webkit-text-stroke: 2px #fff; color: transparent; }
+  .hero-desc { font-size: 16px; color: rgba(255,255,255,.5); line-height: 1.7; max-width: 420px; margin-bottom: 40px; }
+  .hero-btns { display: flex; gap: 12px; }
+  .btn-red { padding: 14px 30px; border-radius: 12px; background: #e63d4b; color: #fff; font-size: 15px; font-weight: 800; text-decoration: none; display: inline-flex; }
+  .btn-outline-white { padding: 14px 30px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.2); color: rgba(255,255,255,.85); font-size: 15px; font-weight: 800; text-decoration: none; display: inline-flex; }
+
+  /* Right side: route card visual */
+  .hero-card-stack { position: relative; height: 340px; }
+  .route-pill { position: absolute; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px 18px; }
+  .route-pill-main { bottom: 60px; left: 0; right: 60px; }
+  .route-pill-behind { bottom: 24px; left: 30px; right: 30px; opacity: .45; transform: scale(.95); transform-origin: bottom; }
+  .route-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-red { background: #e63d4b; }
+  .dot-white { background: rgba(255,255,255,.4); }
+  .route-pill-text { flex: 1; min-width: 0; }
+  .route-from-to { font-size: 14px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px; }
+  .route-arrow { color: rgba(255,255,255,.3); font-size: 12px; }
+  .route-meta { font-size: 12px; color: rgba(255,255,255,.4); margin-top: 3px; }
+  .route-badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; background: rgba(230,61,75,.2); color: #ff6b76; flex-shrink: 0; }
+  .route-badge-green { background: rgba(16,185,129,.2); color: #34d399; }
+  .stat-chips { display: flex; gap: 12px; position: absolute; top: 0; left: 0; right: 60px; }
+  .chip { padding: 12px 18px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); text-align: center; flex: 1; }
+  .chip strong { display: block; font-size: 28px; font-weight: 900; color: #fff; line-height: 1; }
+  .chip span { display: block; font-size: 11px; font-weight: 700; color: rgba(255,255,255,.35); margin-top: 3px; text-transform: uppercase; letter-spacing: .05em; }
+
+  /* HOW IT WORKS — light bg, numbered */
+  .how-section { background: #f0f0ee; padding: 72px 0; }
+  .sec-tag { font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .09em; color: #e63d4b; margin-bottom: 14px; }
+  .sec-h2 { font-size: clamp(28px, 3.5vw, 48px); font-weight: 900; color: #0d0d0d; line-height: 1.0; margin-bottom: 48px; max-width: 500px; }
+  .how-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+  .how-item { padding-right: 32px; border-right: 2px solid #e0e0dc; }
+  .how-item:last-child { border-right: none; padding-right: 0; }
+  .how-item:not(:first-child) { padding-left: 32px; }
+  .how-num { font-size: 80px; font-weight: 900; color: #e6e5e3; line-height: 1; margin-bottom: 8px; }
+  .how-head { font-size: 16px; font-weight: 800; color: #0d0d0d; margin-bottom: 8px; }
+  .how-body { font-size: 14px; color: #6e6e68; line-height: 1.6; }
+
+  /* BOTTOM — full-width bold CTA panels */
+  .cta-panels { display: grid; grid-template-columns: 1fr 1fr; }
+  .cta-panel { padding: 64px; display: flex; flex-direction: column; }
+  .panel-dark { background: #0d0d0d; }
+  .panel-red { background: #e63d4b; }
+  .panel-eyebrow { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 20px; }
+  .panel-dark .panel-eyebrow { color: rgba(255,255,255,.4); }
+  .panel-red .panel-eyebrow { color: rgba(255,255,255,.7); }
+  .panel-h { font-size: clamp(26px, 2.5vw, 38px); font-weight: 900; line-height: 1.05; margin-bottom: 14px; color: #fff; }
+  .panel-p { font-size: 15px; line-height: 1.65; margin-bottom: 32px; flex: 1; }
+  .panel-dark .panel-p { color: rgba(255,255,255,.5); }
+  .panel-red .panel-p { color: rgba(255,255,255,.78); }
+  .btn-wh { display: inline-flex; padding: 13px 26px; border-radius: 12px; background: #fff; font-size: 14px; font-weight: 800; text-decoration: none; align-self: flex-start; }
+  .panel-dark .btn-wh { color: #0d0d0d; }
+  .panel-red .btn-wh { color: #e63d4b; }
+</style>
+</head>
+<body>
+
+<div style="background:#0d0d0d;">
+  <div class="container">
+    <nav>
+      <div class="brand"><div class="brand-mark">TS</div> Tripshare</div>
+      <div class="nav-links"><span>Discover</span><span>How it works</span><span>Account</span></div>
+      <button class="nav-cta">Sign in</button>
+    </nav>
+  </div>
+</div>
+
+<div class="hero-wrap">
+  <div class="container">
+    <div class="hero-grid">
+      <div class="hero-left">
+        <div class="hero-pill">Shared travel platform</div>
+        <h1>Share the<br>route.<br><span class="stroke">Share the</span><br>cost.</h1>
+        <p class="hero-desc">Find travelers on your exact route — or create a trip and let the right people join. Approval-based, cost-transparent, host-led.</p>
+        <div class="hero-btns">
+          <a href="#" class="btn-red">Browse trips</a>
+          <a href="#" class="btn-outline-white">Host a trip</a>
+        </div>
+      </div>
+      <div class="hero-card-stack">
+        <div class="stat-chips">
+          <div class="chip"><strong>24</strong><span>Open trips</span></div>
+          <div class="chip"><strong>12</strong><span>Hosts</span></div>
+          <div class="chip"><strong>38</strong><span>Travelers</span></div>
+        </div>
+        <div class="route-pill route-pill-behind">
+          <div class="route-dot dot-white"></div>
+          <div class="route-pill-text">
+            <div class="route-from-to">Bangalore <span class="route-arrow">→</span> Goa</div>
+            <div class="route-meta">Jun 14 · ₹850/seat · 3 seats left</div>
+          </div>
+          <div class="route-badge route-badge-green">Open</div>
+        </div>
+        <div class="route-pill route-pill-main">
+          <div class="route-dot dot-red"></div>
+          <div class="route-pill-text">
+            <div class="route-from-to">Mumbai <span class="route-arrow">→</span> Pune</div>
+            <div class="route-meta">Jun 12 · ₹400/seat · 2 seats left</div>
+          </div>
+          <div class="route-badge">2 left</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="how-section">
+  <div class="container">
+    <div class="sec-tag">How it works</div>
+    <h2 class="sec-h2">Four clear steps — nothing vague.</h2>
+    <div class="how-row">
+      <div class="how-item">
+        <div class="how-num">01</div>
+        <div class="how-head">Discover a trip</div>
+        <div class="how-body">Search open routes by origin, destination, date, and budget. See who's hosting.</div>
+      </div>
+      <div class="how-item">
+        <div class="how-num">02</div>
+        <div class="how-head">Request a seat</div>
+        <div class="how-body">Send a request with your profile. The host reviews and decides who joins their trip.</div>
+      </div>
+      <div class="how-item">
+        <div class="how-num">03</div>
+        <div class="how-head">Plan together</div>
+        <div class="how-body">Coordinate timing, pickup points, and stay arrangements in the group chat.</div>
+      </div>
+      <div class="how-item">
+        <div class="how-num">04</div>
+        <div class="how-head">Split &amp; go</div>
+        <div class="how-body">Everyone sees the shared cost estimate before confirming — no surprises.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="cta-panels">
+  <div class="cta-panel panel-dark">
+    <div class="panel-eyebrow">For Travelers</div>
+    <div class="panel-h">Find your next shared route</div>
+    <div class="panel-p">Browse open trips, request a seat, and travel with people going the same way. Hosts approve who joins — so the group is always intentional.</div>
+    <a href="#" class="btn-wh">Browse trips</a>
+  </div>
+  <div class="cta-panel panel-red">
+    <div class="panel-eyebrow">For Hosts</div>
+    <div class="panel-h">Have a route? Share it.</div>
+    <div class="panel-p">Post your trip, review requests, and pick the travelers you're comfortable with. Plan together and split the cost from day one.</div>
+    <a href="#" class="btn-wh">Host a trip</a>
+  </div>
+</div>
+
+</body>
+</html>

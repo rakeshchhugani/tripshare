@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresh V1 — Bento Grid</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #faf8f5; color: #1c1c1c; }
+  .container { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+
+  /* NAV */
+  nav { padding: 18px 0; display: flex; align-items: center; justify-content: space-between; }
+  .brand { font-size: 19px; font-weight: 900; color: #1c1c1c; display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: #f97316; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 900; }
+  .nav-links { display: flex; gap: 28px; font-size: 14px; font-weight: 600; color: #6b7280; }
+  .nav-cta { padding: 8px 20px; border-radius: 8px; background: #1c1c1c; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; border: none; }
+
+  /* BENTO HERO */
+  .bento { display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: auto; gap: 14px; padding: 24px 0 60px; }
+
+  /* Cell 1: Big headline */
+  .b-headline { grid-column: 1 / 8; grid-row: 1 / 2; background: #1c1c1c; border-radius: 24px; padding: 44px 44px 40px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .b-headline h1 { font-size: clamp(36px, 4vw, 58px); font-weight: 900; color: #fff; line-height: .95; margin-bottom: 20px; }
+  .b-headline h1 em { font-style: normal; color: #f97316; }
+  .b-headline p { font-size: 15px; color: rgba(255,255,255,.6); line-height: 1.65; max-width: 440px; }
+
+  /* Cell 2: Stats */
+  .b-stats { grid-column: 8 / 13; grid-row: 1 / 2; border-radius: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .b-stat { background: #fff; border-radius: 18px; padding: 24px 28px; border: 1px solid #ede9e3; flex: 1; }
+  .b-stat strong { display: block; font-size: 42px; font-weight: 900; color: #f97316; line-height: 1; }
+  .b-stat span { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; }
+
+  /* Cell 3: Traveler CTA */
+  .b-traveler { grid-column: 1 / 5; grid-row: 2 / 3; background: #f97316; border-radius: 24px; padding: 32px; display: flex; flex-direction: column; }
+  .b-host { grid-column: 5 / 9; grid-row: 2 / 3; background: #fff; border-radius: 24px; padding: 32px; border: 1px solid #ede9e3; display: flex; flex-direction: column; }
+  .b-eyebrow { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 12px; }
+  .b-card-h { font-size: 22px; font-weight: 900; line-height: 1.1; margin-bottom: 10px; }
+  .b-card-p { font-size: 14px; line-height: 1.6; flex: 1; margin-bottom: 24px; }
+  .b-traveler .b-eyebrow { color: rgba(255,255,255,.75); }
+  .b-traveler .b-card-h { color: #fff; }
+  .b-traveler .b-card-p { color: rgba(255,255,255,.72); }
+  .b-host .b-eyebrow { color: #f97316; }
+  .b-host .b-card-h { color: #1c1c1c; }
+  .b-host .b-card-p { color: #6b7280; }
+  .btn-white-solid { display: inline-flex; padding: 11px 22px; border-radius: 12px; background: #fff; color: #f97316; font-size: 14px; font-weight: 800; text-decoration: none; align-self: flex-start; }
+  .btn-orange { display: inline-flex; padding: 11px 22px; border-radius: 12px; background: #f97316; color: #fff; font-size: 14px; font-weight: 800; text-decoration: none; align-self: flex-start; }
+
+  /* Cell 4: How it works teaser */
+  .b-how { grid-column: 9 / 13; grid-row: 2 / 3; background: #fef3e2; border-radius: 24px; padding: 32px; border: 1px solid #fed7aa; }
+  .b-how-label { font-size: 11px; font-weight: 800; color: #c2610c; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 16px; }
+  .b-step { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  .b-step:last-child { margin-bottom: 0; }
+  .b-step-num { width: 26px; height: 26px; border-radius: 8px; background: #f97316; color: #fff; font-size: 11px; font-weight: 900; display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; }
+  .b-step-text { font-size: 13px; font-weight: 700; color: #1c1c1c; line-height: 1.4; }
+  .b-step-sub { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+
+  /* FEATURES */
+  .features { padding: 0 0 64px; }
+  .features h2 { font-size: clamp(26px, 3vw, 38px); font-weight: 900; margin-bottom: 8px; }
+  .features-sub { font-size: 16px; color: #6b7280; margin-bottom: 32px; }
+  .feat-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+  .feat-card { background: #fff; border-radius: 20px; padding: 28px; border: 1px solid #ede9e3; }
+  .feat-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 16px; }
+  .feat-icon svg { width: 24px; height: 24px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .fi-orange { background: #fff4ec; }
+  .fi-orange svg { stroke: #f97316; }
+  .fi-amber { background: #fef9c3; }
+  .fi-amber svg { stroke: #ca8a04; }
+  .fi-rose { background: #fce7f3; }
+  .fi-rose svg { stroke: #db2777; }
+  .fi-teal { background: #ccfbf1; }
+  .fi-teal svg { stroke: #0d9488; }
+  .feat-card h3 { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+  .feat-card p { font-size: 13px; color: #6b7280; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<div style="background:#faf8f5; border-bottom:1px solid #ede9e3;">
+  <div class="container">
+    <nav>
+      <div class="brand"><div class="brand-mark">TS</div> Tripshare</div>
+      <div class="nav-links"><span>Discover</span><span>How it works</span><span>Account</span></div>
+      <button class="nav-cta">Sign in</button>
+    </nav>
+  </div>
+</div>
+
+<div class="container">
+  <div class="bento">
+    <!-- Headline cell -->
+    <div class="b-headline">
+      <h1>Travel<br>is better<br>with <em>company.</em></h1>
+      <p>Tripshare connects travelers on the same route — hosts set the trip, approve who joins, and everyone sees the cost upfront.</p>
+    </div>
+
+    <!-- Stats cells -->
+    <div class="b-stats">
+      <div class="b-stat"><strong>24</strong><span>Open trips</span></div>
+      <div class="b-stat"><strong>12</strong><span>Active hosts</span></div>
+      <div class="b-stat"><strong>38</strong><span>Travelers</span></div>
+    </div>
+
+    <!-- Traveler card -->
+    <div class="b-traveler">
+      <div class="b-eyebrow">For Travelers</div>
+      <div class="b-card-h">Find a seat on your route</div>
+      <div class="b-card-p">Search open trips by destination, date, and budget. Request approval and travel with people you can trust.</div>
+      <a href="#" class="btn-white-solid">Browse trips</a>
+    </div>
+
+    <!-- Host card -->
+    <div class="b-host">
+      <div class="b-eyebrow">For Hosts</div>
+      <div class="b-card-h">Share your route, find your crew</div>
+      <div class="b-card-p">Create a trip, set the terms, approve travelers, and plan the journey together.</div>
+      <a href="#" class="btn-orange">Host a trip</a>
+    </div>
+
+    <!-- How it works mini -->
+    <div class="b-how">
+      <div class="b-how-label">How it works</div>
+      <div class="b-step"><div class="b-step-num">1</div><div><div class="b-step-text">Browse &amp; discover</div><div class="b-step-sub">Find trips on your route</div></div></div>
+      <div class="b-step"><div class="b-step-num">2</div><div><div class="b-step-text">Request approval</div><div class="b-step-sub">Host decides who joins</div></div></div>
+      <div class="b-step"><div class="b-step-num">3</div><div><div class="b-step-text">Plan together</div><div class="b-step-sub">Timings, pickups, splits</div></div></div>
+      <div class="b-step"><div class="b-step-num">4</div><div><div class="b-step-text">Travel</div><div class="b-step-sub">Costs visible to all</div></div></div>
+    </div>
+  </div>
+
+  <section class="features">
+    <h2>What makes Tripshare different</h2>
+    <p class="features-sub">Not a chat group. Not a classifieds board. A structured, host-led shared trip flow.</p>
+    <div class="feat-grid">
+      <div class="feat-card">
+        <div class="feat-icon fi-orange">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <h3>Route discovery</h3>
+        <p>Search by origin, destination, date, budget, and travel style.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon fi-amber">
+          <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <h3>Approval-based joining</h3>
+        <p>Hosts review requests and approve who shares their journey — no surprises.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon fi-rose">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <h3>Group planning chat</h3>
+        <p>Coordinate pickup points, timings, and stay details in one thread.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon fi-teal">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </div>
+        <h3>Transparent cost split</h3>
+        <p>Everyone sees the shared cost estimate before confirming the plan.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+</body>
+</html>
