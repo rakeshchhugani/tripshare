@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tripshare</string>
+    <string name="title_activity_main">Tripshare</string>
+    <string name="package_name">com.tripshare.app</string>
+    <string name="custom_url_scheme">com.tripshare.app</string>
+</resources>
