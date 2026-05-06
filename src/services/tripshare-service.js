@@ -112,6 +112,18 @@ export function createTripshareService(repository) {
       return repository.getTripHostContact(tripId);
     },
 
+    saveFcmToken(userId, token) {
+      return repository.saveFcmToken(userId, token);
+    },
+
+    getFcmTokensForUsers(userIds) {
+      return repository.getFcmTokensForUsers(userIds);
+    },
+
+    getTripParticipantUserIds(tripId) {
+      return repository.getTripParticipantUserIds(tripId);
+    },
+
     createEmailVerificationToken(userId) {
       return repository.createEmailVerificationToken(userId);
     },

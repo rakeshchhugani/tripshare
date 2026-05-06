@@ -22,6 +22,7 @@ export const env = {
   resendApiKey: process.env.RESEND_API_KEY || '',
   appBaseUrl: process.env.APP_BASE_URL || 'http://localhost:4200',
   emailFrom: process.env.EMAIL_FROM || 'Tripshare <onboarding@resend.dev>',
+  firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
   mysql: mysqlFromUrl || {
     host: process.env.MYSQL_HOST || process.env.MYSQLHOST || 'localhost',
     port: Number(process.env.MYSQL_PORT || process.env.MYSQLPORT || 3306),

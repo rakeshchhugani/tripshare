@@ -1,6 +1,13 @@
 import { Router } from 'express';
 import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail } from '../utils/email.js';
+import { sendPushToTokens } from '../utils/push.js';
 import { env } from '../config/env.js';
+
+async function pushToUsers(service, userIds, title, body, data = {}) {
+  if (!userIds?.length) return;
+  const tokens = await service.getFcmTokensForUsers(userIds);
+  if (tokens.length) await sendPushToTokens(tokens, title, body, data);
+}
 
 function getBearerToken(req) {
   const header = req.headers.authorization || '';
@@ -89,6 +96,8 @@ export function createApiRouter(service, sessions) {
           console.log(`[email] Sending new request notify to ${contact.hostEmail} (${contact.hostName}) for "${contact.tripTitle}"`);
           sendNewRequestEmail(contact.hostEmail, contact.hostName, request.travelerName, contact.tripTitle, tripUrl)
             .catch((err) => console.error('[email] sendNewRequestEmail failed:', err?.message ?? err));
+          pushToUsers(service, [contact.hostUserId], 'New join request', `${request.travelerName} wants to join your trip`, { tripId: req.params.tripId })
+            .catch((err) => console.error('[push] new request notify failed:', err?.message ?? err));
         }
       }).catch(() => {});
     } catch (error) {
@@ -153,6 +162,14 @@ export function createApiRouter(service, sessions) {
         clients.forEach((client) => client.write(payload));
       }
       res.status(201).json(message);
+      // Notify other participants (non-blocking)
+      service.getTripParticipantUserIds(req.params.tripId).then((participantIds) => {
+        const others = participantIds.filter((id) => Number(id) !== Number(req.auth.userId));
+        if (others.length) {
+          pushToUsers(service, others, `${message.senderName}`, message.message.slice(0, 100), { tripId: req.params.tripId })
+            .catch((err) => console.error('[push] chat notify failed:', err?.message ?? err));
+        }
+      }).catch(() => {});
     } catch (error) {
       next(error);
     }
@@ -199,6 +216,12 @@ export function createApiRouter(service, sessions) {
           sendTripCancelledEmail(member.email, member.name, member.title, member.origin, member.destination, departureDateStr)
             .catch((err) => console.error('[email] sendTripCancelledEmail failed:', err?.message ?? err));
         }
+        service.getTripParticipantUserIds(req.params.tripId).then((ids) => {
+          if (ids.length) {
+            pushToUsers(service, ids, 'Trip cancelled', `Your trip "${cancelContacts[0].title}" has been cancelled`, { tripId: req.params.tripId })
+              .catch((err) => console.error('[push] trip cancel notify failed:', err?.message ?? err));
+          }
+        }).catch(() => {});
       }
     } catch (error) {
       next(error);
@@ -245,6 +268,12 @@ export function createApiRouter(service, sessions) {
         console.log(`[email] Sending request ${status} notify to ${info.travelerEmail} (${info.travelerName}) for "${info.tripTitle}"`);
         sendRequestStatusEmail(info.travelerEmail, info.travelerName, status === 'approved', info.tripTitle, tripUrl)
           .catch((err) => console.error('[email] sendRequestStatusEmail failed:', err?.message ?? err));
+        const pushTitle = status === 'approved' ? 'Request approved!' : 'Request update';
+        const pushBody = status === 'approved'
+          ? `You have been approved to join "${info.tripTitle}"`
+          : `Your request for "${info.tripTitle}" was not approved`;
+        pushToUsers(service, [info.travelerUserId], pushTitle, pushBody, { tripId: String(info.tripId) })
+          .catch((err) => console.error('[push] request status notify failed:', err?.message ?? err));
       }
     } catch (error) {
       next(error);
@@ -306,6 +335,17 @@ export function createApiRouter(service, sessions) {
   router.get('/me', requireAuth, async (req, res, next) => {
     try {
       res.json(await service.getCurrentUser(req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/me/fcm-token', requireAuth, async (req, res, next) => {
+    try {
+      const { token } = req.body;
+      if (!token) { res.status(400).json({ message: 'token is required' }); return; }
+      await service.saveFcmToken(req.auth.userId, token);
+      res.json({ ok: true });
     } catch (error) {
       next(error);
     }

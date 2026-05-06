@@ -39,6 +39,14 @@ export function createMysqlRepository(config) {
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   )`).catch(console.error);
 
+  pool.query(`CREATE TABLE IF NOT EXISTS fcm_tokens (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token VARCHAR(512) NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_user_token (user_id, token)
+  )`).catch(console.error);
+
   return {
     async getLandingStats() {
       const [[stats]] = await pool.query(
@@ -336,12 +344,42 @@ export function createMysqlRepository(config) {
 
     async getTripHostContact(tripId) {
       const [[row]] = await pool.query(
-        `SELECT u.email AS hostEmail, u.full_name AS hostName, t.title AS tripTitle
+        `SELECT u.id AS hostUserId, u.email AS hostEmail, u.full_name AS hostName, t.title AS tripTitle
          FROM trips t INNER JOIN users u ON u.id = t.host_user_id
          WHERE t.id = ? LIMIT 1`,
         [tripId]
       );
       return row || null;
+    },
+
+    async saveFcmToken(userId, token) {
+      await pool.query(
+        `INSERT INTO fcm_tokens (user_id, token) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE updated_at = NOW()`,
+        [userId, token]
+      );
+    },
+
+    async getFcmTokensForUsers(userIds) {
+      if (!userIds?.length) return [];
+      const [rows] = await pool.query(
+        `SELECT token FROM fcm_tokens WHERE user_id IN (?)`,
+        [userIds]
+      );
+      return rows.map((r) => r.token);
+    },
+
+    async getTripParticipantUserIds(tripId) {
+      const [[hostRow]] = await pool.query(
+        'SELECT host_user_id FROM trips WHERE id = ? LIMIT 1',
+        [tripId]
+      );
+      if (!hostRow) return [];
+      const [travelerRows] = await pool.query(
+        'SELECT traveler_user_id FROM trip_requests WHERE trip_id = ? AND status = "approved"',
+        [tripId]
+      );
+      return [hostRow.host_user_id, ...travelerRows.map((r) => r.traveler_user_id)];
     },
 
     async updateRequestStatus(requestId, status) {
