@@ -1,41 +1,59 @@
-import admin from 'firebase-admin';
+import { GoogleAuth } from 'google-auth-library';
 import { env } from '../config/env.js';
 
-let messaging = null;
+const FCM_ENDPOINT = 'https://fcm.googleapis.com/v1/projects/tripshare-4e403/messages:send';
 
-function getMessaging() {
-  if (messaging) return messaging;
+let authClient = null;
+
+async function getAccessToken() {
   if (!env.firebaseServiceAccount) return null;
   try {
-    const serviceAccount = JSON.parse(env.firebaseServiceAccount);
-    if (!admin.apps.length) {
-      admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+    if (!authClient) {
+      const serviceAccount = JSON.parse(env.firebaseServiceAccount);
+      authClient = new GoogleAuth({
+        credentials: serviceAccount,
+        scopes: ['https://www.googleapis.com/auth/firebase.messaging']
+      });
     }
-    messaging = admin.messaging();
+    const client = await authClient.getClient();
+    const tokenResponse = await client.getAccessToken();
+    return tokenResponse.token;
   } catch (err) {
-    console.error('[push] Firebase init failed:', err?.message ?? err);
+    console.error('[push] auth failed:', err?.message ?? err);
     return null;
   }
-  return messaging;
 }
 
 export async function sendPushToTokens(tokens, title, body, data = {}) {
-  const m = getMessaging();
-  if (!m || !tokens?.length) return;
+  if (!tokens?.length) return;
+  const accessToken = await getAccessToken();
+  if (!accessToken) return;
+
   const stringData = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]));
-  try {
-    const res = await m.sendEachForMulticast({
-      notification: { title, body },
-      data: stringData,
-      tokens,
-      android: { priority: 'high' }
-    });
-    if (res.failureCount > 0) {
-      res.responses.forEach((r, i) => {
-        if (!r.success) console.error(`[push] token ${tokens[i]} failed:`, r.error?.message);
+
+  await Promise.allSettled(tokens.map(async (token) => {
+    try {
+      const res = await fetch(FCM_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          message: {
+            token,
+            notification: { title, body },
+            data: stringData,
+            android: { priority: 'high' }
+          }
+        })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.error(`[push] token ${token.slice(0, 20)}... failed:`, JSON.stringify(err));
+      }
+    } catch (err) {
+      console.error(`[push] token ${token.slice(0, 20)}... error:`, err?.message ?? err);
     }
-  } catch (err) {
-    console.error('[push] sendEachForMulticast failed:', err?.message ?? err);
-  }
+  }));
 }
