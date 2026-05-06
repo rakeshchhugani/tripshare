@@ -121,7 +121,8 @@ export function createMysqlRepository(config) {
           u.is_verified AS hostVerified
         FROM trips t
         INNER JOIN users u ON u.id = t.host_user_id
-        ORDER BY t.departure_date, t.departure_time
+        WHERE t.status = 'open'
+        ORDER BY (SELECT COUNT(*) FROM trip_requests WHERE trip_id = t.id AND status = 'approved') DESC, t.departure_date ASC
         LIMIT 3`
       );
       return rows.map((row) => ({
