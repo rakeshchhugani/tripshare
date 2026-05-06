@@ -82,6 +82,7 @@ export function createMysqlRepository(config) {
           u.is_verified AS hostVerified
         FROM trips t
         INNER JOIN users u ON u.id = t.host_user_id
+        WHERE t.status != 'draft'
         ORDER BY t.departure_date, t.departure_time`
       );
 
@@ -200,7 +201,7 @@ export function createMysqlRepository(config) {
       const [result] = await pool.query(
         `INSERT INTO trips
           (host_user_id, title, origin, destination, departure_date, departure_time, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, rules, itinerary, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           payload.hostUserId || 1,
           payload.title || `${payload.origin} to ${payload.destination} Shared Trip`,
@@ -217,14 +218,25 @@ export function createMysqlRepository(config) {
           payload.meetingPoint,
           payload.genderPreference || 'mix',
           JSON.stringify(payload.rules || []),
-          JSON.stringify(payload.itinerary || [])
+          JSON.stringify(payload.itinerary || []),
+          payload.status === 'draft' ? 'draft' : 'open'
         ]
       );
       return this.getTripById(result.insertId);
     },
 
     async getHostDashboard(hostId) {
-      const trips = (await this.getTrips()).filter((trip) => trip.host.id === Number(hostId));
+      const [hostRows] = await pool.query(
+        `SELECT t.id, t.title, t.origin, t.destination, t.departure_date AS departureDate, t.departure_time AS departureTime,
+          t.seats_total AS seatsTotal, t.seats_left AS seatsLeft, t.estimated_split AS estimatedSplit,
+          t.vibe, t.travel_mode AS travelMode, t.status, t.gender_preference AS genderPreference,
+          t.description, t.meeting_point AS meetingPoint,
+          u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified
+        FROM trips t INNER JOIN users u ON u.id = t.host_user_id
+        WHERE t.host_user_id = ? ORDER BY t.departure_date, t.departure_time`,
+        [hostId]
+      );
+      const trips = hostRows.map((row) => ({ ...row, host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified) } }));
       const [users] = await pool.query(`SELECT id, full_name AS name, email, city, gender, rating, is_verified AS verified FROM users WHERE id = ?`, [hostId]);
       const allRequests = await Promise.all(trips.map((trip) => this.getTripRequests(trip.id)));
       const tripsWithRequests = trips.map((trip, i) => ({ ...trip, requests: allRequests[i] }));
