@@ -280,6 +280,11 @@ export function createApiRouter(service, sessions) {
         pushToUsers(service, [info.travelerUserId], pushTitle, pushBody, { tripId: String(info.tripId) })
           .catch((err) => console.error('[push] request status notify failed:', err?.message ?? err));
       }
+      // Notify host when traveler withdraws (non-blocking)
+      if (isTraveler && status === 'withdrawn') {
+        pushToUsers(service, [info.hostUserId], 'Traveler withdrew', `${info.travelerName} withdrew their request for "${info.tripTitle}"`, { tripId: String(info.tripId) })
+          .catch((err) => console.error('[push] withdraw notify failed:', err?.message ?? err));
+      }
     } catch (error) {
       next(error);
     }
