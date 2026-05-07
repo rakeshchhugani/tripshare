@@ -168,10 +168,12 @@ export function createApiRouter(service, sessions) {
       }
       res.status(201).json(message);
       // Notify other participants (non-blocking)
-      service.getTripParticipantUserIds(req.params.tripId).then((participantIds) => {
+      service.getTripParticipantUserIds(req.params.tripId).then(async (participantIds) => {
         const others = participantIds.filter((id) => Number(id) !== Number(req.auth.userId));
         if (others.length) {
-          pushToUsers(service, others, `${message.senderName}`, message.message.slice(0, 100), { tripId: req.params.tripId, page: 'chat' })
+          const trip = await service.getTripById(req.params.tripId);
+          const tripTitle = trip?.title ?? 'a trip';
+          pushToUsers(service, others, `New message in "${tripTitle}"`, `${message.senderName}: ${message.message.slice(0, 80)}`, { tripId: req.params.tripId, page: 'chat' })
             .catch((err) => console.error('[push] chat notify failed:', err?.message ?? err));
         }
       }).catch(() => {});
