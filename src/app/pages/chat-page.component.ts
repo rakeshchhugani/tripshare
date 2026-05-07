@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, effect,
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { ChatMessage } from '../models';
+import { ChatMessage, Trip } from '../models';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { environment } from '../../environments/environment';
@@ -39,7 +39,10 @@ import { environment } from '../../environments/environment';
       <!-- Chat: only when authenticated AND access granted -->
       <ng-container *ngIf="canAccess() === true && auth.isAuthenticated()">
         <div class="section-head">
-          <h1>Trip planning chat</h1>
+          <div class="trip-label" *ngIf="trip()">
+            <span class="trip-route">{{ trip()!.origin }} → {{ trip()!.destination }}</span>
+          </div>
+          <h1>{{ trip()?.title ?? 'Trip planning chat' }}</h1>
           <p>Use this thread to align on timing, pickup, expenses, and any group expectations before the trip begins.</p>
           <a class="back-link" [routerLink]="['/trips', tripId]">← Back to trip</a>
         </div>
@@ -72,7 +75,9 @@ import { environment } from '../../environments/environment';
   `,
   styles: [`
     .section { padding:24px 0 50px; }
-    .section-head h1 { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(34px,5vw,58px); line-height:1.02; }
+    .trip-label { margin-bottom:8px; }
+    .trip-route { display:inline-block; padding:4px 12px; background:#f0f4ff; color:var(--blue); border-radius:20px; font-size:13px; font-weight:600; }
+    .section-head h1 { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(28px,5vw,48px); line-height:1.02; }
     .section-head p { margin:0 0 10px; color:var(--body); line-height:1.6; }
     .back-link { display:inline-block; margin-bottom:18px; font-size:13px; font-weight:700; color:var(--blue); text-decoration:none; }
     .back-link:hover { text-decoration:underline; }
@@ -113,6 +118,7 @@ export class ChatPageComponent implements OnDestroy {
   readonly tripId = this.route.snapshot.paramMap.get('id') || '';
   readonly canAccess = signal<boolean | null>(null);
   readonly connected = signal(false);
+  readonly trip = signal<Trip | null>(null);
   messages: ChatMessage[] = [];
   draft = '';
 
@@ -140,6 +146,7 @@ export class ChatPageComponent implements OnDestroy {
           (r) => r.travelerId === user.id && r.status === 'approved'
         );
         if (isHost || isApproved) {
+          this.trip.set(trip);
           this.canAccess.set(true);
           this.messages = trip.messages ?? [];
           this.connectSse();
