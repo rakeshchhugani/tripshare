@@ -166,7 +166,7 @@ export function createApiRouter(service, sessions) {
       service.getTripParticipantUserIds(req.params.tripId).then((participantIds) => {
         const others = participantIds.filter((id) => Number(id) !== Number(req.auth.userId));
         if (others.length) {
-          pushToUsers(service, others, `${message.senderName}`, message.message.slice(0, 100), { tripId: req.params.tripId })
+          pushToUsers(service, others, `${message.senderName}`, message.message.slice(0, 100), { tripId: req.params.tripId, page: 'chat' })
             .catch((err) => console.error('[push] chat notify failed:', err?.message ?? err));
         }
       }).catch(() => {});
