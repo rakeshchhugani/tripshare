@@ -240,7 +240,7 @@ export function createApiRouter(service, sessions) {
         }).catch(() => {});
       }
       // Notify approved travelers when trip starts
-      if (status === 'active') {
+      if (status === 'in_progress') {
         service.getTripParticipantUserIds(req.params.tripId).then((ids) => {
           const others = ids.filter((id) => Number(id) !== Number(req.auth.userId));
           if (others.length) {
