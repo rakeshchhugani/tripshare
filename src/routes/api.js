@@ -188,6 +188,17 @@ export function createApiRouter(service, sessions) {
         return;
       }
       res.json(trip);
+      // Notify approved travelers if key trip details changed
+      const criticalFields = ['departureDate', 'origin', 'destination', 'estimatedSplit'];
+      if (criticalFields.some((f) => f in req.body)) {
+        service.getTripParticipantUserIds(req.params.tripId).then((ids) => {
+          const others = ids.filter((id) => Number(id) !== Number(req.auth.userId));
+          if (others.length) {
+            pushToUsers(service, others, 'Trip updated', `"${trip.title}" details have been updated`, { tripId: req.params.tripId })
+              .catch((err) => console.error('[push] trip update notify failed:', err?.message ?? err));
+          }
+        }).catch(() => {});
+      }
     } catch (error) {
       next(error);
     }
@@ -225,6 +236,26 @@ export function createApiRouter(service, sessions) {
           if (ids.length) {
             pushToUsers(service, ids, 'Trip cancelled', `Your trip "${cancelContacts[0].title}" has been cancelled`, { tripId: req.params.tripId })
               .catch((err) => console.error('[push] trip cancel notify failed:', err?.message ?? err));
+          }
+        }).catch(() => {});
+      }
+      // Notify approved travelers when trip starts
+      if (status === 'active') {
+        service.getTripParticipantUserIds(req.params.tripId).then((ids) => {
+          const others = ids.filter((id) => Number(id) !== Number(req.auth.userId));
+          if (others.length) {
+            pushToUsers(service, others, 'Trip is starting!', `"${trip.title}" is starting. Get ready!`, { tripId: req.params.tripId })
+              .catch((err) => console.error('[push] trip start notify failed:', err?.message ?? err));
+          }
+        }).catch(() => {});
+      }
+      // Notify all participants when trip is completed (unlocks reviews)
+      if (status === 'completed') {
+        service.getTripParticipantUserIds(req.params.tripId).then((ids) => {
+          const others = ids.filter((id) => Number(id) !== Number(req.auth.userId));
+          if (others.length) {
+            pushToUsers(service, others, 'Trip completed', `"${trip.title}" is complete. Leave a review!`, { tripId: req.params.tripId })
+              .catch((err) => console.error('[push] trip complete notify failed:', err?.message ?? err));
           }
         }).catch(() => {});
       }
