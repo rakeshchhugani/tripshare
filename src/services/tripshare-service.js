@@ -120,6 +120,10 @@ export function createTripshareService(repository) {
       return repository.getFcmTokensForUsers(userIds);
     },
 
+    deleteFcmTokens(tokens) {
+      return repository.deleteFcmTokens(tokens);
+    },
+
     getTripParticipantUserIds(tripId) {
       return repository.getTripParticipantUserIds(tripId);
     },
