@@ -244,4 +244,14 @@
   .bnav-item:hover:not(.active) {
     color: var(--blue);
   }
+
+  .bnav-create svg {
+    width: 28px;
+    height: 28px;
+    color: var(--blue);
+  }
+
+  .bnav-create {
+    color: var(--blue);
+  }
 }
