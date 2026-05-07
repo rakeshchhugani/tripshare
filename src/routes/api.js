@@ -6,7 +6,12 @@ import { env } from '../config/env.js';
 async function pushToUsers(service, userIds, title, body, data = {}) {
   if (!userIds?.length) return;
   const tokens = await service.getFcmTokensForUsers(userIds);
-  if (tokens.length) await sendPushToTokens(tokens, title, body, data);
+  if (!tokens.length) return;
+  const unregistered = await sendPushToTokens(tokens, title, body, data);
+  if (unregistered.length) {
+    console.log(`[push] removing ${unregistered.length} stale token(s)`);
+    service.deleteFcmTokens(unregistered).catch(() => {});
+  }
 }
 
 function getBearerToken(req) {

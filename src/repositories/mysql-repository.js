@@ -369,6 +369,11 @@ export function createMysqlRepository(config) {
       return rows.map((r) => r.token);
     },
 
+    async deleteFcmTokens(tokens) {
+      if (!tokens?.length) return;
+      await pool.query(`DELETE FROM fcm_tokens WHERE token IN (?)`, [tokens]);
+    },
+
     async getTripParticipantUserIds(tripId) {
       const [[hostRow]] = await pool.query(
         'SELECT host_user_id FROM trips WHERE id = ? LIMIT 1',

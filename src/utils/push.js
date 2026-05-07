@@ -25,11 +25,12 @@ async function getAccessToken() {
 }
 
 export async function sendPushToTokens(tokens, title, body, data = {}) {
-  if (!tokens?.length) return;
+  if (!tokens?.length) return [];
   const accessToken = await getAccessToken();
-  if (!accessToken) return;
+  if (!accessToken) return [];
 
   const stringData = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]));
+  const unregistered = [];
 
   await Promise.allSettled(tokens.map(async (token) => {
     try {
@@ -50,10 +51,17 @@ export async function sendPushToTokens(tokens, title, body, data = {}) {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        console.error(`[push] token ${token.slice(0, 20)}... failed:`, JSON.stringify(err));
+        const errorCode = err?.error?.details?.[0]?.errorCode;
+        if (errorCode === 'UNREGISTERED') {
+          unregistered.push(token);
+        } else {
+          console.error(`[push] token ${token.slice(0, 20)}... failed:`, JSON.stringify(err));
+        }
       }
     } catch (err) {
       console.error(`[push] token ${token.slice(0, 20)}... error:`, err?.message ?? err);
     }
   }));
+
+  return unregistered;
 }
