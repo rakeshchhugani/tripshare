@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { ProgressBarComponent } from './components/progress-bar.component';
 import { ApiService } from './services/api.service';
 import { AuthService } from './services/auth.service';
@@ -20,6 +22,15 @@ export class App {
 
   readonly resending = signal(false);
   readonly resendSent = signal(false);
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter(e => e instanceof NavigationEnd),
+      map(e => (e as NavigationEnd).urlAfterRedirects)
+    ),
+    { initialValue: this.router.url }
+  );
+  readonly isHome = computed(() => this.currentUrl() === '/');
 
   constructor() {
     this.auth.loadMe();

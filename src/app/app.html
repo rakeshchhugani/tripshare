@@ -7,12 +7,35 @@
   </div>
 </div>
 
-<div class="shell">
+<div class="shell" [class.is-home]="isHome()">
   <header class="topbar">
-    <a class="brand" routerLink="/">
-      <span class="brand-mark">TS</span>
-      <span>Tripshare</span>
-    </a>
+    <div class="brand-col">
+      <a class="brand" routerLink="/">
+        <span class="brand-mark">TS</span>
+        <span>Tripshare</span>
+      </a>
+      <span class="topbar-chip" *ngIf="isHome()">Shared travel for real routes and real people</span>
+    </div>
+
+    <!-- Trust badges — home page, mobile only -->
+    <div class="topbar-trust" *ngIf="isHome()">
+      <div class="svt-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        Safe &bull; Verified &bull; Trusted
+      </div>
+      <div class="sp-row">
+        <div class="sp-avs">
+          <div class="sp-av" style="background:linear-gradient(135deg,#f093fb,#f5576c)">R</div>
+          <div class="sp-av" style="background:linear-gradient(135deg,#4facfe,#00f2fe)">A</div>
+          <div class="sp-av" style="background:linear-gradient(135deg,#43e97b,#38f9d7)">M</div>
+          <div class="sp-av" style="background:linear-gradient(135deg,#f7971e,#ffd200)">S</div>
+        </div>
+        <div class="sp-txt">
+          <strong>1.2K+</strong>
+          <span>Happy travelers</span>
+        </div>
+      </div>
+    </div>
 
     <nav class="nav-links">
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
@@ -54,16 +77,18 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       <span>Discover</span>
     </a>
-    <a routerLink="/my-trips" routerLinkActive="active" class="bnav-item" *ngIf="auth.isAuthenticated()">
+    <a routerLink="/my-trips" routerLinkActive="active" class="bnav-item">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
       <span>My Trips</span>
     </a>
-    <a routerLink="/host/create" routerLinkActive="active" class="bnav-item bnav-create" *ngIf="auth.isHost()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    <a routerLink="/host/create" routerLinkActive="active" class="bnav-item bnav-add">
+      <div class="bnav-add-circle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </div>
       <span>Add Trip</span>
     </a>
-    <a routerLink="/host/dashboard" routerLinkActive="active" class="bnav-item" *ngIf="auth.isHost()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    <a routerLink="/host/dashboard" routerLinkActive="active" class="bnav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
       <span>Dashboard</span>
     </a>
     <a routerLink="/auth" routerLinkActive="active" class="bnav-item">

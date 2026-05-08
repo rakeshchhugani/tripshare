@@ -4,7 +4,14 @@
       "Bash(curl -s http://localhost:4000/api/trips/101/expenses)",
       "Read(//c/Users/ACER/.agents/skills/playwright/**)",
       "Bash(node -e \"require\\('./lib/helpers'\\).detectDevServers\\(\\).then\\(s => console.log\\(JSON.stringify\\(s\\)\\)\\)\")",
-      "Bash(node run.js ' *)"
+      "Bash(node run.js ' *)",
+      "Bash(node --env-file=.env -e ' *)",
+      "Bash(netsh advfirewall *)",
+      "Bash(./gradlew assembleDebug)",
+      "Bash(npm run *)",
+      "Bash(npx cap *)",
+      "Bash(curl -s -I -X OPTIONS \"http://192.168.1.5:4000/api/trips\" -H \"Origin: http://localhost\" -H \"Access-Control-Request-Method: GET\")",
+      "Bash(mysql --version)"
     ]
   }
 }

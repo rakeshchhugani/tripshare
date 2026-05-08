@@ -25,10 +25,10 @@ body {
 body {
   color: var(--ink);
   font-family: var(--font-body);
-  background:
+  /* background:
     radial-gradient(circle at 8% 8%, #e5f1ff 0 160px, transparent 161px),
     radial-gradient(circle at 94% 10%, #e6faf4 0 180px, transparent 181px),
-    linear-gradient(180deg, #fcfdff 0%, #f5f9ff 100%);
+    linear-gradient(180deg, #fcfdff 0%, #f5f9ff 100%); */
 }
 
 button,
