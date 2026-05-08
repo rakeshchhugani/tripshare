@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
@@ -8,6 +8,7 @@ import { catchError } from 'rxjs/operators';
 import { Review, Trip, TripExpense } from '../models';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { NotificationService } from '../services/notification.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 
 const EXPENSE_TYPE_COLORS: Record<string, string> = {
@@ -544,6 +545,7 @@ export class TripDetailPageComponent {
   private readonly location = inject(Location);
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
+  private readonly notif = inject(NotificationService);
 
   readonly trip = signal<Trip | null>(null);
   readonly loading = signal(true);
@@ -668,6 +670,38 @@ export class TripDetailPageComponent {
           this.error.set('We could not load the trip details for this route.');
         }
       });
+    });
+
+    effect(() => {
+      const refreshId = this.notif.tapRefreshId();
+      const currentId = this.route.snapshot.paramMap.get('id');
+      if (refreshId && refreshId === currentId && this.trip() !== null) {
+        this.notif.tapRefreshId.set(null);
+        this.silentRefresh(refreshId);
+      }
+    });
+  }
+
+  private silentRefresh(id: string): void {
+    forkJoin({
+      trip: this.api.getTrip(id),
+      expenses: this.api.getTripExpenses(id).pipe(catchError(() => of<TripExpense[]>([]))),
+      reviews: this.api.getReviews(id).pipe(catchError(() => of<Review[]>([])))
+    }).subscribe({
+      next: ({ trip, expenses, reviews }) => {
+        this.trip.set({
+          ...trip,
+          host: trip.host ?? { id: 0, name: 'Trip host', rating: 0, verified: false },
+          rules: trip.rules ?? [],
+          tags: trip.tags ?? [],
+          itinerary: trip.itinerary ?? [],
+          requests: trip.requests ?? [],
+          messages: trip.messages ?? []
+        });
+        this.expenses.set(expenses);
+        this.reviews.set(reviews);
+      },
+      error: () => {}
     });
   }
 

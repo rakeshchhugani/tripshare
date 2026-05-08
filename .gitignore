@@ -5,3 +5,14 @@ dist/
 *.err
 .env
 .env.local
+
+# Android secrets & build output
+*.jks
+*.keystore
+android/app/google-services.json
+android/app/release/
+android/.idea/
+android/build/
+
+# Claude local settings
+.claude/settings.local.json

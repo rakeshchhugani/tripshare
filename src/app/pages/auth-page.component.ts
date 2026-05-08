@@ -18,8 +18,14 @@ import { AuthService } from '../services/auth.service';
       </div>
 
       <div class="page-grid">
-        <div>
-          <span class="eyebrow">Your profile</span>
+        <div class="profile-header">
+          <div class="profile-header-top">
+            <span class="eyebrow">Your profile</span>
+            <button class="signout-mobile" type="button" (click)="logout()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              Sign out
+            </button>
+          </div>
           <h1>{{ auth.user()!.name }}</h1>
           <p>Manage your personal details. Your email is fixed at registration.</p>
         </div>
@@ -253,7 +259,15 @@ import { AuthService } from '../services/auth.service';
     .gpill { display:flex; align-items:center; gap:6px; padding:10px 16px; border:2px solid var(--line); border-radius:999px; font-size:13px; font-weight:700; color:var(--body); cursor:pointer; transition:border-color .15s, background .15s; }
     .gpill input[type=radio] { display:none; }
     .gpill-active { border-color:var(--blue); background:#f0f5ff; color:var(--blue); }
-    @media (max-width:980px) { .auth-grid, .page-grid { grid-template-columns:1fr; } }
+    .profile-header-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    .profile-header-top .eyebrow { margin-bottom:0; }
+    .signout-mobile { display:none; }
+    @media (max-width:980px) {
+      .auth-grid, .page-grid { grid-template-columns:1fr; }
+      .signout-mobile { display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border:1.5px solid #e5393520; border-radius:12px; background:#fff8f8; color:#c0392b; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+      .signout-mobile svg { width:16px; height:16px; }
+      .signout-mobile:hover { background:#feeaea; border-color:#e5393560; }
+    }
   `]
 })
 export class AuthPageComponent {

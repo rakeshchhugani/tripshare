@@ -128,4 +128,8 @@ export class ApiService {
   resetPassword(token: string, password: string): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/auth/reset-password`, { token, password });
   }
+
+  saveFcmToken(token: string): Observable<{ ok: boolean }> {
+    return this.http.post<{ ok: boolean }>(`${this.baseUrl}/me/fcm-token`, { token });
+  }
 }

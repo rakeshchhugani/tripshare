@@ -108,7 +108,14 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
         <h2>Featured trips</h2>
         <p>Real trips from real hosts. Browse, request a seat, and travel with people who share your route.</p>
       </div>
-      <div class="grid cols-3 trips-carousel" *ngIf="landing()">
+      <div class="no-trips-banner" *ngIf="landing() && landing()!.featuredTrips.length === 0">
+        <span class="no-trips-icon">🗺️</span>
+        <h3>No trips available right now</h3>
+        <p>Be the first to create a trip and start hosting travelers on your route.</p>
+        <a class="button primary" routerLink="/host/create">Host a trip</a>
+      </div>
+
+      <div class="grid cols-3 trips-carousel" *ngIf="landing() && landing()!.featuredTrips.length > 0">
         <article class="trip-card" *ngFor="let trip of landing()!.featuredTrips">
           <div class="trip-top">
             <div>
@@ -247,6 +254,11 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
     .cta-card p { margin:0 0 28px; color:var(--body); line-height:1.6; flex:1; }
     .cta-host-btn { background:#0b5f4b; box-shadow:0 8px 24px rgba(11,95,75,.25); }
     .cta-host-btn:hover { background:#094d3c; }
+    @media (max-width:760px) { .cta-split { grid-template-columns:1fr; } .cta-card { padding:24px; } }
+    .no-trips-banner { display:flex; flex-direction:column; align-items:center; text-align:center; padding:48px 24px; border:1.5px dashed var(--line); border-radius:24px; background:#fafbff; }
+    .no-trips-icon { font-size:40px; margin-bottom:16px; }
+    .no-trips-banner h3 { margin:0 0 8px; font-size:20px; color:var(--ink); }
+    .no-trips-banner p { margin:0 0 24px; color:var(--body); line-height:1.6; max-width:380px; }
   `]
 })
 export class LandingPageComponent {

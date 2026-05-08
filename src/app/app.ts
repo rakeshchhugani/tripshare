@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, effect, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ProgressBarComponent } from './components/progress-bar.component';
 import { ApiService } from './services/api.service';
 import { AuthService } from './services/auth.service';
@@ -14,8 +14,9 @@ import { NotificationService } from './services/notification.service';
 })
 export class App {
   readonly auth = inject(AuthService);
+  readonly notifications = inject(NotificationService);
   private readonly api = inject(ApiService);
-  private readonly notifications = inject(NotificationService);
+  private readonly router = inject(Router);
 
   readonly resending = signal(false);
   readonly resendSent = signal(false);
@@ -33,6 +34,18 @@ export class App {
 
   logout(): void {
     this.auth.logout().subscribe();
+  }
+
+  tapToast(): void {
+    const t = this.notifications.toast();
+    this.notifications.toast.set(null);
+    if (!t?.tripId) return;
+    this.notifications.tapRefreshId.set(t.tripId);
+    if (t.page === 'chat') {
+      this.router.navigate(['/trips', t.tripId, 'chat']);
+    } else {
+      this.router.navigate(['/trips', t.tripId]);
+    }
   }
 
   resendVerification(): void {

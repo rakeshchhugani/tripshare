@@ -177,7 +177,11 @@ import { AuthService } from '../services/auth.service';
         </div>
 
         <div class="actions">
-          <button class="button primary" type="submit" [disabled]="publishing()">
+          <button class="button outline" type="button" [disabled]="publishing() || saving()" (click)="saveDraft(tripForm)">
+            <span *ngIf="saving()" class="btn-spinner"></span>
+            {{ saving() ? 'Saving...' : 'Save as draft' }}
+          </button>
+          <button class="button primary" type="submit" [disabled]="publishing() || saving()">
             <span *ngIf="publishing()" class="btn-spinner"></span>
             {{ publishing() ? 'Publishing...' : 'Publish trip' }}
           </button>
@@ -222,7 +226,7 @@ import { AuthService } from '../services/auth.service';
     .itinerary-row { display:grid; grid-template-columns:1fr 120px 1fr auto; gap:8px; align-items:center; }
     .itinerary-row input { height:42px; }
     .sm { height:42px; padding:0 16px; font-size:13px; white-space:nowrap; }
-    .actions { display:flex; justify-content:flex-end; }
+    .actions { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
     @keyframes spin { to { transform:rotate(360deg); } }
     .btn-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:6px; }
     button:disabled { opacity:.65; cursor:not-allowed; }
@@ -245,6 +249,7 @@ export class CreateTripPageComponent {
   private readonly router = inject(Router);
 
   readonly publishing = signal(false);
+  readonly saving = signal(false);
   readonly error = signal('');
 
   form = {
@@ -278,6 +283,20 @@ export class CreateTripPageComponent {
 
   removeStop(i: number): void { this.form.itinerary.splice(i, 1); }
 
+  saveDraft(tripForm: NgForm): void {
+    if (!this.auth.isAuthenticated()) { this.router.navigate(['/auth']); return; }
+    if (!this.form.title || !this.form.origin || !this.form.destination) {
+      this.error.set('Please fill in at least title, origin, and destination to save a draft.');
+      return;
+    }
+    this.error.set('');
+    this.saving.set(true);
+    this.api.createTrip({ ...this.form, status: 'draft' }).subscribe({
+      next: () => { this.saving.set(false); this.router.navigate(['/host/dashboard']); },
+      error: () => { this.saving.set(false); this.error.set('Failed to save draft. Please try again.'); }
+    });
+  }
+
   submit(tripForm: NgForm): void {
     tripForm.form.markAllAsTouched();
     if (tripForm.invalid) return;
@@ -289,7 +308,7 @@ export class CreateTripPageComponent {
 
     this.error.set('');
     this.publishing.set(true);
-    this.api.createTrip(this.form).subscribe({
+    this.api.createTrip({ ...this.form, status: 'open' }).subscribe({
       next: (trip) => {
         this.publishing.set(false);
         this.router.navigate(['/trips', trip.id]);

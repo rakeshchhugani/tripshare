@@ -24,8 +24,27 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
         </div>
       </div>
 
+      <div class="trip-list" *ngIf="drafts(dash.trips).length > 0">
+        <h2 class="section-title">Drafts</h2>
+        <article class="trip-card draft-card" *ngFor="let trip of drafts(dash.trips)">
+          <div class="trip-top">
+            <div>
+              <h3>{{ trip.title }}</h3>
+              <span>{{ trip.origin }} → {{ trip.destination }}</span>
+            </div>
+            <div class="trip-top-actions">
+              <span class="status-chip status-draft">Draft</span>
+              <a class="button outline small" [routerLink]="['/trips', trip.id, 'edit']">Edit</a>
+              <button class="button primary small" (click)="setTripStatus(trip.id, 'open')">Publish</button>
+              <button class="button danger small" (click)="setTripStatus(trip.id, 'cancelled')">Delete</button>
+            </div>
+          </div>
+        </article>
+      </div>
+
       <div class="trip-list">
-        <article class="trip-card" *ngFor="let trip of dash.trips || []">
+        <h2 class="section-title" *ngIf="drafts(dash.trips).length > 0">Active trips</h2>
+        <article class="trip-card" *ngFor="let trip of published(dash.trips)">
           <div class="trip-top">
             <div>
               <h3>{{ trip.title }}</h3>
@@ -65,10 +84,22 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
     <ng-template #emptyTpl>
       <section class="container section">
         <div class="empty-state">
-          <span class="eyebrow">{{ loading() ? 'Loading' : error() ? 'Error' : 'No trips' }}</span>
-          <h1>{{ loading() ? 'Loading your dashboard...' : error() ? 'Something went wrong' : 'You haven\'t created any trips yet' }}</h1>
-          <p>{{ loading() ? 'Please wait while we fetch your trips and requests.' : error() || 'Create your first trip to start hosting travelers.' }}</p>
-          <a *ngIf="!loading() && !error()" class="button primary" routerLink="/host/create">Create first trip</a>
+          <ng-container *ngIf="loading()">
+            <span class="eyebrow">Loading</span>
+            <h1>Loading your dashboard...</h1>
+            <p>Please wait while we fetch your trips and requests.</p>
+          </ng-container>
+          <ng-container *ngIf="!loading() && error()">
+            <span class="eyebrow">Error</span>
+            <h1>Something went wrong</h1>
+            <p>{{ error() }}</p>
+          </ng-container>
+          <ng-container *ngIf="!loading() && !error()">
+            <span class="eyebrow">No trips</span>
+            <h1>You haven't created any trips yet</h1>
+            <p>Create your first trip to start hosting travelers.</p>
+            <a class="button primary" routerLink="/host/create">Create first trip</a>
+          </ng-container>
         </div>
       </section>
     </ng-template>
@@ -112,7 +143,11 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
     .empty-state { padding:40px 28px; text-align:center; border:1px solid var(--line); border-radius:30px; background:#fff; }
     .empty-state h1 { margin:16px 0 12px; }
     .empty-state p { margin:0 0 20px; max-width:500px; }
+    .section-title { margin:0 0 12px; font-size:16px; font-weight:800; color:var(--body); }
+    .draft-card { border:1.5px dashed var(--line); background:#fafafa; }
+    .status-draft { background:#f3f4f6; color:#6b7280; }
     @media (max-width:980px) { .header-card, .stats, .request-card { grid-template-columns:1fr; flex-direction:column; } }
+    @media (max-width:640px) { .trip-top { flex-direction:column; align-items:stretch; } .trip-top-actions { flex-wrap:wrap; flex-shrink:1; } .trip-top-actions .button { flex:1 1 auto; text-align:center; } }
   `]
 })
 export class HostDashboardPageComponent {
@@ -125,32 +160,21 @@ export class HostDashboardPageComponent {
   error = signal('');
 
   constructor() {
-    // Watch for auth changes and redirect if logged out
     effect(() => {
+      const user = this.auth.user();
       if (!this.auth.isAuthenticated()) {
         this.router.navigate(['/auth']);
         return;
       }
-      
-      // If still authenticated, load data
-      if (this.dashboard() === null && !this.loading()) {
+      if (user && this.dashboard() === null && !this.error()) {
         this.load();
       }
     });
-
-    // Initial load
-    if (!this.auth.isAuthenticated()) {
-      this.router.navigate(['/auth']);
-      return;
-    }
-    
-    this.load();
   }
 
   load(): void {
     const user = this.auth.user();
     if (!user) {
-      this.error.set('User not authenticated');
       this.loading.set(false);
       return;
     }
@@ -184,6 +208,9 @@ export class HostDashboardPageComponent {
       error: () => this.error.set('Failed to update trip status. Please try again.')
     });
   }
+
+  drafts(trips: any[]): any[] { return (trips || []).filter(t => t.status === 'draft'); }
+  published(trips: any[]): any[] { return (trips || []).filter(t => t.status !== 'draft'); }
 
   displayStatus(trip: { status: string; seatsLeft: number }): string {
     if (trip.status === 'open' && trip.seatsLeft <= 0) return 'sold_out';

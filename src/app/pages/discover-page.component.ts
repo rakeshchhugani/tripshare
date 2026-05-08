@@ -71,7 +71,7 @@ const MODE_CATEGORIES: Record<string, string[]> = {
         <button class="clear-all" (click)="clearAll()">Clear all</button>
       </div>
 
-      <div class="empty-state" *ngIf="trips().length > 0 && filteredTrips().length === 0">
+<div class="empty-state" *ngIf="trips().length > 0 && filteredTrips().length === 0">
         <strong>No trips match your filters</strong>
         <p>Try adjusting your filters, or turn on "Past trips" to see completed and closed trips.</p>
         <button class="button secondary" (click)="clearAll()">Clear filters</button>
@@ -207,7 +207,10 @@ export class DiscoverPageComponent {
   });
 
   constructor() {
-    this.api.getTrips().subscribe((trips) => this.trips.set(trips));
+    this.api.getTrips().subscribe({
+      next: (trips) => this.trips.set(trips),
+      error: (err) => console.error('[Tripshare] getTrips failed', err)
+    });
   }
 
   displayStatus(trip: Trip): string {
