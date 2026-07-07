@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { AuthPageComponent } from './pages/auth-page.component';
+import { GuestProfilePageComponent } from './pages/guest-profile-page.component';
 import { ChatPageComponent } from './pages/chat-page.component';
 import { CreateTripPageComponent } from './pages/create-trip-page.component';
 import { DiscoverPageComponent } from './pages/discover-page.component';
@@ -26,6 +27,7 @@ export const routes: Routes = [
   { path: 'host/create', component: CreateTripPageComponent, canActivate: [hostGuard] },
   { path: 'host/dashboard', component: HostDashboardPageComponent, canActivate: [hostGuard] },
   { path: 'auth', component: AuthPageComponent },
+  { path: 'profile', component: GuestProfilePageComponent },
   { path: 'forgot-password', component: ForgotPasswordPageComponent },
   { path: 'reset-password', component: ResetPasswordPageComponent },
   { path: 'verify-email', component: VerifyEmailPageComponent },

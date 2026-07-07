@@ -82,54 +82,88 @@ import { AuthService } from '../services/auth.service';
 
     <!-- Auth view (signed out) -->
     <ng-template #authTpl>
-      <section class="container section auth-grid">
-        <div>
-          <span class="eyebrow">Account</span>
-          <h1>Join trips or host your own route.</h1>
+      <section class="auth-screen">
+        <div class="auth-mobile-intro">
+          <a class="auth-mobile-settings" routerLink="/help" aria-label="Help and settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 0 1 0-4h.09A1.7 1.7 0 0 0 4.6 8a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 3.6a1.7 1.7 0 0 0 1.03-1.56V2a2 2 0 0 1 4 0v.09A1.7 1.7 0 0 0 15 3.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 8a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 0 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>
+          </a>
+          <div class="auth-illustration" aria-hidden="true"></div>
+          <div class="auth-mobile-copy">
+            <h1>Welcome to TripShare</h1>
+            <p>Explore amazing trips with awesome people. Login to unlock full experience.</p>
           <p>Create a free profile to request seats on shared trips, track your journeys, and manage your hosted routes — all in one place.</p>
         </div>
-        <div class="auth-card">
-          <div class="tabs">
-            <button [class.active]="mode === 'login'" (click)="switchMode('login')">Sign in</button>
-            <button [class.active]="mode === 'register'" (click)="switchMode('register')">Register</button>
+        <div class="benefit-card">
+          <h2>Why join TripShare?</h2>
+          <div class="benefit-list">
+            <div class="benefit-item"><span class="benefit-icon teal"></span><span><strong>Join group trips</strong><small>Travel with verified hosts and travelers</small></span></div>
+            <div class="benefit-item"><span class="benefit-icon orange"></span><span><strong>Split expenses</strong><small>Save more by sharing costs</small></span></div>
+            <div class="benefit-item"><span class="benefit-icon pink"></span><span><strong>Meet like-minded people</strong><small>Connect with travelers who vibe with you</small></span></div>
+            <div class="benefit-item"><span class="benefit-icon blue"></span><span><strong>Host your own trips</strong><small>Share your plan and earn as a host</small></span></div>
+          </div>
+        </div>
+        </div>
+        <div class="auth-desktop-art">
+          <a class="auth-logo" routerLink="/"><span class="auth-logo-mark">TS</span><span>TripShare</span></a>
+          <div class="auth-art-copy">
+            <h1>Travel together.<br>Make memories.<br><span>Save more.</span></h1>
+            <p>Join a community of travelers exploring the world together.</p>
+          </div>
+          <div class="auth-art-badges"><span>Verified Hosts</span><span>Secure Payments</span><span>Community Driven</span></div>
+        </div>
+        <div class="auth-panel">
+          <div class="auth-panel-head">
+            <h1>{{ mode === 'login' ? 'Welcome back!' : 'Create your account' }}</h1>
+            <p>{{ mode === 'login' ? 'Login to continue your journey' : 'Join thousands of travelers today' }}</p>
+          </div>
+          <div class="tabs auth-tabs">
+            <button type="button" [class.active]="mode === 'login'" (click)="switchMode('login')">Login</button>
+            <button type="button" [class.active]="mode === 'register'" (click)="switchMode('register')">Sign up</button>
           </div>
 
           <!-- Login form -->
-          <form *ngIf="mode === 'login'; else registerTpl" #loginFrm="ngForm" (ngSubmit)="login(loginFrm)">
+          <form class="auth-form" *ngIf="mode === 'login'; else registerTpl" #loginFrm="ngForm" (ngSubmit)="login(loginFrm)">
 
             <p class="error-msg" *ngIf="error">{{ error }}</p>
             <p class="success-msg" *ngIf="result">{{ result }}</p>
 
-            <label>
-              <span>Email</span>
+            <label class="input-field">
+              <span>Email address</span>
               <span class="field-error" *ngIf="loginEmail.touched && loginEmail.errors?.['required']">Email is required.</span>
               <span class="field-error" *ngIf="loginEmail.touched && loginEmail.errors?.['email']">Enter a valid email address.</span>
               <input [(ngModel)]="loginForm.email" name="loginEmail" type="email" required email
+                     placeholder="Email or Phone number"
                      #loginEmail="ngModel" [class.input-error]="loginEmail.invalid && loginEmail.touched" />
             </label>
 
-            <label>
+            <label class="input-field">
               <span>Password</span>
               <span class="field-error" *ngIf="loginPassword.touched && loginPassword.errors?.['required']">Password is required.</span>
               <input [(ngModel)]="loginForm.password" name="loginPassword" type="password" required
+                     placeholder="Password"
                      #loginPassword="ngModel" [class.input-error]="loginPassword.invalid && loginPassword.touched" />
             </label>
 
+            <div class="form-options">
+              <span></span>
+              <a routerLink="/forgot-password">Forgot password?</a>
+            </div>
+
             <button class="button primary full" type="submit" [disabled]="signingIn()">
               <span *ngIf="signingIn()" class="btn-spinner"></span>
-              {{ signingIn() ? 'Signing in...' : 'Sign in' }}
+              {{ signingIn() ? 'Logging in...' : 'Login' }}
             </button>
-            <p class="forgot-link"><a routerLink="/forgot-password">Forgot your password?</a></p>
+            <a class="skip-link" routerLink="/discover">Skip for now</a>
           </form>
 
           <!-- Register form -->
           <ng-template #registerTpl>
-            <form #regForm="ngForm" (ngSubmit)="register(regForm)">
+            <form class="auth-form" #regForm="ngForm" (ngSubmit)="register(regForm)">
 
               <p class="error-msg" *ngIf="error">{{ error }}</p>
               <p class="success-msg" *ngIf="result">{{ result }}</p>
 
-              <label>
+              <label class="input-field">
                 <span>Full name</span>
                 <span class="field-error" *ngIf="regName.touched && regName.errors?.['required']">Name is required.</span>
                 <span class="field-error" *ngIf="regName.touched && regName.errors?.['minlength']">Name must be at least 2 characters.</span>
@@ -138,7 +172,7 @@ import { AuthService } from '../services/auth.service';
                        #regName="ngModel" [class.input-error]="regName.invalid && regName.touched" />
               </label>
 
-              <label>
+              <label class="input-field">
                 <span>Email</span>
                 <span class="field-error" *ngIf="regEmail.touched && regEmail.errors?.['required']">Email is required.</span>
                 <span class="field-error" *ngIf="regEmail.touched && regEmail.errors?.['email']">Enter a valid email address.</span>
@@ -147,7 +181,7 @@ import { AuthService } from '../services/auth.service';
                        #regEmail="ngModel" [class.input-error]="regEmail.invalid && regEmail.touched" />
               </label>
 
-              <label>
+              <label class="input-field">
                 <span>Phone</span>
                 <span class="field-error" *ngIf="regPhone.touched && regPhone.errors?.['required']">Phone number is required.</span>
                 <span class="field-error" *ngIf="regPhone.touched && regPhone.errors?.['pattern']">Enter a valid phone number (at least 10 digits).</span>
@@ -157,7 +191,7 @@ import { AuthService } from '../services/auth.service';
                        placeholder="+91 98765 43210" />
               </label>
 
-              <label>
+              <label class="input-field">
                 <span>City</span>
                 <span class="field-error" *ngIf="regCity.touched && regCity.errors?.['required']">City is required.</span>
                 <span class="field-error" *ngIf="regCity.touched && regCity.errors?.['minlength']">Enter a valid city name.</span>
@@ -166,7 +200,7 @@ import { AuthService } from '../services/auth.service';
                        #regCity="ngModel" [class.input-error]="regCity.invalid && regCity.touched" />
               </label>
 
-              <label>
+              <label class="input-field">
                 <span>Role</span>
                 <select [(ngModel)]="registerForm.role" name="regRole">
                   <option value="traveler">Traveler</option>
@@ -185,7 +219,7 @@ import { AuthService } from '../services/auth.service';
                 </div>
               </div>
 
-              <label>
+              <label class="input-field">
                 <span>Password</span>
                 <span class="field-error" *ngIf="regPassword.touched && regPassword.errors?.['required']">Password is required.</span>
                 <span class="field-error" *ngIf="regPassword.touched && regPassword.errors?.['minlength']">Password must be at least 8 characters.</span>
@@ -196,8 +230,9 @@ import { AuthService } from '../services/auth.service';
 
               <button class="button primary full" type="submit" [disabled]="registering()">
                 <span *ngIf="registering()" class="btn-spinner"></span>
-                {{ registering() ? 'Creating profile...' : 'Create profile' }}
+                {{ registering() ? 'Creating account...' : 'Sign up' }}
               </button>
+              <p class="auth-switch-copy">Already have an account? <button type="button" (click)="switchMode('login')">Login</button></p>
             </form>
           </ng-template>
 
@@ -213,9 +248,216 @@ import { AuthService } from '../services/auth.service';
     /* Auth grid */
     .auth-grid { display:grid; grid-template-columns:minmax(320px,1fr) 420px; gap:30px; align-items:start; }
     .auth-card { padding:24px; border:1px solid var(--line); border-radius:28px; background:#fff; box-shadow:0 14px 34px rgba(20,69,128,.06); }
+    .auth-screen {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(420px, 1.05fr) minmax(360px, 0.95fr);
+      background: #fff;
+    }
+    .auth-mobile-intro {
+      display: none;
+    }
+    .auth-desktop-art {
+      position: relative;
+      min-height: 100vh;
+      padding: 56px 64px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      background:
+        linear-gradient(90deg, rgba(7, 39, 28, 0.18), rgba(6, 28, 45, 0.05)),
+        url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1400&q=85') center / cover no-repeat;
+      color: #fff;
+    }
+    .auth-desktop-art::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.08) 42%, rgba(3, 23, 16, .54) 100%);
+      pointer-events: none;
+    }
+    .auth-logo,
+    .auth-art-copy,
+    .auth-art-badges {
+      position: relative;
+      z-index: 1;
+    }
+    .auth-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: #0e2a22;
+      text-decoration: none;
+      font-size: 20px;
+      font-weight: 900;
+    }
+    .auth-logo-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: #087747;
+      font-size: 13px;
+      letter-spacing: 0;
+    }
+    .auth-art-copy h1 {
+      max-width: 470px;
+      margin: 0 0 20px;
+      font-size: 46px;
+      line-height: 1.16;
+      letter-spacing: 0;
+      color: #081425;
+    }
+    .auth-art-copy h1 span {
+      color: #087747;
+    }
+    .auth-art-copy p {
+      max-width: 360px;
+      color: #263b55;
+      font-size: 17px;
+      line-height: 1.6;
+    }
+    .auth-art-badges {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      text-shadow: 0 1px 8px rgba(0,0,0,.28);
+    }
+    .auth-panel {
+      min-height: 100vh;
+      padding: 64px min(7vw, 96px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: #fff;
+      border-left: 1px solid #edf0f4;
+    }
+    .auth-panel-head {
+      margin-bottom: 26px;
+      text-align: center;
+    }
+    .auth-panel-head h1 {
+      margin: 0 0 8px;
+      color: #0b1220;
+      font-size: 28px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+    .auth-panel-head p {
+      color: #687286;
+      font-size: 14px;
+      line-height: 1.5;
+    }
     .tabs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
     .tabs button { min-height:46px; border-radius:14px; background:#f3f7fc; color:var(--body); font-weight:800; }
     .tabs button.active { color:#fff; background:var(--blue); }
+    .auth-tabs {
+      gap: 0;
+      border-bottom: 1px solid #edf0f4;
+      margin-bottom: 26px;
+    }
+    .auth-tabs button {
+      min-height: 46px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: #0d1728;
+      position: relative;
+      cursor: pointer;
+    }
+    .auth-tabs button.active {
+      color: #087747;
+      background: transparent;
+    }
+    .auth-tabs button.active::after {
+      content: '';
+      position: absolute;
+      left: 18%;
+      right: 18%;
+      bottom: -1px;
+      height: 3px;
+      border-radius: 999px;
+      background: #087747;
+    }
+    .auth-form {
+      gap: 16px;
+    }
+    .input-field > span:first-child {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .auth-form input,
+    .auth-form select {
+      height: 52px;
+      border-radius: 8px;
+      border-color: #dfe6ef;
+      color: #111827;
+    }
+    .auth-form input::placeholder {
+      color: #9aa4b2;
+    }
+    .form-options {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: -4px;
+      font-size: 13px;
+    }
+    .form-options a,
+    .auth-switch-copy button {
+      color: #087747;
+      text-decoration: none;
+      font-weight: 800;
+    }
+    .form-options a:hover,
+    .auth-switch-copy button:hover {
+      text-decoration: underline;
+    }
+    .auth-panel .button.primary,
+    .auth-form .button.primary {
+      min-height: 52px;
+      border-radius: 8px;
+      background: #087747;
+      box-shadow: 0 12px 28px rgba(8, 119, 71, .2);
+    }
+    .skip-link {
+      min-height: 48px;
+      border: 1px solid #b7c6d8;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: #087747;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .auth-switch-copy {
+      margin: 2px 0 0;
+      text-align: center;
+      color: #687286;
+      font-size: 13px;
+    }
+    .auth-switch-copy button {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .benefit-card,
+    .auth-mobile-copy,
+    .auth-illustration,
+    .auth-mobile-settings {
+      display: none;
+    }
     /* Profile grid */
     .page-grid { display:grid; grid-template-columns:minmax(320px,1fr) 480px; gap:30px; align-items:start; }
     .profile-card { padding:24px; border:1px solid var(--line); border-radius:28px; background:#fff; box-shadow:0 14px 34px rgba(20,69,128,.06); display:grid; gap:16px; }
@@ -262,6 +504,171 @@ import { AuthService } from '../services/auth.service';
     .profile-header-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
     .profile-header-top .eyebrow { margin-bottom:0; }
     .signout-mobile { display:none; }
+    @media (max-width:760px) {
+      .auth-screen {
+        min-height: calc(100vh - 72px);
+        display: block;
+        padding: 14px 20px 92px;
+        background: linear-gradient(180deg, #ffffff 0%, #f7fbff 100%);
+      }
+      .auth-desktop-art {
+        display: none;
+      }
+      .auth-mobile-intro {
+        display: block;
+        position: relative;
+      }
+      .auth-mobile-settings {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        position: absolute;
+        top: 0;
+        right: 0;
+        color: #0b1220;
+        text-decoration: none;
+        background: rgba(255,255,255,.84);
+        border: 1px solid #e8edf4;
+      }
+      .auth-mobile-settings svg {
+        width: 20px;
+        height: 20px;
+      }
+      .auth-illustration {
+        display: block;
+        width: min(270px, 82vw);
+        aspect-ratio: 1.45;
+        margin: 12px auto 18px;
+        border-radius: 28px;
+        background:
+          linear-gradient(180deg, rgba(255,255,255,0) 0 44%, rgba(5, 45, 28, .05) 45%),
+          url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=700&q=85') center / cover no-repeat;
+        box-shadow: 0 18px 34px rgba(24, 78, 120, .12);
+      }
+      .auth-mobile-copy {
+        display: block;
+        max-width: 310px;
+        margin: 0 auto 20px;
+        text-align: center;
+      }
+      .auth-mobile-copy h1 {
+        margin: 0 0 8px;
+        color: #0b1220;
+        font-size: 22px;
+        line-height: 1.2;
+        letter-spacing: 0;
+      }
+      .auth-mobile-copy p {
+        color: #0f1830;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      .auth-mobile-copy p + p {
+        display: none;
+      }
+      .benefit-card {
+        display: block;
+        margin: 0 0 14px;
+        padding: 18px 16px;
+        border: 1px solid #dce4ef;
+        border-radius: 14px;
+        background: rgba(255,255,255,.92);
+        box-shadow: 0 12px 26px rgba(15, 43, 74, .05);
+      }
+      .benefit-card h2 {
+        margin: 0 0 14px;
+        color: #10182e;
+        font-size: 17px;
+        letter-spacing: 0;
+      }
+      .benefit-list {
+        display: grid;
+        gap: 15px;
+      }
+      .benefit-item {
+        display: grid;
+        grid-template-columns: 42px 1fr;
+        align-items: center;
+        gap: 12px;
+      }
+      .benefit-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        position: relative;
+      }
+      .benefit-icon::before,
+      .benefit-icon::after {
+        content: '';
+        position: absolute;
+        border-radius: 999px;
+      }
+      .benefit-icon::before {
+        width: 16px;
+        height: 16px;
+        border: 2px solid currentColor;
+        top: 9px;
+        left: 10px;
+      }
+      .benefit-icon::after {
+        width: 18px;
+        height: 8px;
+        border: 2px solid currentColor;
+        border-top: 0;
+        bottom: 8px;
+        left: 9px;
+      }
+      .benefit-icon.teal { color: #008b82; background: #e8faf6; }
+      .benefit-icon.orange { color: #e8741d; background: #fff1e6; }
+      .benefit-icon.pink { color: #db4074; background: #ffeaf2; }
+      .benefit-icon.blue { color: #2267f2; background: #eaf1ff; }
+      .benefit-item strong {
+        display: block;
+        color: #10182e;
+        font-size: 14px;
+        line-height: 1.25;
+      }
+      .benefit-item small {
+        display: block;
+        margin-top: 3px;
+        color: #4b5870;
+        font-size: 12px;
+        line-height: 1.35;
+      }
+      .auth-panel {
+        min-height: auto;
+        padding: 18px 0 0;
+        border-left: 0;
+        background: transparent;
+      }
+      .auth-panel-head {
+        display: none;
+      }
+      .auth-tabs {
+        margin-bottom: 16px;
+      }
+      .auth-tabs button {
+        min-height: 42px;
+      }
+      .auth-form {
+        gap: 12px;
+      }
+      .auth-form input,
+      .auth-form select {
+        height: 48px;
+      }
+      .auth-form .field-block {
+        display: none;
+      }
+      .auth-form .button.primary,
+      .skip-link {
+        min-height: 46px;
+      }
+    }
     @media (max-width:980px) {
       .auth-grid, .page-grid { grid-template-columns:1fr; }
       .signout-mobile { display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border:1.5px solid #e5393520; border-radius:12px; background:#fff8f8; color:#c0392b; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; flex-shrink:0; }

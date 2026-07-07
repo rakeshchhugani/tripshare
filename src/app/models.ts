@@ -50,6 +50,7 @@ export interface Trip {
   travelMode: string;
   status: string;
   genderPreference: GenderPreference;
+  category?: string | null;
   description: string;
   tags?: string[];
   meetingPoint: string;

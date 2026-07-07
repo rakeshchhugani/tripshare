@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -24,15 +24,97 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
   imports: [CommonModule, FormsModule, RouterLink, ReadableTimePipe],
   template: `
     <section class="container section" *ngIf="trip(); else stateTpl">
-      <button class="back-btn" type="button" (click)="goBack()">← Back</button>
       <div class="hero-card">
+
+        <!-- Hero image (back btn overlaid inside) -->
+        <div class="hero-img-wrap">
+          <div class="hero-img" [style.backgroundImage]="'url(' + tripImage(trip()!) + ')'">
+            <div class="hero-img-gradient"></div>
+            <button class="back-btn" type="button" (click)="goBack()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div class="hero-img-actions">
+              <button class="hero-action-btn" [class.saved]="isSaved()" type="button" aria-label="Save trip" (click)="toggleSave()">
+                <svg width="18" height="18" viewBox="0 0 24 24" [attr.fill]="isSaved() ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              </button>
+              <button class="hero-action-btn" type="button" aria-label="Share trip" (click)="shareTrip()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              </button>
+              <div class="copy-toast" *ngIf="copyToast()">Link copied!</div>
+            </div>
+            <div class="hero-img-badges">
+              <span class="hi-badge hi-seats"
+                    [class.hi-seats-crit]="urgencyTier() === 'critical'"
+                    [class.hi-seats-high]="urgencyTier() === 'high'"
+                    *ngIf="trip()!.status === 'open' && trip()!.seatsLeft > 0">
+                {{ trip()!.seatsLeft }} seat{{ trip()!.seatsLeft !== 1 ? 's' : '' }} left
+              </span>
+              <span class="hi-badge hi-status hi-{{ displayStatus(trip()!.status, trip()!.seatsLeft) }}" style="margin-left:auto">
+                {{ statusLabel(trip()!.status, trip()!.seatsLeft) }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Content grid -->
+        <div class="hero-content">
         <div>
           <div class="eyebrow-row">
             <span class="eyebrow">{{ trip()!.travelMode }} | {{ trip()!.vibe }}</span>
-            <span class="status-badge status-{{ displayStatus(trip()!.status, trip()!.seatsLeft) }}" *ngIf="displayStatus(trip()!.status, trip()!.seatsLeft) !== 'open'">{{ statusLabel(trip()!.status, trip()!.seatsLeft) }}</span>
+            <span *ngIf="trip()!.category" class="cat-chip cat-chip-{{ trip()!.category }}">{{ categoryLabel(trip()!.category!) }}</span>
           </div>
           <h1>{{ trip()!.title }}</h1>
-          <p>{{ trip()!.description }}</p>
+          <div class="route-display">
+            <svg class="route-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 1 0 16c-4.418 0-8-5.373-8-8a8 8 0 0 1 8-8z"/></svg>
+            <span class="route-origin">{{ trip()!.origin }}</span>
+            <span class="route-arrow">→</span>
+            <span class="route-dest">{{ trip()!.destination }}</span>
+          </div>
+          <div class="date-line">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>{{ trip()!.departureDate | date:'MMM d, y' }}</span>
+          </div>
+
+          <!-- Mobile: compact host row -->
+          <div class="mob-host-row">
+            <div class="mob-host-avatar">{{ trip()!.host.name | slice:0:1 }}</div>
+            <span class="mob-host-name">Hosted by <a class="host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a></span>
+            <span *ngIf="trip()!.host.verified" class="mob-verified">✓</span>
+            <span class="mob-host-rating" *ngIf="(trip()!.host.reviewCount ?? 0) > 0">
+              ★ {{ trip()!.host.rating }} <em>({{ trip()!.host.reviewCount }})</em>
+            </span>
+          </div>
+
+          <!-- Mobile: 4-stat strip -->
+          <div class="mob-stats">
+            <div class="mob-stat">
+              <strong>{{ tripDuration(trip()!) }}</strong>
+              <span>Duration</span>
+            </div>
+            <div class="mob-stat-div"></div>
+            <div class="mob-stat">
+              <strong>₹{{ trip()!.estimatedSplit }}</strong>
+              <span>Est. split</span>
+            </div>
+            <div class="mob-stat-div"></div>
+            <div class="mob-stat">
+              <strong>{{ trip()!.seatsLeft }}/{{ trip()!.seatsTotal }}</strong>
+              <span>Seats left</span>
+            </div>
+            <div class="mob-stat-div"></div>
+            <div class="mob-stat">
+              <strong>{{ trip()!.travelMode }}</strong>
+              <span>Travel</span>
+            </div>
+          </div>
+
+          <!-- Description with Read more -->
+          <div class="desc-wrap">
+            <p class="desc-heading">About this trip</p>
+            <p class="desc-text">{{ showFullDesc() ? trip()!.description : (trip()!.description.length > 160 ? (trip()!.description | slice:0:160) + '…' : trip()!.description) }}</p>
+            <button class="read-more-btn" *ngIf="!showFullDesc() && trip()!.description.length > 160" (click)="showFullDesc.set(true)">Read more</button>
+          </div>
+
           <div class="hero-meta">
             <div><span>Departure</span><strong>{{ trip()!.departureDate | date:'EEE, MMM d, y' }} at {{ trip()!.departureTime | readableTime }}</strong></div>
             <div><span>Meeting point</span><strong>{{ trip()!.meetingPoint }}</strong></div>
@@ -174,9 +256,9 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           <div *ngIf="currentUserRole() === 'host'" class="request-card host-actions">
             <h3>Your trip</h3>
             <p>You're hosting this trip. Manage requests and chat with your travelers.</p>
-            <a class="button primary full" [routerLink]="['/trips', trip()!.id, 'chat']">Open chat</a>
+            <a *ngIf="trip()!.status !== 'cancelled'" class="button primary full" [routerLink]="['/trips', trip()!.id, 'chat']">Open chat</a>
             <a class="button secondary full" [routerLink]="['/host/dashboard']">View dashboard</a>
-            <a class="button outline full" [routerLink]="['/trips', trip()!.id, 'edit']">Edit trip details</a>
+            <a *ngIf="trip()!.status !== 'cancelled' && trip()!.status !== 'completed'" class="button outline full" [routerLink]="['/trips', trip()!.id, 'edit']">Edit trip details</a>
           </div>
 
           <!-- Traveler rates host (completed trip) -->
@@ -200,15 +282,23 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           </div>
 
         </div>
-      </div>
+        </div><!-- /hero-content -->
+      </div><!-- /hero-card -->
 
       <div class="detail-grid">
         <article class="card">
-          <h3>Trip plan</h3>
+          <h3>Itinerary</h3>
           <div class="timeline">
-            <div class="timeline-item" *ngFor="let item of (trip()!.itinerary || [])">
-              <strong>{{ item.label }}</strong>
-              <span>{{ item.time }} | {{ item.place }}</span>
+            <div class="timeline-item" *ngFor="let item of (trip()!.itinerary || []); let last = last">
+              <span class="tl-time">{{ item.time }}</span>
+              <div class="tl-spine">
+                <div class="tl-dot"></div>
+                <div class="tl-line" *ngIf="!last"></div>
+              </div>
+              <div class="tl-body">
+                <strong>{{ item.label }}</strong>
+                <span *ngIf="item.place">{{ item.place }}</span>
+              </div>
             </div>
           </div>
         </article>
@@ -359,6 +449,27 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
         </p>
       </article>
 
+      <!-- Sticky mobile CTA -->
+      <div class="sticky-bar" *ngIf="stickyCta() as cta">
+        <div class="sticky-urg" *ngIf="urgencyTier()"
+             [class.surg-crit]="urgencyTier() === 'critical'"
+             [class.surg-high]="urgencyTier() === 'high'"
+             [class.surg-med]="urgencyTier() === 'medium'">
+          <span class="surg-dot"></span>{{ urgencyLabel() }}
+        </div>
+        <div class="sticky-main">
+          <div class="sticky-price" *ngIf="trip()!.estimatedSplit">
+            <strong>₹{{ trip()!.estimatedSplit }}</strong>
+            <span>per person</span>
+          </div>
+          <div class="sticky-cta-wrap">
+            <a *ngIf="cta.href" class="button primary sticky-btn" [routerLink]="cta.href">{{ cta.label }}</a>
+            <button *ngIf="!cta.href" class="button primary sticky-btn" (click)="cta.action && cta.action()">{{ cta.label }}</button>
+            <span *ngIf="cta.sub" class="sticky-sub">{{ cta.sub }}</span>
+          </div>
+        </div>
+      </div>
+
     </section>
 
     <ng-template #stateTpl>
@@ -379,18 +490,57 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
   `,
   styles: [`
     .section { padding:24px 0 50px; }
-    .back-btn { display:inline-flex; align-items:center; gap:6px; margin-bottom:16px; padding:8px 14px; border:1.5px solid var(--line); border-radius:999px; background:#fff; font-size:13px; font-weight:700; color:var(--body); cursor:pointer; transition:border-color .15s, color .15s; }
-    .back-btn:hover { border-color:var(--blue); color:var(--blue); }
-    .hero-card { display:grid; grid-template-columns:minmax(320px,1fr) 360px; gap:20px; padding:28px; border-radius:30px; background:#fff; border:1px solid var(--line); box-shadow:0 16px 36px rgba(20,69,128,.07); }
-    .loading-card { grid-template-columns:1fr; }
+    /* Back button — circle icon */
+    .back-btn { position:absolute; top:18px; left:16px; z-index:2; display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border:none; border-radius:50%; background:rgba(0,0,0,.40); backdrop-filter:blur(8px); color:#fff; cursor:pointer; transition:background .15s; }
+    .back-btn:hover { background:rgba(0,0,0,.6); }
+    /* Heart/share action buttons top-right */
+    .hero-img-actions { position:absolute; top:14px; right:14px; z-index:2; display:flex; gap:8px; }
+    .hero-action-btn { width:36px; height:36px; border:none; border-radius:50%; background:rgba(0,0,0,.40); backdrop-filter:blur(8px); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .15s; }
+    .hero-action-btn:hover { background:rgba(0,0,0,.6); }
+    .hero-action-btn.saved { color:#f43f5e; }
+    .copy-toast { position:absolute; top:54px; right:0; background:#111; color:#fff; font-size:12px; font-weight:700; padding:6px 12px; border-radius:8px; white-space:nowrap; pointer-events:none; }
+    .hero-card { display:flex; flex-direction:column; border-radius:30px; background:#fff; border:1px solid var(--line); box-shadow:0 16px 36px rgba(20,69,128,.07); overflow:hidden; }
+    /* Mobile-only elements hidden on desktop */
+    .mob-host-row { display:none; }
+    .mob-stats { display:none; }
+    .sticky-bar { display:none; }
+    /* Desktop description */
+    .desc-wrap { margin-bottom:0; }
+    .desc-heading { margin:0 0 6px; font-size:14px; font-weight:800; color:var(--ink); }
+    .read-more-btn { background:none; border:none; color:var(--blue); font-size:14px; font-weight:700; cursor:pointer; padding:4px 0; display:block; }
+    .loading-card > div { padding:40px 32px; }
+    /* Hero image */
+    .hero-img-wrap { width:100%; flex-shrink:0; }
+    .hero-img { width:100%; height:300px; background-size:cover; background-position:center; position:relative; }
+    .hero-img-gradient { position:absolute; inset:0; background:linear-gradient(to bottom, rgba(0,0,0,.18) 0%, rgba(0,0,0,.52) 100%); }
+    .hero-img-badges { position:absolute; bottom:18px; left:22px; right:22px; display:flex; align-items:center; gap:10px; }
+    .hi-badge { padding:6px 14px; border-radius:999px; font-size:12px; font-weight:800; backdrop-filter:blur(6px); }
+    .hi-status { background:rgba(255,255,255,.22); color:#fff; border:1px solid rgba(255,255,255,.35); }
+    .hi-open    { background:rgba(16,200,130,.25); color:#fff; border-color:rgba(16,200,130,.5); }
+    .hi-sold_out { background:rgba(240,197,80,.25); color:#fff; border-color:rgba(240,197,80,.5); }
+    .hi-in_progress { background:rgba(18,105,243,.3); color:#fff; border-color:rgba(18,105,243,.5); }
+    .hi-completed { background:rgba(124,92,191,.3); color:#fff; border-color:rgba(124,92,191,.5); }
+    .hi-cancelled { background:rgba(178,67,49,.3); color:#fff; border-color:rgba(178,67,49,.5); }
+    .hi-seats { background:rgba(0,0,0,.35); color:#fff; border:1px solid rgba(255,255,255,.25); }
+    .hi-seats-high { background:rgba(234,88,12,.88) !important; border-color:rgba(255,255,255,.3) !important; }
+    .hi-seats-crit { background:rgba(225,29,72,.9) !important; border-color:rgba(255,255,255,.3) !important; animation:seat-pulse 1.2s ease-in-out infinite; }
+    @keyframes seat-pulse { 0%,100% { opacity:1; } 50% { opacity:.7; } }
+    /* Content below image */
+    .hero-content { display:grid; grid-template-columns:minmax(320px,1fr) 360px; gap:20px; padding:28px; }
     .state-actions { display:flex; gap:12px; margin-top:20px; flex-wrap:wrap; }
     .gender-text { font-weight:700; }
     .gender-women_only { color:#b0388a; }
     .gender-men_only { color:#2a5bd7; }
     .gender-mix { color:var(--ink); }
-    .eyebrow-row { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+    .eyebrow-row { display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
     .eyebrow { display:inline-block; padding:8px 12px; color:#0b5f4b; background:#e8faf4; border-radius:999px; font-size:12px; font-weight:800; }
     .eyebrow.small { margin-bottom:10px; }
+    .cat-chip { padding:8px 12px; border-radius:999px; font-size:12px; font-weight:800; }
+    .cat-chip-adventure { background:#fff3e0; color:#e65100; }
+    .cat-chip-beach { background:#e0f7fa; color:#00666b; }
+    .cat-chip-mountains { background:#e8f5e9; color:#1b5e20; }
+    .cat-chip-road_trip { background:#f3e5f5; color:#5e2d91; }
+    .cat-chip-workation { background:#e8eaf6; color:#1a237e; }
     .status-badge { padding:7px 12px; border-radius:999px; font-size:12px; font-weight:800; text-transform:capitalize; }
     .status-open { background:#e8faf4; color:#0b5f4b; }
     .status-sold_out { background:#fff8e1; color:#a07800; }
@@ -408,12 +558,20 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .closed-notice h3 { color:#a07800; }
     .cancelled-notice { background:#fff0ee; border:1px solid #f5c5be; }
     .cancelled-notice h3 { color:#b24331; }
-    h1 { margin:0 0 14px; font-family:var(--font-display); font-size:clamp(34px,5vw,56px); line-height:1.02; }
+    h1 { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(34px,5vw,56px); line-height:1.02; }
+    .route-display { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+    .route-icon { color:var(--body); flex-shrink:0; }
+    .route-origin, .route-dest { font-size:15px; font-weight:800; }
+    .route-origin { color:var(--ink); }
+    .route-dest { color:var(--blue); }
+    .route-arrow { color:var(--body); font-size:16px; }
+    .date-line { display:flex; align-items:center; gap:6px; margin-bottom:14px; color:var(--body); font-size:13px; font-weight:500; }
+    .date-line svg { flex-shrink:0; color:var(--body); }
     p { margin:0; color:var(--body); line-height:1.6; }
     .hero-meta { margin-top:20px; display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
     .hero-meta div, .host-card, .request-card, .card { padding:18px; border-radius:22px; background:var(--soft); }
-    .hero-meta span { display:block; color:var(--body); font-size:11px; font-weight:800; }
-    .hero-meta strong { display:block; margin-top:4px; }
+    .hero-meta span { display:block; color:var(--body); font-size:11px; font-weight:800; text-align:left; }
+    .hero-meta strong { display:block; margin-top:4px; text-align:left; }
     .side-panel { display:grid; gap:14px; }
     .host-name-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
     .host-avatar { width:44px; height:44px; border-radius:50%; background:#1269f3; color:#fff; font-weight:800; font-size:18px; display:flex; align-items:center; justify-content:center; text-transform:uppercase; flex-shrink:0; }
@@ -465,10 +623,17 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .full { width:100%; }
     .detail-grid { margin-top:20px; display:grid; grid-template-columns:2fr 1fr; gap:18px; }
     .card { background:#fff; border:1px solid var(--line); box-shadow:0 14px 34px rgba(20,69,128,.06); }
-    .timeline { display:grid; gap:14px; margin-top:18px; }
-    .timeline-item { padding:14px; border-radius:16px; background:var(--soft); }
-    .timeline-item strong { display:block; margin-bottom:4px; }
-    .timeline-item span, li { color:var(--body); }
+    .timeline { display:flex; flex-direction:column; margin-top:18px; }
+    .timeline-item { display:flex; gap:12px; align-items:flex-start; }
+    .tl-time { width:68px; flex-shrink:0; font-size:12px; font-weight:700; color:var(--body); padding-top:2px; text-align:right; line-height:1.3; }
+    .tl-spine { display:flex; flex-direction:column; align-items:center; flex-shrink:0; }
+    .tl-dot { width:12px; height:12px; border-radius:50%; background:#16a34a; border:2px solid #fff; box-shadow:0 0 0 2px #16a34a; flex-shrink:0; margin-top:2px; }
+    .tl-line { width:2px; flex:1; min-height:28px; background:#d1fae5; margin:4px 0; }
+    .tl-body { flex:1; padding-bottom:20px; }
+    .tl-body strong { display:block; font-size:14px; font-weight:700; color:var(--ink); line-height:1.3; }
+    .tl-body span { display:block; font-size:13px; color:var(--body); margin-top:2px; }
+    .timeline-item:last-child .tl-body { padding-bottom:0; }
+    li { color:var(--body); }
     ul { padding-left:20px; line-height:1.8; }
     .members-card { margin-top:20px; }
     .members-header { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
@@ -534,14 +699,58 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .danger { background:#b24331; color:#fff; border-color:#b24331; }
     .danger:disabled { opacity:.6; cursor:not-allowed; }
     @media (max-width:980px) {
-      .hero-card, .hero-meta, .detail-grid { grid-template-columns:1fr; }
+      .hero-content, .detail-grid { grid-template-columns:1fr; }
       .expense-form-grid { grid-template-columns:1fr 1fr; }
       .expense-form-grid select, .expense-form-grid button { grid-column:span 2; }
     }
+    @media (max-width:760px) {
+      .section { padding:0 0 100px; }
+      /* Full-bleed hero card on mobile */
+      .hero-card { border-radius:0; border-left:none; border-right:none; border-top:none; box-shadow:none; margin:0 -16px; }
+      .hero-img { height:260px; }
+      .hero-content { padding:20px 16px 24px; }
+      .hero-meta { display:none; }
+      /* Show mobile-only elements */
+      .mob-host-row { display:flex; align-items:center; gap:8px; margin:12px 0 16px; padding:12px 14px; background:var(--soft); border-radius:14px; flex-wrap:wrap; }
+      .mob-host-avatar { width:32px; height:32px; border-radius:50%; background:#1269f3; color:#fff; font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0; text-transform:uppercase; }
+      .mob-host-name { font-size:13px; color:var(--body); flex:1; min-width:0; }
+      .mob-host-name a { color:var(--ink); font-weight:700; text-decoration:none; }
+      .mob-verified { font-size:11px; font-weight:800; color:#0b5f4b; background:#e8faf4; padding:2px 7px; border-radius:999px; flex-shrink:0; }
+      .mob-host-rating { font-size:13px; font-weight:700; color:#f5a623; flex-shrink:0; }
+      .mob-host-rating em { color:var(--body); font-style:normal; font-weight:400; font-size:12px; }
+      .mob-stats { display:flex; align-items:stretch; background:var(--soft); border-radius:14px; padding:0; margin-bottom:18px; overflow:hidden; }
+      .mob-stat { flex:1; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:4px; padding:14px 10px; text-align:left; }
+      .mob-stat strong { font-size:14px; font-weight:800; color:var(--ink); line-height:1.1; }
+      .mob-stat span { font-size:11px; color:var(--body); font-weight:600; }
+      .mob-stat-div { width:1px; background:var(--line); margin:10px 0; flex-shrink:0; }
+      /* Description */
+      .desc-wrap { margin-bottom:4px; }
+      /* Sticky bottom bar */
+      .sticky-bar { display:flex; flex-direction:column; position:fixed; bottom:0; left:0; right:0; z-index:100; background:#fff; border-top:1px solid var(--line); box-shadow:0 -4px 20px rgba(20,69,128,.1); }
+      .sticky-urg { display:flex; align-items:center; gap:6px; padding:6px 16px; font-size:.74rem; font-weight:700; border-bottom:1px solid rgba(0,0,0,.06); }
+      .surg-crit { background:#fff1f2; color:#e11d48; }
+      .surg-high { background:#fff7ed; color:#c2410c; }
+      .surg-med  { background:#fefce8; color:#854d0e; }
+      .surg-dot  { width:7px; height:7px; border-radius:50%; background:currentColor; flex-shrink:0; }
+      .surg-crit .surg-dot { animation:surg-pulse 1s ease-in-out infinite; }
+      @keyframes surg-pulse { 0%,100% { transform:scale(1); opacity:1; } 50% { transform:scale(1.5); opacity:.4; } }
+      .sticky-main { display:flex; align-items:center; gap:12px; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+      .sticky-price { display:flex; flex-direction:column; gap:1px; flex-shrink:0; }
+      .sticky-price strong { font-size:17px; font-weight:800; color:var(--ink); line-height:1.1; }
+      .sticky-price span { font-size:11px; color:var(--body); font-weight:500; }
+      .sticky-cta-wrap { flex:1; display:flex; flex-direction:column; align-items:stretch; gap:4px; }
+      .sticky-btn { width:100%; padding:13px; font-size:15px; font-weight:800; border-radius:14px; }
+      .sticky-sub { text-align:center; font-size:11px; color:var(--body); }
+      /* Cards below hero */
+      .detail-grid { margin-top:14px; }
+      .members-card, .expense-card, .reviews-card { margin-top:14px; }
+      h1 { font-size:clamp(24px,6vw,36px); }
+    }
   `]
 })
-export class TripDetailPageComponent {
+export class TripDetailPageComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
@@ -581,9 +790,40 @@ export class TripDetailPageComponent {
   });
 
   readonly emailUnverified = computed(() => this.auth.user()?.emailVerified === false);
+  readonly showFullDesc = signal(false);
   readonly confirmWithdraw = signal(false);
   readonly withdrawing = signal(false);
   readonly showRerequestForm = signal(false);
+  readonly copyToast = signal(false);
+
+  readonly isSaved = signal(false);
+
+  toggleSave() {
+    const trip = this.trip();
+    if (!trip) return;
+    if (!this.auth.isAuthenticated()) {
+      this.router.navigate(['/auth']);
+      return;
+    }
+    if (this.isSaved()) {
+      this.api.unsaveTrip(trip.id).subscribe(() => this.isSaved.set(false));
+    } else {
+      this.api.saveTrip(trip.id).subscribe(() => this.isSaved.set(true));
+    }
+  }
+
+  async shareTrip() {
+    const trip = this.trip();
+    const url = window.location.href;
+    const title = trip ? `${trip.origin} → ${trip.destination}` : 'Check out this trip on Tripshare';
+    if (navigator.share) {
+      try { await navigator.share({ title, url }); } catch {}
+    } else {
+      await navigator.clipboard.writeText(url);
+      this.copyToast.set(true);
+      setTimeout(() => this.copyToast.set(false), 2500);
+    }
+  }
   readonly isUpcomingTrip = computed(() => {
     const d = this.trip()?.departureDate;
     return d ? new Date(d) > new Date() : false;
@@ -621,6 +861,44 @@ export class TripDetailPageComponent {
     return this.approvedMembers().length >= trip.seatsTotal;
   });
 
+  readonly urgencyTier = computed((): 'critical' | 'high' | 'medium' | null => {
+    const t = this.trip();
+    if (!t || t.status !== 'open' || t.seatsLeft <= 0) return null;
+    const pct = t.seatsTotal > 0 ? (t.seatsTotal - t.seatsLeft) / t.seatsTotal : 0;
+    const days = Math.ceil((new Date(t.departureDate).getTime() - Date.now()) / 86400000);
+    if (t.seatsLeft === 1) return 'critical';
+    if (days <= 3 && t.seatsLeft <= 3) return 'critical';
+    if (t.seatsLeft <= 3 || pct >= 0.6) return 'high';
+    if (pct >= 0.3 || days <= 10) return 'medium';
+    return null;
+  });
+
+  readonly urgencyLabel = computed((): string => {
+    const t = this.trip();
+    const tier = this.urgencyTier();
+    if (!t || !tier) return '';
+    const days = Math.ceil((new Date(t.departureDate).getTime() - Date.now()) / 86400000);
+    if (tier === 'critical') {
+      if (t.seatsLeft === 1) return 'Last seat remaining!';
+      if (days <= 3) return `Leaves in ${days} day${days !== 1 ? 's' : ''}`;
+      return `Almost full · ${t.seatsLeft} seats left`;
+    }
+    if (tier === 'high') return `Only ${t.seatsLeft} seats left`;
+    return 'Filling fast';
+  });
+
+  readonly stickyCta = computed((): { label: string; href?: string[]; action?: () => void; sub?: string } | null => {
+    const trip = this.trip();
+    if (!trip) return null;
+    if (this.currentUserRole() === 'none' && trip.status === 'open' && !this.isFull() && !this.genderBlocked() && !this.genderUnset()) {
+      if (!this.auth.isAuthenticated()) {
+        return { label: 'Join Trip', href: ['/auth'], sub: 'Login required to join' };
+      }
+      return { label: 'Join Trip', action: () => document.querySelector('.request-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), sub: 'Fill in your intro below' };
+    }
+    return null;
+  });
+
   readonly totalExpenses = computed(() =>
     this.expenses().reduce((sum, e) => sum + e.amount, 0)
   );
@@ -637,6 +915,14 @@ export class TripDetailPageComponent {
   });
 
   constructor() {
+    effect(() => {
+      if (this.stickyCta()) {
+        document.body.classList.add('trip-detail-open');
+      } else {
+        document.body.classList.remove('trip-detail-open');
+      }
+    });
+
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id') || '';
       this.loading.set(true);
@@ -663,6 +949,9 @@ export class TripDetailPageComponent {
           this.expenses.set(expenses);
           this.reviews.set(reviews);
           this.loading.set(false);
+          if (this.auth.isAuthenticated()) {
+            this.api.isTripSaved(trip.id).subscribe(r => this.isSaved.set(r.saved));
+          }
         },
         error: () => {
           this.trip.set(null);
@@ -680,6 +969,10 @@ export class TripDetailPageComponent {
         this.silentRefresh(refreshId);
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    document.body.classList.remove('trip-detail-open');
   }
 
   private silentRefresh(id: string): void {
@@ -896,6 +1189,12 @@ export class TripDetailPageComponent {
     return '👥 Mix — everyone welcome';
   }
 
+  genderShortLabel(pref: string): string {
+    if (pref === 'women_only') return '♀ Women';
+    if (pref === 'men_only') return '♂ Men';
+    return 'Mix';
+  }
+
   hostGenderLabel(gender: string): string {
     if (gender === 'female') return '♀ Female';
     if (gender === 'male') return '♂ Male';
@@ -907,6 +1206,43 @@ export class TripDetailPageComponent {
     if (role === 'traveler') return 'Traveler';
     if (role === 'both') return 'Host & Traveler';
     return role;
+  }
+
+  tripImage(trip: Trip): string {
+    const CATEGORY_PHOTOS: Record<string, string> = {
+      adventure:  'photo-1469521669194-babb45599def',
+      beach:      'photo-1507525428034-b723cf961d3e',
+      mountains:  'photo-1464822759023-fed622ff2c3b',
+      road_trip:  'photo-1469854523086-cc02fe5d8800',
+      workation:  'photo-1542621334-a254cf47733d',
+    };
+    if (trip.category && CATEGORY_PHOTOS[trip.category]) {
+      return `https://images.unsplash.com/${CATEGORY_PHOTOS[trip.category]}?auto=format&fit=crop&w=1200&q=80`;
+    }
+    const n = (trip.destination + trip.id).split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+    return `https://picsum.photos/seed/${n % 997}/1200/600`;
+  }
+
+  categoryLabel(cat: string): string {
+    const map: Record<string, string> = {
+      adventure: '🏔️ Adventure',
+      beach: '🏖️ Beach',
+      mountains: '⛰️ Mountains',
+      road_trip: '🚗 Road Trip',
+      workation: '💻 Workation',
+    };
+    return map[cat] ?? cat;
+  }
+
+  tripDuration(trip: Trip): string {
+    const itinerary = trip.itinerary ?? [];
+    if (itinerary.length > 0) {
+      // Rough heuristic: unique "day" labels or just count stops / 4 as nights
+      const nights = Math.max(0, Math.floor(itinerary.length / 3));
+      const days = nights + 1;
+      return nights > 0 ? `${days}D/${nights}N` : '1D';
+    }
+    return '1D';
   }
 
   genderBlockedMessage(): string {

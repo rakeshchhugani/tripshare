@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { ProgressBarComponent } from './components/progress-bar.component';
 import { ApiService } from './services/api.service';
 import { AuthService } from './services/auth.service';
@@ -20,12 +22,28 @@ export class App {
 
   readonly resending = signal(false);
   readonly resendSent = signal(false);
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter(e => e instanceof NavigationEnd),
+      map(e => (e as NavigationEnd).urlAfterRedirects)
+    ),
+    { initialValue: this.router.url }
+  );
+  readonly isAuthRoute = computed(() => this.currentUrl().startsWith('/auth'));
 
   constructor() {
     this.auth.loadMe();
     effect(() => {
       if (this.auth.isAuthenticated()) {
         this.notifications.init();
+        this.api.getMyTrips().subscribe({
+          next: (trips) => {
+            const active = trips.filter(
+              (t) => t.requestStatus === 'approved' || t.requestStatus === 'host'
+            );
+            this.notifications.initWeb(active.map((t) => ({ id: t.id, title: t.title })));
+          }
+        });
       } else {
         this.notifications.reset();
       }

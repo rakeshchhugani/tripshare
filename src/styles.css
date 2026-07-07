@@ -1,3 +1,8 @@
+/* Hide bottom nav on trip detail page — back btn + sticky CTA handle navigation */
+@media (max-width: 760px) {
+  body.trip-detail-open .bottom-nav { display: none !important; }
+}
+
 :root {
   --blue: #1269f3;
   --blue-deep: #0b4db8;

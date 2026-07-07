@@ -89,6 +89,26 @@ export class ApiService {
     return this.http.get<(Trip & { requestStatus: string; requestId: number })[]>(`${this.baseUrl}/me/trips`);
   }
 
+  getMyHostedTrips(): Observable<Trip[]> {
+    return this.http.get<Trip[]>(`${this.baseUrl}/me/hosting`);
+  }
+
+  getSavedTrips(): Observable<Trip[]> {
+    return this.http.get<Trip[]>(`${this.baseUrl}/me/saved`);
+  }
+
+  isTripSaved(tripId: number): Observable<{ saved: boolean }> {
+    return this.http.get<{ saved: boolean }>(`${this.baseUrl}/me/saved/${tripId}`);
+  }
+
+  saveTrip(tripId: number): Observable<{ saved: boolean }> {
+    return this.http.post<{ saved: boolean }>(`${this.baseUrl}/me/saved/${tripId}`, {});
+  }
+
+  unsaveTrip(tripId: number): Observable<{ saved: boolean }> {
+    return this.http.delete<{ saved: boolean }>(`${this.baseUrl}/me/saved/${tripId}`);
+  }
+
   withdrawRequest(requestId: number): Observable<{ id: number; status: string }> {
     return this.http.patch<{ id: number; status: string }>(`${this.baseUrl}/requests/${requestId}`, { status: 'withdrawn' });
   }
@@ -111,6 +131,10 @@ export class ApiService {
 
   getUserReviews(userId: number | string): Observable<UserReview[]> {
     return this.http.get<UserReview[]>(`${this.baseUrl}/users/${userId}/reviews`);
+  }
+
+  getUserPublicTrips(userId: number | string): Observable<{ hosted: Trip[]; traveledCount: number }> {
+    return this.http.get<{ hosted: Trip[]; traveledCount: number }>(`${this.baseUrl}/users/${userId}/trips`);
   }
 
   verifyEmail(token: string): Observable<{ message: string }> {

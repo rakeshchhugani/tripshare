@@ -1,275 +1,910 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
-import { LandingData, Trip } from '../models';
-import { ReadableTimePipe } from '../pipes/readable-time.pipe';
+import { LandingData, Trip, JoinRequest } from '../models';
+
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1400&q=80';
+
+const POPULAR_DESTINATIONS = [
+  { name: 'Kasol',          trips: 12, img: 'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=400&q=80' },
+  { name: 'Leh Ladakh',     trips: 18, img: 'https://images.unsplash.com/photo-1469521669194-babb45599def?auto=format&fit=crop&w=400&q=80' },
+  { name: 'Tirthan Valley', trips:  9, img: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=80' },
+  { name: 'Rishikesh',      trips: 14, img: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80' },
+  { name: 'Coorg',          trips:  8, img: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80' },
+];
+
+const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#047857'];
+
+const TESTIMONIALS = [
+  {
+    quote: "Met my best travel buddies on TripShare. The Kasol trip was planned so well — transparent costs, great vibe check, and the host was super responsive.",
+    name: 'Priya Sharma', destination: 'Kasol, HP', color: '#b0388a'
+  },
+  {
+    quote: "As a solo female traveler I was skeptical, but the verified profiles gave me confidence. Ladakh with 4 strangers who felt like friends by day 2.",
+    name: 'Ananya Rao', destination: 'Leh Ladakh', color: '#0b5f4b'
+  },
+  {
+    quote: "Hosted my first Rishikesh trip through TripShare. Approval flow was smooth, chat kept everyone in sync, and splitting costs was completely hassle-free.",
+    name: 'Rohan Mehta', destination: 'Rishikesh, UK', color: '#1269f3'
+  },
+  {
+    quote: "Saved almost ₹4,000 on my Coorg trip by sharing transport with co-travelers. The cost breakdown was completely transparent — no surprises.",
+    name: 'Kiran Nair', destination: 'Coorg, KA', color: '#7c3aed'
+  },
+  {
+    quote: "Loved the vibe filter! Found a group that matched my chill travel style perfectly. Spiti Valley couldn't have been better.",
+    name: 'Siddharth Joshi', destination: 'Spiti Valley, HP', color: '#e56c0a'
+  },
+  {
+    quote: "TripShare made hosting my first Rajasthan group trip effortless. The join-request flow saved hours of coordination, and every expense was split to the rupee.",
+    name: 'Vikram Singh', destination: 'Jaisalmer, RJ', color: '#047857'
+  },
+];
+
+const TRUST_AVTS = ['A','S','R','M','P'];
+
+function getTripImage(trip: Trip): string {
+  const t = `${trip.destination} ${trip.title ?? ''}`.toLowerCase();
+  if (/goa|beach|coastal|alibaug|gokarna/.test(t))
+    return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
+  if (/manali|spiti|kullu|kasol|kufri/.test(t))
+    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=600&q=80';
+  if (/leh|ladakh/.test(t))
+    return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80';
+  if (/rishikesh|haridwar|uttarakhand|camp/.test(t))
+    return 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=600&q=80';
+  if (/coorg|ooty|munnar|kerala|wayanad/.test(t))
+    return 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80';
+  if (/rajasthan|jaipur|jaisalmer|desert/.test(t))
+    return 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&q=80';
+  return 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&q=80';
+}
+
+function avatarColor(name: string): string {
+  return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
+}
 
 @Component({
   standalone: true,
   selector: 'app-landing-page',
-  imports: [CommonModule, RouterLink, ReadableTimePipe],
+  imports: [CommonModule, RouterLink],
   template: `
-    <section class="container hero">
-      <div>
-        <span class="eyebrow">Shared travel for real routes and real people</span>
-        <h1>Find company for the journey before the journey even starts.</h1>
-        <p class="lead">Tripshare helps hosts create trips, approve travelers, plan together, and keep shared costs visible from the beginning.</p>
-        <div class="actions">
-          <a class="button primary" routerLink="/discover">Browse trips</a>
-          <a class="button secondary" routerLink="/host/create">Host a trip</a>
+    <!-- ── HERO ── -->
+    <section class="hero" [style.--hero-img]="'url(' + heroImg + ')'">
+
+      <!-- Trust badge + traveler count (top right) -->
+      <div class="trust-block">
+        <div class="trust-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#0b5f4b"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+          Safe &middot; Verified &middot; Trusted
+        </div>
+        <div class="trust-travelers">
+          <div class="trust-avs">
+            <span *ngFor="let a of trustAvts" class="trust-av" [style.background]="trustAvColor(a)">{{ a }}</span>
+          </div>
+          <span class="trust-count"><strong>1.2K+</strong> Happy travelers</span>
         </div>
       </div>
-      <div class="panel" *ngIf="heroTrip() as hero">
-        <a class="route-card" [routerLink]="['/trips', hero.id]">
-          <span class="mini-label">{{ hero.travelMode }} · {{ hero.vibe }}</span>
-          <h3>{{ hero.title }}</h3>
-          <p>{{ hero.description }}</p>
-          <div class="route-meta">
-            <div><span>Departure</span><strong>{{ hero.departureDate | date:'EEE, MMM d, y' }} at {{ hero.departureTime | readableTime }}</strong></div>
-            <div><span>Per head</span><strong>Rs {{ hero.estimatedSplit }}</strong></div>
-            <div><span>Seats left</span><strong>{{ hero.seatsLeft }}</strong></div>
+
+      <!-- Hero content -->
+      <div class="hero-inner">
+        <span class="eyebrow">Shared travel for real routes and real people</span>
+
+        <h1>Travel<br><span class="blue">together,</span><br>not alone.</h1>
+
+        <p class="hero-sub">Discover verified travelers, shared itineraries, and transparent trip costs.</p>
+
+        <ul class="feat-list">
+          <li>
+            <span class="fi fi-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            Meet like-minded travelers
+          </li>
+          <li>
+            <span class="fi fi-green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            Verified &amp; safe community
+          </li>
+          <li>
+            <span class="fi fi-green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </span>
+            Split costs, travel more
+          </li>
+        </ul>
+
+        <div class="hero-btns">
+          <a class="btn-browse" routerLink="/discover">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Browse trips
+          </a>
+          <a class="btn-host-link" routerLink="/host/create">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            Host a trip
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── STATS CARD ── -->
+    <div class="stats-card-wrap">
+      <div class="stats-card">
+        <div class="stat-item">
+          <span class="stat-ic s-green">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <div>
+            <strong>{{ displayTravelers() }}</strong>
+            <span>Active travelers</span>
           </div>
+        </div>
+        <div class="stat-item">
+          <span class="stat-ic s-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+          </span>
+          <div>
+            <strong>{{ displayTrips() }}</strong>
+            <span>Hosted trips</span>
+          </div>
+        </div>
+        <div class="stat-item">
+          <span class="stat-ic s-yellow">
+            <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </span>
+          <div>
+            <strong>4.8/5</strong>
+            <span>From 650+ reviews</span>
+          </div>
+        </div>
+        <div class="stat-item">
+          <span class="stat-ic s-purple">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+          </span>
+          <div>
+            <strong>100%</strong>
+            <span>Verified profiles</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── UPCOMING TRIPS ── -->
+    <section class="section">
+      <div class="sec-hd container">
+        <h2>Upcoming trips</h2>
+        <a routerLink="/discover" class="view-all">View all &rarr;</a>
+      </div>
+
+      <div class="hscroll" *ngIf="!landing()">
+        <div class="trip-card-sk" *ngFor="let s of [1,2,3]"></div>
+      </div>
+
+      <div class="hscroll" *ngIf="openTrips().length > 0">
+        <a class="trip-card" *ngFor="let trip of openTrips()"
+           [routerLink]="['/trips', trip.id]"
+           [style.background-image]="'url(' + getTripImg(trip) + ')'">
+          <div class="tc-grad"></div>
+          <div class="tc-top">
+            <span class="tc-badge" [class.tc-few]="trip.seatsLeft <= 2" [class.tc-almost]="trip.seatsLeft <= 1">
+              {{ trip.seatsLeft <= 1 ? 'Almost Full' : trip.seatsLeft + ' seats left' }}
+            </span>
+          </div>
+          <div class="tc-body">
+            <h3 class="tc-name">{{ trip.title }}</h3>
+            <p class="tc-info">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              {{ trip.departureDate | date:'MMM d, yyyy' }}
+            </p>
+            <p class="tc-info">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+              {{ trip.destination }}
+            </p>
+            <div class="tc-foot">
+              <span class="tc-price">&#8377;{{ trip.estimatedSplit | number }}<em> / person</em></span>
+              <div class="tc-members">
+                <div class="member-avs">
+                  <span *ngFor="let r of approvedMembers(trip).slice(0,3)" class="m-av"
+                        [style.background]="memberColor(r.travelerName)">{{ r.travelerName[0] }}</span>
+                </div>
+                <span class="m-more" *ngIf="totalMembers(trip) > 3">+{{ totalMembers(trip) - 3 }}</span>
+              </div>
+            </div>
+          </div>
+        </a>
+      </div>
+
+      <div class="no-trips container" *ngIf="landing() && openTrips().length === 0">
+        <p>No upcoming trips right now.</p>
+        <a routerLink="/host/create" class="btn-sm">Be the first to host</a>
+      </div>
+    </section>
+
+    <!-- ── POPULAR DESTINATIONS ── -->
+    <section class="section">
+      <div class="sec-hd container">
+        <h2>Popular destinations</h2>
+      </div>
+      <div class="hscroll">
+        <a *ngFor="let d of destinations" class="dest-card" routerLink="/discover"
+           [queryParams]="{ q: d.name }"
+           [style.background-image]="'url(' + d.img + ')'">
+          <div class="dest-grad"></div>
+          <div class="dest-body">
+            <strong>{{ d.name }}</strong>
+            <span>{{ d.trips }} Trips</span>
+          </div>
+        </a>
+        <a class="dest-card dest-more" routerLink="/discover">
+          <span class="dest-more-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="dest-more-lbl">Explore<br>more</span>
         </a>
       </div>
     </section>
 
-    <section class="cta-strip">
-      <div class="container cta-strip-inner">
-        <div class="cta-strip-text">
-          <h2>Ready to share the journey?</h2>
-          <p>Host a route for your next trip or find a seat on one that already fits your plan.</p>
+    <!-- ── HOW IT WORKS ── -->
+    <section class="hiw-section">
+      <div class="container hiw-layout">
+
+        <!-- Left: numbered steps -->
+        <div class="hiw-left">
+          <h2 class="hiw-title">How it works</h2>
+          <p class="hiw-sub">Get on your next trip in 3 simple steps</p>
+
+          <div class="hiw-steps">
+            <div class="hiw-step" [class.hiw-active]="activeStep() === 1" (click)="activeStep.set(1)">
+              <div class="hiw-num n1">1</div>
+              <div class="hiw-step-text">
+                <strong>Find a trip</strong>
+                <p>Browse verified trips by destination, dates, vibe &amp; budget. Every listing shows the cost split upfront — no surprises.</p>
+              </div>
+            </div>
+            <div class="hiw-step-line"></div>
+            <div class="hiw-step" [class.hiw-active]="activeStep() === 2" (click)="activeStep.set(2)">
+              <div class="hiw-num n2">2</div>
+              <div class="hiw-step-text">
+                <strong>Join the crew</strong>
+                <p>Send a request with a short intro, get approved by the host, and jump into the group chat.</p>
+              </div>
+            </div>
+            <div class="hiw-step-line"></div>
+            <div class="hiw-step" [class.hiw-active]="activeStep() === 3" (click)="activeStep.set(3)">
+              <div class="hiw-num n3">3</div>
+              <div class="hiw-step-text">
+                <strong>Travel together</strong>
+                <p>Meet your crew, follow the shared itinerary, split every expense in-app, and come back with memories worth keeping.</p>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="cta-strip-actions">
-          <a class="button primary cta-strip-primary" routerLink="/host/create">Host a trip</a>
-          <a class="button secondary cta-strip-secondary" routerLink="/discover">Browse trips</a>
+
+        <!-- Right: contextual app panel -->
+        <div class="hiw-right">
+
+          <!-- Panel 1: Live trip card from API -->
+          <div class="hiw-panel" [class.hiw-panel-visible]="activeStep() === 1">
+            <ng-container *ngIf="hiwTrip() as t">
+              <div class="ap-header">
+                <span class="ap-tag">Open trip</span>
+                <span class="ap-seats">{{ t.seatsLeft }} seat{{ t.seatsLeft === 1 ? '' : 's' }} left</span>
+              </div>
+              <img class="ap-img" [src]="getTripImg(t)" [alt]="t.title"/>
+              <div class="ap-body">
+                <h4>{{ t.title }}</h4>
+                <div class="ap-row">
+                  <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" style="color:#e11d48"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+                  {{ t.destination }}
+                </div>
+                <div class="ap-row">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  {{ t.departureDate | date:'MMM d, y' }}
+                </div>
+                <div class="ap-divider"></div>
+                <div class="ap-footer">
+                  <div class="ap-price">₹{{ t.estimatedSplit | number }} <span>/ person</span></div>
+                  <div class="ap-host">
+                    <span class="ap-av" [style.background]="memberColor(t.host.name)">{{ t.host.name[0] }}</span>
+                    <div>
+                      <span class="ap-hname">{{ t.host.name }}</span>
+                      <span class="ap-rating">★ {{ t.host.rating | number:'1.1-1' }}{{ t.host.verified ? ' · Verified' : '' }}</span>
+                    </div>
+                  </div>
+                </div>
+                <a class="ap-btn" [routerLink]="['/trips', t.id]">View this trip →</a>
+              </div>
+            </ng-container>
+            <ng-container *ngIf="!hiwTrip()">
+              <div class="ap-sk-img"></div>
+              <div class="ap-body">
+                <div class="ap-sk-line w70"></div>
+                <div class="ap-sk-line w50"></div>
+                <div class="ap-sk-line w40"></div>
+              </div>
+            </ng-container>
+          </div>
+
+          <!-- Panel 2: Join request + chat -->
+          <div class="hiw-panel" [class.hiw-panel-visible]="activeStep() === 2">
+            <div class="ap-body ap-body-chat">
+              <div class="ap-req-card">
+                <div class="ap-req-head">
+                  <span class="ap-av" style="background:#b0388a">P</span>
+                  <div>
+                    <strong>Priya Sharma</strong>
+                    <span>Sent a join request</span>
+                  </div>
+                  <span class="ap-req-status pending">Pending</span>
+                </div>
+                <p class="ap-req-intro">"Hey! I've been to Kasol before and love the mountains. Would love to join your group 🏔️"</p>
+                <div class="ap-req-actions">
+                  <button class="ap-approve">✓ Approve</button>
+                  <button class="ap-decline">✕ Decline</button>
+                </div>
+              </div>
+              <div class="ap-chat-preview">
+                <div class="ap-chat-label">Trip chat — Kasol Backpackers</div>
+                <div class="ap-bubble ap-bubble-in">Hey everyone! So excited 🙌</div>
+                <div class="ap-bubble ap-bubble-out">Request approved ✓ Welcome aboard!</div>
+                <div class="ap-bubble ap-bubble-in">What time do we meet at the bus stand?</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 3: Cost split -->
+          <div class="hiw-panel" [class.hiw-panel-visible]="activeStep() === 3">
+            <div class="ap-body">
+              <div class="ap-split-head">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                Trip expenses — Kasol
+              </div>
+              <div class="ap-expense" *ngFor="let e of sampleExpenses">
+                <span class="ap-exp-label">{{ e.label }}</span>
+                <span class="ap-exp-amt">₹{{ e.total | number }}</span>
+              </div>
+              <div class="ap-divider"></div>
+              <div class="ap-total-row">
+                <strong>Total</strong>
+                <strong>₹5,000</strong>
+              </div>
+              <div class="ap-split-row">
+                <span>÷ 4 travelers</span>
+                <span class="ap-split-each">₹1,250 each</span>
+              </div>
+              <div class="ap-member-row">
+                <span class="ap-av" style="background:#1269f3">R</span>
+                <span class="ap-av" style="background:#b0388a">P</span>
+                <span class="ap-av" style="background:#0b5f4b">A</span>
+                <span class="ap-av" style="background:#7c3aed">K</span>
+                <span class="ap-settled">All settled ✓</span>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </section>
 
-    <section class="trust-bar">
-      <div class="container trust-inner">
-        <div class="trust-stat" [class.trust-loading]="!landing()">
-          <strong>{{ landing() ? landing()!.stats.openTrips : '–' }}</strong>
-          <span>open trips</span>
-        </div>
-        <div class="trust-divider"></div>
-        <div class="trust-stat" [class.trust-loading]="!landing()">
-          <strong>{{ landing() ? landing()!.stats.activeHosts : '–' }}</strong>
-          <span>active hosts</span>
-        </div>
-        <div class="trust-divider"></div>
-        <div class="trust-stat" [class.trust-loading]="!landing()">
-          <strong>{{ landing() ? landing()!.stats.verifiedTravelers : '–' }}</strong>
-          <span>verified travelers</span>
-        </div>
+    <!-- ── TESTIMONIALS ── -->
+    <section class="section testi-section">
+      <div class="sec-hd container">
+        <h2>What travelers say</h2>
       </div>
-    </section>
-
-    <section class="container section">
-      <div class="section-head">
-        <h2>What makes Tripshare useful</h2>
-        <p>It is not just a chat room and not just a listing board. It is a clear, host-led shared trip flow.</p>
-      </div>
-      <div class="grid cols-4">
-        <article class="card">
-          <div class="card-icon card-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <div class="hscroll testi-scroll">
+        <div class="testi-card" *ngFor="let t of testimonials">
+          <div class="testi-stars">
+            <svg *ngFor="let s of [1,2,3,4,5]" viewBox="0 0 24 24" fill="#f59e0b" width="14" height="14"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           </div>
-          <h3>Route discovery</h3>
-          <p>Search trips by origin, destination, date, budget, and vibe.</p>
-        </article>
-        <article class="card">
-          <div class="card-icon card-icon-green">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-          </div>
-          <h3>Request approval</h3>
-          <p>Hosts decide who joins, which keeps the group more intentional and comfortable.</p>
-        </article>
-        <article class="card">
-          <div class="card-icon card-icon-purple">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </div>
-          <h3>Trip planning chat</h3>
-          <p>Approved travelers can sort timings, pickup points, and stay details together.</p>
-        </article>
-        <article class="card">
-          <div class="card-icon card-icon-orange">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-          </div>
-          <h3>Transparent split</h3>
-          <p>Everyone sees the estimated shared cost before confirming the plan.</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="container section">
-      <div class="section-head">
-        <h2>Featured trips</h2>
-        <p>Real trips from real hosts. Browse, request a seat, and travel with people who share your route.</p>
-      </div>
-      <div class="no-trips-banner" *ngIf="landing() && landing()!.featuredTrips.length === 0">
-        <span class="no-trips-icon">🗺️</span>
-        <h3>No trips available right now</h3>
-        <p>Be the first to create a trip and start hosting travelers on your route.</p>
-        <a class="button primary" routerLink="/host/create">Host a trip</a>
-      </div>
-
-      <div class="grid cols-3 trips-carousel" *ngIf="landing() && landing()!.featuredTrips.length > 0">
-        <article class="trip-card" *ngFor="let trip of landing()!.featuredTrips">
-          <div class="trip-top">
+          <p class="testi-quote">&ldquo;{{ t.quote }}&rdquo;</p>
+          <div class="testi-author">
+            <span class="testi-av" [style.background]="t.color">{{ t.name[0] }}</span>
             <div>
-              <h3>{{ trip.title }}</h3>
-              <span>{{ trip.departureDate | date:'EEE, MMM d, y' }} at {{ trip.departureTime | readableTime }}</span>
-            </div>
-            <div class="chip-group">
-              <span class="chip">{{ trip.seatsLeft }} seats left</span>
-              <span class="gender-chip gender-{{ trip.genderPreference }}" *ngIf="trip.genderPreference && trip.genderPreference !== 'mix'">{{ trip.genderPreference === 'women_only' ? '♀ Women only' : '♂ Men only' }}</span>
+              <strong>{{ t.name }}</strong>
+              <span>Traveled to {{ t.destination }}</span>
             </div>
           </div>
-          <p>{{ trip.description }}</p>
-          <div class="tags">
-            <span class="tag" *ngFor="let tag of (trip.tags || [])">{{ tag }}</span>
-          </div>
-          <div class="trip-meta">
-            <div><span>Split</span><strong>Rs {{ trip.estimatedSplit }}</strong></div>
-            <div><span>Host</span><strong>{{ trip.host.name }}</strong></div>
-          </div>
-          <a class="button primary" [routerLink]="['/trips', trip.id]">View trip</a>
-        </article>
+        </div>
       </div>
     </section>
 
-    <section class="container cta-split">
-      <div class="cta-card cta-traveler">
-        <div class="cta-card-icon cta-icon-blue">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <!-- ── CTA BANNER ── -->
+    <section class="cta-section">
+      <div class="cta-inner container">
+        <div class="cta-text">
+          <h2>Ready to find your travel crew?</h2>
+          <p>Join 1,200+ verified travelers already exploring India together.</p>
         </div>
-        <span class="cta-eyebrow cta-eyebrow-blue">For Travelers</span>
-        <h3>Find your next shared route</h3>
-        <p>Browse open trips, request a seat, and travel with people who share your route.</p>
-        <a class="button primary" routerLink="/discover">Browse trips</a>
-      </div>
-      <div class="cta-card cta-host">
-        <div class="cta-card-icon cta-icon-green">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <div class="cta-btns">
+          <a routerLink="/discover" class="cta-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Browse trips
+          </a>
+          <a routerLink="/host/create" class="cta-secondary">
+            Host a trip &rarr;
+          </a>
         </div>
-        <span class="cta-eyebrow cta-eyebrow-green">For Hosts</span>
-        <h3>Have a route? Share it.</h3>
-        <p>Create a trip, approve travelers, plan together, and split costs clearly from the start.</p>
-        <a class="button primary cta-host-btn" routerLink="/host/create">Host a trip</a>
       </div>
     </section>
   `,
   styles: [`
-    .hero { display:grid; grid-template-columns:minmax(320px,1fr) 420px; gap:40px; align-items:center; padding:30px 0 40px; }
-    .eyebrow { display:inline-block; margin-bottom:20px; padding:9px 12px; color:#0b5f4b; background:#e7f8f3; border-radius:999px; font-size:13px; font-weight:800; }
-    h1 { margin:0; font-family:var(--font-display); font-size:clamp(44px,6vw,78px); line-height:.96; }
-    .lead { margin:22px 0 30px; max-width:560px; color:var(--body); font-size:18px; line-height:1.7; }
-    .actions, .tags { display:flex; flex-wrap:wrap; gap:14px; }
-    .panel { padding:18px; border-radius:34px; background:rgba(255,255,255,.8); box-shadow:var(--shadow); }
-    .route-card { display:block; padding:24px; border-radius:26px; color:#fff; background:linear-gradient(135deg, var(--blue), var(--mint)); text-decoration:none; transition:transform 0.15s, box-shadow 0.15s; }
-    .route-card:hover { transform:translateY(-2px); box-shadow:0 20px 48px rgba(18,105,243,.28); }
-    .route-card h3 { margin:8px 0 10px; font-size:28px; }
-    .route-card p { margin:0 0 18px; color:rgba(255,255,255,.84); line-height:1.55; }
-    .mini-label { font-size:12px; font-weight:800; opacity:.85; }
-    .route-meta, .trip-meta { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-    .route-meta div, .trip-meta div { padding:14px; border-radius:18px; background:rgba(255,255,255,.14); min-width:0; }
-    .route-meta span, .trip-meta span { display:block; font-size:12px; opacity:.8; }
-    .cta-strip { background:linear-gradient(135deg, var(--blue) 0%, var(--mint) 100%); padding:52px 0; }
-    .cta-strip-inner { display:flex; align-items:center; justify-content:space-between; gap:32px; }
-    .cta-strip-text h2 { margin:0 0 8px; font-family:var(--font-display); font-size:clamp(24px,3vw,38px); color:#fff; line-height:1.1; }
-    .cta-strip-text p { margin:0; color:rgba(255,255,255,.82); font-size:16px; line-height:1.6; max-width:480px; }
-    .cta-strip-actions { display:flex; gap:14px; flex-shrink:0; }
-    .cta-strip-primary { background:#fff; color:#1269f3; }
-    .cta-strip-primary:hover { background:#f0f4ff; }
-    .cta-strip-secondary { border-color:rgba(255,255,255,.5); color:#fff; background:rgba(255,255,255,.12); }
-    .cta-strip-secondary:hover { background:rgba(255,255,255,.22); }
-    .trip-meta { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-    .route-meta strong, .trip-meta strong { display:block; margin-top:4px; font-size:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .trust-bar { background:#f0f6ff; border-top:1px solid #dce8ff; border-bottom:1px solid #dce8ff; padding:32px 0; }
-    .trust-inner { display:flex; align-items:center; justify-content:center; }
-    .trust-stat { flex:1; max-width:240px; text-align:center; padding:0 24px; }
-    .trust-stat strong { display:block; font-size:clamp(36px,5vw,52px); font-family:var(--font-display); color:var(--blue); line-height:1; }
-    .trust-stat span { display:block; margin-top:6px; font-size:14px; color:var(--body); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
-    .trust-divider { width:1px; height:52px; background:#c8d8f8; flex-shrink:0; }
-    @keyframes trust-pulse { 0%,100% { opacity:1 } 50% { opacity:.25 } }
-    .trust-loading strong { animation:trust-pulse 1.2s ease-in-out infinite; }
-    .section { padding:56px 0; }
-    .section-head { max-width:700px; margin-bottom:28px; }
-    .section-head h2 { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(32px,4vw,50px); line-height:1.06; }
-    .section-head p { margin:0; color:var(--body); line-height:1.6; }
-    .grid { display:grid; gap:18px; }
-    .cols-4 { grid-template-columns:repeat(4,1fr); }
-    .cols-3 { grid-template-columns:repeat(3,1fr); }
-    .card, .trip-card { padding:22px; border:1px solid var(--line); border-radius:24px; background:#fff; box-shadow:0 14px 34px rgba(20,69,128,.06); }
-    .card h3, .trip-card h3 { margin:0 0 10px; font-size:20px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .card p, .trip-card p { margin:0; color:var(--body); line-height:1.58; }
-    .card-icon { width:48px; height:48px; display:grid; place-items:center; border-radius:16px; margin-bottom:16px; }
-    .card-icon svg { width:24px; height:24px; }
-    .card-icon-blue { background:#e8f0ff; color:#1269f3; }
-    .card-icon-green { background:#e7f8f3; color:#0b5f4b; }
-    .card-icon-purple { background:#f0ebff; color:#6c35d4; }
-    .card-icon-orange { background:#fff4e6; color:#c2610c; }
-    .trip-top { display:flex; justify-content:space-between; gap:12px; margin-bottom:14px; }
-    .trip-top > div:first-child { min-width:0; overflow:hidden; }
-    .trip-top span { color:var(--body); font-size:12px; font-weight:700; }
-    .chip-group { display:flex; flex-direction:column; gap:6px; align-items:flex-end; flex-shrink:0; }
-    .gender-chip { height:fit-content; padding:5px 9px; border-radius:999px; font-size:11px; font-weight:800; }
-    .gender-women_only { background:#fdf0f8; color:#b0388a; }
-    .gender-men_only  { background:#eef3ff; color:#2a5bd7; }
-    .chip { height:fit-content; padding:7px 10px; color:#0b5f4b; background:#e8faf4; border-radius:999px; font-size:12px; font-weight:800; }
-    .trip-meta { margin:16px 0; grid-template-columns:repeat(2,1fr); }
-    @media (max-width: 980px) {
-      .hero { grid-template-columns:1fr; }
-      .cols-4 { grid-template-columns:repeat(2,1fr); }
-      .cols-3 { grid-template-columns:repeat(2,1fr); }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative; overflow: hidden; background: #e8f2ff;
+      min-height: 420px;
     }
+    .hero::before {
+      content: ''; position: absolute; inset: 0;
+      background: var(--hero-img) center / cover no-repeat;
+      z-index: 0;
+    }
+    .hero::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(to right, rgba(232,242,255,.96) 22%, rgba(232,242,255,.65) 42%, rgba(232,242,255,.0) 68%);
+      z-index: 1;
+    }
+
+    /* Trust block (top-right of hero) */
+    .trust-block {
+      position: absolute; top: 12px; right: 16px; z-index: 3;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    }
+    .trust-badge {
+      display: flex; align-items: center; gap: 5px;
+      background: #fff; border-radius: 10px; padding: 6px 11px;
+      font-size: 11.5px; font-weight: 700; color: #111;
+      box-shadow: 0 2px 10px rgba(0,0,0,.1);
+      white-space: nowrap;
+    }
+    .trust-travelers {
+      display: flex; align-items: center; gap: 8px;
+      background: #fff; border-radius: 10px; padding: 5px 11px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.1);
+    }
+    .trust-avs { display: flex; }
+    .trust-av {
+      width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #fff;
+      font-size: 9px; font-weight: 800; color: #fff; text-transform: uppercase;
+      display: flex; align-items: center; justify-content: center;
+      margin-left: -5px;
+    }
+    .trust-av:first-child { margin-left: 0; }
+    .trust-count { font-size: 11px; font-weight: 600; color: #555; white-space: nowrap; }
+    .trust-count strong { color: #111; font-weight: 800; }
+
+    /* Hero inner */
+    .hero-inner { position: relative; z-index: 2; padding: 22px 20px 44px; max-width: 520px; }
+
+    .eyebrow {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      background: #e8faf4; color: #0b5f4b; font-size: 11px; font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(38px, 9vw, 58px);
+      font-weight: 900; line-height: 1.0;
+      color: #0d1117;
+      letter-spacing: -1px;
+    }
+    .blue { color: #1269f3; }
+
+    .hero-sub {
+      margin: 0 0 18px; color: #444; font-size: 14px;
+      line-height: 1.6; max-width: 360px;
+    }
+
+    /* Feature list */
+    .feat-list {
+      list-style: none; margin: 0 0 24px; padding: 0;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .feat-list li {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13.5px; font-weight: 600; color: #222;
+    }
+    .fi {
+      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fi svg { width: 13px; height: 13px; }
+    .fi-blue  { background: #dbeafe; color: #1269f3; }
+    .fi-green { background: #d1fae5; color: #0b5f4b; }
+
+    /* CTA buttons */
+    .hero-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-browse, .btn-host-link {
+      display: inline-flex; align-items: center; gap: 7px;
+      height: 48px; padding: 0 22px; border-radius: 14px;
+      font-size: 14px; font-weight: 800; text-decoration: none;
+      transition: transform .14s, box-shadow .14s;
+    }
+    .btn-browse { background: #1269f3; color: #fff; box-shadow: 0 6px 18px rgba(18,105,243,.35); }
+    .btn-browse:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(18,105,243,.44); }
+    .btn-host-link { background: #fff; color: #111; border: 1.5px solid #d1d5db; }
+    .btn-host-link:hover { border-color: #1269f3; color: #1269f3; background: #f0f4ff; }
+
+    /* ── STATS CARD ── */
+    .stats-card-wrap { padding: 0 16px; margin-top: -20px; position: relative; z-index: 10; }
+    .stats-card {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: #fff; border-radius: 20px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.10); padding: 18px 8px;
+      max-width: 1180px; margin: 0 auto;
+    }
+    .stat-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 8px; border-right: 1px solid #f0f0f0;
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-ic {
+      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .stat-ic svg { width: 17px; height: 17px; }
+    .s-green  { background: #d1fae5; color: #0b5f4b; }
+    .s-blue   { background: #dbeafe; color: #1269f3; }
+    .s-yellow { background: #fef3c7; color: #d97706; }
+    .s-purple { background: #ede9fe; color: #6d28d9; }
+    .stat-item div { display: flex; flex-direction: column; gap: 1px; }
+    .stat-item strong { font-size: 16px; font-weight: 900; color: #111; line-height: 1; }
+    .stat-item span   { font-size: 10.5px; font-weight: 600; color: #888; line-height: 1.3; }
+
+    /* ── SECTIONS ── */
+    .section { padding: 28px 0 8px; }
+    .sec-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .sec-hd h2 { margin: 0; font-size: 19px; font-weight: 900; color: #111; }
+    .view-all { font-size: 13px; font-weight: 700; color: #1269f3; text-decoration: none; }
+    .view-all:hover { text-decoration: underline; }
+
+    /* ── HORIZONTAL SCROLL ── */
+    .hscroll {
+      display: flex; gap: 14px; overflow-x: auto;
+      padding: 4px 20px 16px; -ms-overflow-style: none; scrollbar-width: none;
+    }
+    .hscroll::-webkit-scrollbar { display: none; }
+
+    /* ── TRIP CARDS ── */
+    .trip-card {
+      position: relative; min-width: 250px; width: 250px; height: 240px;
+      border-radius: 22px; overflow: hidden;
+      background: #1a2e2e center/cover; flex-shrink: 0;
+      text-decoration: none; display: flex; flex-direction: column;
+      transition: transform .18s;
+    }
+    .trip-card:hover { transform: translateY(-3px); }
+    .tc-grad {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,.88) 0%, rgba(0,0,0,.1) 55%, rgba(0,0,0,0) 100%);
+    }
+    .tc-top { position: relative; z-index: 1; padding: 12px 12px 0; }
+    .tc-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; background: rgba(11,95,75,.92); color: #fff;
+    }
+    .tc-few   { background: rgba(220,76,37,.92); }
+    .tc-almost { background: rgba(109,40,217,.92); }
+    .tc-body { position: relative; z-index: 1; margin-top: auto; padding: 12px 14px; }
+    .tc-name {
+      margin: 0 0 5px; color: #fff; font-size: 16px; font-weight: 900; line-height: 1.2;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .tc-info {
+      display: flex; align-items: center; gap: 5px;
+      color: rgba(255,255,255,.75); font-size: 11.5px; font-weight: 600; margin: 0 0 3px;
+    }
+    .tc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+    .tc-price { color: #fff; font-size: 15px; font-weight: 900; }
+    .tc-price em { font-style: normal; font-size: 11px; opacity: .7; font-weight: 500; }
+    .tc-members { display: flex; align-items: center; gap: 4px; }
+    .member-avs { display: flex; }
+    .m-av {
+      width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7);
+      font-size: 10px; font-weight: 800; color: #fff; text-transform: uppercase;
+      display: flex; align-items: center; justify-content: center; margin-left: -6px;
+    }
+    .m-av:first-child { margin-left: 0; }
+    .m-more { font-size: 11px; font-weight: 700; color: rgba(255,255,255,.8); }
+
+    .trip-card-sk {
+      min-width: 250px; width: 250px; height: 240px; border-radius: 22px; flex-shrink: 0;
+      background: linear-gradient(90deg, #f0f0f0 25%, #e4e4e4 50%, #f0f0f0 75%);
+      background-size: 200% 100%; animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .no-trips { text-align: center; padding: 32px 0; color: #888; }
+    .no-trips p { margin: 0 0 14px; }
+    .btn-sm {
+      display: inline-flex; align-items: center; height: 40px; padding: 0 18px;
+      background: #1269f3; color: #fff; border-radius: 10px;
+      font-size: 13px; font-weight: 700; text-decoration: none;
+    }
+
+    /* ── DESTINATION CARDS ── */
+    .dest-card {
+      position: relative; min-width: 115px; width: 115px; height: 140px;
+      border-radius: 16px; overflow: hidden; flex-shrink: 0;
+      background: #1a2e2e center/cover; text-decoration: none; transition: transform .16s;
+    }
+    .dest-card:hover { transform: translateY(-2px); }
+    .dest-grad {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,.76) 0%, transparent 55%);
+    }
+    .dest-body { position: absolute; bottom: 8px; left: 10px; right: 8px; z-index: 1; color: #fff; }
+    .dest-body strong { display: block; font-size: 13px; font-weight: 800; }
+    .dest-body span { font-size: 10.5px; opacity: .8; font-weight: 600; }
+
+    .dest-more {
+      background: #fff; border: 1.5px solid #dbeafe;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px;
+    }
+    .dest-more:hover { background: #eff6ff; border-color: #1269f3; }
+    .dest-more-icon {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 2px solid #1269f3; color: #1269f3;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dest-more-lbl { font-size: 11px; font-weight: 800; color: #1269f3; text-align: center; line-height: 1.3; }
+
+    /* ── HOW IT WORKS ── */
+    .hiw-section { padding: 52px 0 52px; background: #f8fafb; }
+
+    /* Two-col layout */
+    .hiw-layout {
+      display: flex; flex-direction: column; gap: 36px;
+    }
+
+    /* Left column */
+    .hiw-left { flex: 1; }
+    .hiw-title { margin: 0 0 6px; font-size: 22px; font-weight: 900; color: #111; }
+    .hiw-sub   { margin: 0 0 32px; font-size: 14px; color: #777; }
+
+    /* Steps list */
+    .hiw-steps { display: flex; flex-direction: column; gap: 0; }
+    .hiw-step {
+      display: flex; align-items: flex-start; gap: 16px;
+      padding: 16px 14px; border-radius: 16px; cursor: pointer;
+      transition: background .18s;
+    }
+    .hiw-step:hover { background: #eff4ff; }
+    .hiw-active { background: #eff4ff; }
+
+    .hiw-num {
+      width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 900; color: #fff;
+    }
+    .n1 { background: linear-gradient(135deg, #1269f3, #60a5fa); }
+    .n2 { background: linear-gradient(135deg, #0b5f4b, #34d399); }
+    .n3 { background: linear-gradient(135deg, #6d28d9, #a78bfa); }
+
+    .hiw-step-text strong { display: block; font-size: 15px; font-weight: 900; color: #111; margin-bottom: 4px; }
+    .hiw-step-text p { margin: 0; font-size: 13px; color: #666; line-height: 1.6; }
+
+    .hiw-step-line {
+      width: 2px; height: 20px; margin-left: 33px;
+      border-left: 2px dashed #cbd5e1;
+    }
+
+    /* Right column */
+    .hiw-right { flex: 1; position: relative; min-height: 380px; }
+
+    .hiw-panel {
+      display: none; flex-direction: column;
+      background: #fff; border-radius: 22px;
+      box-shadow: 0 4px 28px rgba(0,0,0,.10);
+      overflow: hidden; border: 1px solid #e8ecf0;
+    }
+    .hiw-panel-visible { display: flex; }
+
+    /* Panel 1 — trip card */
+    .ap-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; background: #f8fafb; border-bottom: 1px solid #eee;
+    }
+    .ap-tag { font-size: 11px; font-weight: 800; color: #0b5f4b; background: #d1fae5; padding: 3px 10px; border-radius: 999px; }
+    .ap-seats { font-size: 11px; font-weight: 700; color: #e56c0a; }
+    .ap-img { width: 100%; height: 170px; object-fit: cover; }
+    .ap-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; }
+    .ap-body h4 { margin: 0; font-size: 17px; font-weight: 900; color: #111; }
+    .ap-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #555; font-weight: 600; }
+    .ap-divider { border-top: 1px solid #eee; margin: 4px 0; }
+    .ap-footer { display: flex; justify-content: space-between; align-items: center; }
+    .ap-price { font-size: 18px; font-weight: 900; color: #111; }
+    .ap-price span { font-size: 12px; font-weight: 500; color: #888; }
+    .ap-host { display: flex; align-items: center; gap: 8px; }
+    .ap-av { width: 30px; height: 30px; border-radius: 50%; font-size: 12px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .ap-hname { display: block; font-size: 12px; font-weight: 700; color: #111; }
+    .ap-rating { display: block; font-size: 10.5px; color: #888; }
+    .ap-btn { margin-top: 6px; width: 100%; padding: 11px; border: none; border-radius: 12px; background: #1269f3; color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
+    .ap-sk-img { width: 100%; height: 170px; background: linear-gradient(90deg,#f0f0f0 25%,#e4e4e4 50%,#f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+    .ap-sk-line { height: 14px; border-radius: 8px; background: linear-gradient(90deg,#f0f0f0 25%,#e4e4e4 50%,#f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; margin-bottom: 10px; }
+    .w70 { width: 70%; } .w50 { width: 50%; } .w40 { width: 40%; }
+
+    /* Panel 2 — join request + chat */
+    .ap-body-chat { gap: 14px; }
+    .ap-req-card { background: #f8fafb; border-radius: 14px; padding: 14px; border: 1px solid #eee; }
+    .ap-req-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .ap-req-head strong { font-size: 13px; font-weight: 800; color: #111; display: block; }
+    .ap-req-head span:not(.ap-av):not(.ap-req-status) { font-size: 11px; color: #888; }
+    .ap-req-status { margin-left: auto; font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+    .ap-req-status.pending { background: #fef3c7; color: #92400e; }
+    .ap-req-intro { font-size: 12.5px; color: #444; line-height: 1.5; margin: 0 0 10px; font-style: italic; }
+    .ap-req-actions { display: flex; gap: 8px; }
+    .ap-approve { flex: 1; padding: 8px; border: none; border-radius: 8px; background: #d1fae5; color: #0b5f4b; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .ap-decline  { flex: 1; padding: 8px; border: none; border-radius: 8px; background: #fee2e2; color: #dc2626; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .ap-chat-preview { display: flex; flex-direction: column; gap: 8px; }
+    .ap-chat-label { font-size: 10.5px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: .05em; }
+    .ap-bubble { padding: 9px 13px; border-radius: 14px; font-size: 12.5px; font-weight: 600; max-width: 85%; }
+    .ap-bubble-in  { background: #f0f4ff; color: #111; align-self: flex-start; border-bottom-left-radius: 4px; }
+    .ap-bubble-out { background: #1269f3; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+
+    /* Panel 3 — expenses */
+    .ap-split-head { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: #111; margin-bottom: 12px; }
+    .ap-expense { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #555; padding: 6px 0; border-bottom: 1px solid #f3f4f6; }
+    .ap-exp-label { font-weight: 600; }
+    .ap-exp-amt   { font-weight: 800; color: #111; }
+    .ap-total-row { display: flex; justify-content: space-between; font-size: 15px; padding: 4px 0; }
+    .ap-split-row { display: flex; justify-content: space-between; font-size: 13px; color: #555; padding: 2px 0; }
+    .ap-split-each { font-weight: 800; color: #0b5f4b; font-size: 15px; }
+    .ap-member-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+    .ap-settled { font-size: 12px; font-weight: 800; color: #0b5f4b; margin-left: 4px; }
+
+    /* ── TESTIMONIALS ── */
+    .testi-section { padding-top: 28px; }
+    .testi-scroll { padding-bottom: 20px; }
+    .testi-card {
+      min-width: 280px; width: 280px; flex-shrink: 0;
+      background: #fff; border-radius: 20px; padding: 22px 20px;
+      box-shadow: 0 2px 16px rgba(0,0,0,.07);
+      display: flex; flex-direction: column; gap: 14px;
+      border: 1px solid #f0f0f0;
+    }
+    .testi-stars { display: flex; gap: 2px; }
+    .testi-quote {
+      margin: 0; font-size: 14px; line-height: 1.65; color: #333;
+      flex: 1;
+    }
+    .testi-author { display: flex; align-items: center; gap: 12px; margin-top: auto; }
+    .testi-av {
+      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+      font-size: 14px; font-weight: 800; color: #fff; text-transform: uppercase;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .testi-author div { display: flex; flex-direction: column; gap: 2px; }
+    .testi-author strong { font-size: 13px; font-weight: 800; color: #111; }
+    .testi-author span  { font-size: 11.5px; color: #888; font-weight: 600; }
+
+    /* ── CTA BANNER ── */
+    .cta-section {
+      background: linear-gradient(135deg, #0d1b3e 0%, #1269f3 100%);
+      padding: 44px 0;
+    }
+    .cta-inner {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 24px; text-align: center;
+    }
+    .cta-text h2 { margin: 0 0 8px; font-size: 26px; font-weight: 900; color: #fff; line-height: 1.2; }
+    .cta-text p  { margin: 0; font-size: 15px; color: rgba(255,255,255,.75); }
+    .cta-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .cta-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 50px; padding: 0 28px; border-radius: 14px;
+      background: #fff; color: #1269f3;
+      font-size: 15px; font-weight: 800; text-decoration: none;
+      box-shadow: 0 4px 20px rgba(0,0,0,.25);
+      transition: transform .14s;
+    }
+    .cta-primary:hover { transform: translateY(-2px); }
+    .cta-secondary {
+      display: inline-flex; align-items: center;
+      height: 50px; padding: 0 28px; border-radius: 14px;
+      border: 2px solid rgba(255,255,255,.4);
+      color: #fff; font-size: 15px; font-weight: 800; text-decoration: none;
+      transition: border-color .14s, background .14s;
+    }
+    .cta-secondary:hover { border-color: #fff; background: rgba(255,255,255,.1); }
+
+    /* ── MOBILE ── */
     @media (max-width: 760px) {
-      .cols-4 { grid-template-columns:1fr; }
-      .panel { display:none; }
-      .hero { padding:24px 0 32px; }
-      .cta-strip-inner { flex-direction:column; gap:20px; }
-      .cta-strip-actions { width:100%; justify-content:center; }
-      .trips-carousel { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; gap:14px; padding-bottom:8px; scrollbar-width:none; }
-      .trips-carousel::-webkit-scrollbar { display:none; }
-      .trips-carousel .trip-card { min-width:80vw; max-width:80vw; scroll-snap-align:start; flex-shrink:0; overflow:hidden; }
-      .trust-bar { padding:24px 0; }
-      .trust-divider { height:36px; }
-      .trust-stat { padding:0 16px; }
-      .cta-split { grid-template-columns:1fr; }
+      .hero { min-height: 380px; }
+      .hero::before { background-size: cover; background-position: center; }
+      .hero::after { background: linear-gradient(to right, rgba(232,242,255,.96) 22%, rgba(232,242,255,.65) 42%, rgba(232,242,255,0) 68%); }
+      .hero-inner { padding: 18px 20px 48px; }
+      h1 { font-size: clamp(34px, 9.5vw, 48px); letter-spacing: -.5px; }
+      .hero-sub { font-size: 13px; }
+      .trust-block { top: 12px; right: 12px; }
+      .stats-card { grid-template-columns: repeat(2, 1fr); }
+      .stat-item:nth-child(2) { border-right: none; }
+      .stat-item:nth-child(3), .stat-item:nth-child(4) { border-top: 1px solid #f0f0f0; }
+      .stat-item { padding: 8px; }
+      .stat-item strong { font-size: 14px; }
     }
-    .cta-split { display:grid; grid-template-columns:1fr 1fr; gap:20px; padding-bottom:64px; }
-    .cta-card { padding:36px; border-radius:28px; display:flex; flex-direction:column; }
-    .cta-traveler { background:linear-gradient(135deg,#eef3ff 0%,#f5f8ff 100%); border:1px solid #c5d4f8; }
-    .cta-host { background:linear-gradient(135deg,#e7f8f3 0%,#f0faf7 100%); border:1px solid #b3e8d8; }
-    .cta-card-icon { width:52px; height:52px; border-radius:18px; display:grid; place-items:center; margin-bottom:20px; }
-    .cta-card-icon svg { width:26px; height:26px; }
-    .cta-icon-blue { background:#1269f3; color:#fff; }
-    .cta-icon-green { background:#0b5f4b; color:#fff; }
-    .cta-eyebrow { display:block; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; margin-bottom:10px; }
-    .cta-eyebrow-blue { color:#1269f3; }
-    .cta-eyebrow-green { color:#0b5f4b; }
-    .cta-card h3 { margin:0 0 12px; font-family:var(--font-display); font-size:clamp(24px,2.5vw,32px); line-height:1.1; color:var(--ink); }
-    .cta-card p { margin:0 0 28px; color:var(--body); line-height:1.6; flex:1; }
-    .cta-host-btn { background:#0b5f4b; box-shadow:0 8px 24px rgba(11,95,75,.25); }
-    .cta-host-btn:hover { background:#094d3c; }
-    @media (max-width:760px) { .cta-split { grid-template-columns:1fr; } .cta-card { padding:24px; } }
-    .no-trips-banner { display:flex; flex-direction:column; align-items:center; text-align:center; padding:48px 24px; border:1.5px dashed var(--line); border-radius:24px; background:#fafbff; }
-    .no-trips-icon { font-size:40px; margin-bottom:16px; }
-    .no-trips-banner h3 { margin:0 0 8px; font-size:20px; color:var(--ink); }
-    .no-trips-banner p { margin:0 0 24px; color:var(--body); line-height:1.6; max-width:380px; }
+
+    /* ── DESKTOP ── */
+    @media (min-width: 761px) {
+      .hero { min-height: 500px; align-items: center; }
+      .hero-inner { padding: 60px 20px; max-width: 1180px; margin: 0 auto; width: 100%; }
+      h1 { font-size: 62px; }
+      .trust-block { top: 16px; right: calc((100% - 1180px) / 2 + 20px); }
+      .trip-card { min-width: 270px; width: 270px; height: 255px; }
+      .trip-card-sk { min-width: 270px; width: 270px; height: 255px; }
+      .dest-card { min-width: 140px; width: 140px; height: 160px; }
+      .hscroll { max-width: 1180px; margin: 0 auto; }
+      .hiw-layout { flex-direction: row; align-items: flex-start; gap: 60px; }
+      .hiw-left { flex: 0 0 400px; }
+      .hiw-title { font-size: 26px; }
+      .hiw-right { flex: 1; }
+      .testi-scroll { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; padding: 4px 0 20px; max-width: 1180px; margin: 0 auto; }
+      .testi-card { min-width: unset; width: auto; }
+      .cta-inner { flex-direction: row; justify-content: space-between; text-align: left; }
+      .cta-text h2 { font-size: 30px; }
+      .cta-btns { justify-content: flex-start; }
+    }
   `]
 })
 export class LandingPageComponent {
   private readonly api = inject(ApiService);
-  readonly landing = signal<LandingData | null>(null);
-  readonly heroTrip = signal<Trip | null>(null);
+
+  readonly landing      = signal<LandingData | null>(null);
+  readonly heroImg      = HERO_IMAGE;
+  readonly destinations = POPULAR_DESTINATIONS;
+  readonly trustAvts    = TRUST_AVTS;
+  readonly testimonials = TESTIMONIALS;
+  readonly activeStep   = signal(1);
+  readonly sampleExpenses = [
+    { label: 'Transport (shared cab)', total: 2400 },
+    { label: 'Campsite stay (2 nights)', total: 1600 },
+    { label: 'Meals & snacks', total: 800 },
+    { label: 'Entry fees & misc', total: 200 },
+  ];
+
+  readonly openTrips = computed(() =>
+    (this.landing()?.featuredTrips ?? []).filter(t => t.status === 'open').slice(0, 6)
+  );
+
+  readonly hiwTrip = computed(() => this.openTrips()[0] ?? null);
+
+  readonly stats = computed(() => this.landing()?.stats ?? null);
+
+  readonly displayTravelers = computed(() => {
+    const v = this.stats()?.verifiedTravelers ?? 0;
+    return v >= 100 ? `${v}+` : '1,200+';
+  });
+
+  readonly displayTrips = computed(() => {
+    const v = this.stats()?.openTrips ?? 0;
+    return v >= 30 ? `${v}+` : '80+';
+  });
+
+  getTripImg    = getTripImage;
+  memberColor   = avatarColor;
+
+  trustAvColor(a: string): string {
+    return AVATAR_COLORS[a.charCodeAt(0) % AVATAR_COLORS.length];
+  }
+
+  approvedMembers(trip: Trip): JoinRequest[] {
+    return (trip.requests ?? []).filter(r => r.status === 'approved');
+  }
+
+  totalMembers(trip: Trip): number {
+    return this.approvedMembers(trip).length;
+  }
 
   constructor() {
-    this.api.getLanding().subscribe((data) => {
-      this.landing.set(data);
-      this.heroTrip.set(data.featuredTrips.find(t => t.status === 'open') ?? data.featuredTrips[0] ?? null);
-    });
+    this.api.getLanding().subscribe(data => this.landing.set(data));
   }
 }

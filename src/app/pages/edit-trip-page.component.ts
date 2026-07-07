@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../services/api.service';
@@ -26,11 +26,17 @@ import { AuthService } from '../services/auth.service';
 
       <form class="form-card" #tripForm="ngForm" (ngSubmit)="submit(tripForm)" *ngIf="!loading() && !loadError()">
 
+        <div class="lock-banner" *ngIf="isInProgress()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>This trip is <strong>in progress</strong>. Origin, destination, and departure date/time are locked. You can still update description, meeting point, rules, and itinerary.</span>
+        </div>
+
         <p class="error-msg" *ngIf="error()">{{ error() }}</p>
 
         <label>
           <span>Trip title</span>
           <input [(ngModel)]="form.title" name="title" required placeholder="e.g. Chill drive to Coorg this weekend!"
+                 (ngModelChange)="onTitleChange()"
                  #titleField="ngModel" [class.input-error]="titleField.invalid && titleField.touched" />
           <span class="field-error" *ngIf="titleField.touched && titleField.errors?.['required']">Title is required.</span>
         </label>
@@ -40,28 +46,34 @@ import { AuthService } from '../services/auth.service';
             <span>Origin</span>
             <span class="field-error" *ngIf="origin.touched && origin.errors?.['required']">Origin is required.</span>
             <input [(ngModel)]="form.origin" name="origin" required placeholder="e.g. Bangalore"
-                   #origin="ngModel" [class.input-error]="origin.invalid && origin.touched" />
+                   (ngModelChange)="onRouteChange()"
+                   [disabled]="isInProgress()"
+                   #origin="ngModel" [class.input-error]="origin.invalid && origin.touched" [class.field-locked]="isInProgress()" />
           </label>
 
           <label>
             <span>Destination</span>
             <span class="field-error" *ngIf="destination.touched && destination.errors?.['required']">Destination is required.</span>
             <input [(ngModel)]="form.destination" name="destination" required placeholder="e.g. Coorg"
-                   #destination="ngModel" [class.input-error]="destination.invalid && destination.touched" />
+                   (ngModelChange)="onRouteChange()"
+                   [disabled]="isInProgress()"
+                   #destination="ngModel" [class.input-error]="destination.invalid && destination.touched" [class.field-locked]="isInProgress()" />
           </label>
 
           <label>
             <span>Departure date</span>
             <span class="field-error" *ngIf="depDate.touched && depDate.errors?.['required']">Departure date is required.</span>
             <input [(ngModel)]="form.departureDate" name="departureDate" type="date" required
-                   #depDate="ngModel" [class.input-error]="depDate.invalid && depDate.touched" />
+                   [disabled]="isInProgress()"
+                   #depDate="ngModel" [class.input-error]="depDate.invalid && depDate.touched" [class.field-locked]="isInProgress()" />
           </label>
 
           <label>
             <span>Departure time</span>
             <span class="field-error" *ngIf="depTime.touched && depTime.errors?.['required']">Departure time is required.</span>
             <input [(ngModel)]="form.departureTime" name="departureTime" type="time" required
-                   #depTime="ngModel" [class.input-error]="depTime.invalid && depTime.touched" />
+                   [disabled]="isInProgress()"
+                   #depTime="ngModel" [class.input-error]="depTime.invalid && depTime.touched" [class.field-locked]="isInProgress()" />
           </label>
 
           <label>
@@ -211,6 +223,9 @@ import { AuthService } from '../services/auth.service';
     .input-prefix { position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:13px; font-weight:700; color:var(--body); pointer-events:none; }
     .input-prefix-wrap input { padding-left:36px; }
     .error-msg { margin:0; padding:12px; border-radius:14px; background:#fff0ee; color:#b24331; font-size:14px; }
+    .lock-banner { display:flex; align-items:flex-start; gap:10px; padding:14px 16px; border-radius:14px; background:#fffbeb; border:1px solid #f0c550; color:#7a5c00; font-size:13px; line-height:1.5; }
+    .lock-banner svg { flex-shrink:0; margin-top:2px; color:#a07800; }
+    .field-locked { background:#f9fafb; color:var(--body); cursor:not-allowed; opacity:.7; }
     .optional-section { display:grid; gap:10px; padding:18px; border:1px solid var(--line); border-radius:18px; background:var(--soft); }
     .optional-head { display:grid; gap:3px; }
     .section-label { font-size:12px; font-weight:800; color:var(--body); }
@@ -252,6 +267,8 @@ export class EditTripPageComponent {
   readonly loadError = signal('');
   readonly saving = signal(false);
   readonly error = signal('');
+  readonly tripStatus = signal('');
+  readonly isInProgress = computed(() => this.tripStatus() === 'in_progress');
 
   tripId = '';
 
@@ -273,6 +290,17 @@ export class EditTripPageComponent {
   };
 
   newRule = '';
+  private titleEditedByUser = false;
+
+  onRouteChange(): void {
+    if (!this.titleEditedByUser) {
+      this.form.title = `${this.form.origin} to ${this.form.destination} Shared Trip`;
+    }
+  }
+
+  onTitleChange(): void {
+    this.titleEditedByUser = true;
+  }
 
   constructor() {
     this.tripId = this.route.snapshot.paramMap.get('id') || '';
@@ -285,6 +313,7 @@ export class EditTripPageComponent {
           this.loading.set(false);
           return;
         }
+        this.tripStatus.set(trip.status ?? '');
         this.form.title = trip.title;
         this.form.origin = trip.origin;
         this.form.destination = trip.destination;

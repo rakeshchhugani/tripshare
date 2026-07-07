@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { ApiService } from './api.service';
+import { environment } from '../../environments/environment';
 
 export interface ToastNotification {
   title: string;
@@ -17,6 +18,7 @@ export class NotificationService {
   private readonly router = inject(Router);
   private initialized = false;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private webSources = new Map<string, EventSource>();
 
   readonly toast = signal<ToastNotification | null>(null);
   readonly tapRefreshId = signal<string | null>(null);
@@ -42,9 +44,7 @@ export class NotificationService {
 
     PushNotifications.addListener('pushNotificationReceived', (notification) => {
       const data = (notification.data ?? {}) as { tripId?: string; page?: string };
-      if (this.toastTimer) clearTimeout(this.toastTimer);
-      this.toast.set({ title: notification.title ?? '', body: notification.body ?? '', ...data });
-      this.toastTimer = setTimeout(() => this.toast.set(null), 4000);
+      this.showToast({ title: notification.title ?? '', body: notification.body ?? '', ...data });
     });
 
     PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
@@ -59,7 +59,41 @@ export class NotificationService {
     });
   }
 
+  initWeb(trips: Array<{ id: number; title: string }>): void {
+    this.closeWebSources();
+    for (const trip of trips) {
+      const tripId = String(trip.id);
+      const es = new EventSource(`${environment.apiUrl}/trips/${tripId}/messages/stream`);
+
+      es.addEventListener('message', (e: MessageEvent) => {
+        // Already on this chat — SSE in the chat component handles it
+        if (this.router.url === `/trips/${tripId}/chat`) return;
+        const msg = JSON.parse(e.data) as { senderName: string; message: string };
+        this.showToast({
+          title: trip.title,
+          body: `${msg.senderName}: ${msg.message}`,
+          tripId,
+          page: 'chat'
+        });
+      });
+
+      this.webSources.set(tripId, es);
+    }
+  }
+
+  showToast(notification: ToastNotification): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toast.set(notification);
+    this.toastTimer = setTimeout(() => this.toast.set(null), 4000);
+  }
+
+  private closeWebSources(): void {
+    this.webSources.forEach((es) => es.close());
+    this.webSources.clear();
+  }
+
   reset(): void {
     this.initialized = false;
+    this.closeWebSources();
   }
 }

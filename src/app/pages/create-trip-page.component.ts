@@ -105,6 +105,18 @@ import { AuthService } from '../services/auth.service';
             </select>
           </label>
 
+          <label>
+            <span>Category</span>
+            <select [(ngModel)]="form.category" name="category">
+              <option value="">— None —</option>
+              <option value="adventure">Adventure</option>
+              <option value="beach">Beach</option>
+              <option value="mountains">Mountains</option>
+              <option value="road_trip">Road Trip</option>
+              <option value="workation">Workation</option>
+            </select>
+          </label>
+
           <div class="field-group">
             <span class="field-label">Who can join?</span>
             <div class="gender-options">
@@ -262,6 +274,7 @@ export class CreateTripPageComponent {
     estimatedSplit: null as number | null,
     travelMode: 'Car',
     vibe: 'Chill',
+    category: '',
     genderPreference: 'mix' as 'mix' | 'women_only' | 'men_only',
     meetingPoint: '',
     description: '',

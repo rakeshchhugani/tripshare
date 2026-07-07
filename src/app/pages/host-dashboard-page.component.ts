@@ -6,34 +6,133 @@ import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 
+const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#047857'];
+
+function getTripImage(trip: { destination: string; title?: string }): string {
+  const t = `${trip.destination} ${trip.title ?? ''}`.toLowerCase();
+  if (/goa|beach|coastal|alibaug|gokarna/.test(t))
+    return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
+  if (/manali|spiti|kullu|kasol|kufri/.test(t))
+    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=600&q=80';
+  if (/leh|ladakh/.test(t))
+    return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80';
+  if (/rishikesh|haridwar|uttarakhand|camp/.test(t))
+    return 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=600&q=80';
+  if (/coorg|ooty|munnar|kerala|wayanad/.test(t))
+    return 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=80';
+  if (/rajasthan|jaipur|jaisalmer|desert/.test(t))
+    return 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&q=80';
+  if (/delhi|agra|taj/.test(t))
+    return 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=600&q=80';
+  return 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&q=80';
+}
+
+function avatarColor(name: string): string {
+  return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  open: 'Open', sold_out: 'Sold out', in_progress: 'In progress',
+  completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled', draft: 'Draft'
+};
+
 @Component({
   standalone: true,
   imports: [CommonModule, RouterLink, ReadableTimePipe],
   template: `
-    <section class="container section" *ngIf="dashboard() as dash; else emptyTpl">
-      <div class="header-card">
-        <div>
-          <span class="eyebrow">Host dashboard</span>
-          <h1>{{ dash.host?.name }}</h1>
-          <p>Track your active trips, review incoming requests, and move conversations into the trip chat.</p>
+    <!-- ── LOADING ── -->
+    <div class="container dash-section" *ngIf="loading()">
+      <div class="sk shimmer sk-header"></div>
+      <div class="sk shimmer sk-card" *ngFor="let i of [1,2]"></div>
+    </div>
+
+    <!-- ── ERROR ── -->
+    <div class="container dash-section" *ngIf="!loading() && error()">
+      <div class="empty-box">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="40" height="40"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         </div>
-        <div class="stats">
-          <div><span>Trips</span><strong>{{ dash.stats.tripsHosted }}</strong></div>
-          <div><span>Pending requests</span><strong>{{ dash.stats.pendingRequests }}</strong></div>
-          <div><span>Open seats</span><strong>{{ dash.stats.seatsLeft }}</strong></div>
+        <h2>Something went wrong</h2>
+        <p>{{ error() }}</p>
+        <button class="button primary" (click)="load()">Try again</button>
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD ── -->
+    <div class="container dash-section" *ngIf="!loading() && !error() && dashboard() as dash">
+
+      <!-- Header card -->
+      <div class="dash-header">
+        <div class="dh-left">
+          <div class="host-av" [style.background]="avColor(dash.host?.name || 'H')">
+            {{ dash.host?.name?.[0] ?? 'H' }}
+          </div>
+          <div class="host-info">
+            <span class="dh-eyebrow">Host dashboard</span>
+            <h1 class="dh-name">{{ dash.host?.name }}</h1>
+            <div class="host-meta">
+              <span class="verified-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="11" height="11"><polyline points="20 6 9 17 4 12"/></svg>
+                Verified Host
+              </span>
+              <span class="meta-dot">·</span>
+              <span class="meta-text">{{ dash.stats.tripsHosted }} trips hosted</span>
+            </div>
+          </div>
+        </div>
+        <div class="dh-stats">
+          <div class="dh-stat">
+            <span class="ds-ic ic-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+            </span>
+            <div>
+              <strong>{{ dash.stats.tripsHosted }}</strong>
+              <span>Trips hosted</span>
+            </div>
+          </div>
+          <div class="dh-div"></div>
+          <div class="dh-stat">
+            <span class="ds-ic ic-amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </span>
+            <div>
+              <strong>{{ dash.stats.pendingRequests }}</strong>
+              <span>Pending</span>
+            </div>
+          </div>
+          <div class="dh-div"></div>
+          <div class="dh-stat">
+            <span class="ds-ic ic-green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <div>
+              <strong>{{ dash.stats.seatsLeft }}</strong>
+              <span>Open seats</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="trip-list" *ngIf="drafts(dash.trips).length > 0">
-        <h2 class="section-title">Drafts</h2>
+      <!-- Drafts -->
+      <div class="list-section" *ngIf="drafts(dash.trips).length > 0">
+        <div class="list-hd">
+          <div class="list-hd-left">
+            <h2>Drafts</h2>
+            <span class="count-badge">{{ drafts(dash.trips).length }}</span>
+          </div>
+        </div>
         <article class="trip-card draft-card" *ngFor="let trip of drafts(dash.trips)">
-          <div class="trip-top">
-            <div>
-              <h3>{{ trip.title }}</h3>
-              <span>{{ trip.origin }} → {{ trip.destination }}</span>
-            </div>
-            <div class="trip-top-actions">
-              <span class="status-chip status-draft">Draft</span>
+          <div class="trip-img-col">
+            <img class="trip-img" [src]="tripImg(trip)" [alt]="trip.title"/>
+            <span class="tc-status status-draft">Draft</span>
+          </div>
+          <div class="trip-body">
+            <h3>{{ trip.title }}</h3>
+            <p class="trip-route">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12" style="color:#e11d48;flex-shrink:0"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+              {{ trip.origin }} → {{ trip.destination }}
+            </p>
+            <div class="trip-actions">
               <a class="button outline small" [routerLink]="['/trips', trip.id, 'edit']">Edit</a>
               <button class="button primary small" (click)="setTripStatus(trip.id, 'open')">Publish</button>
               <button class="button danger small" (click)="setTripStatus(trip.id, 'cancelled')">Delete</button>
@@ -42,178 +141,289 @@ import { ReadableTimePipe } from '../pipes/readable-time.pipe';
         </article>
       </div>
 
-      <div class="trip-list">
-        <h2 class="section-title" *ngIf="drafts(dash.trips).length > 0">Active trips</h2>
-        <article class="trip-card" *ngFor="let trip of published(dash.trips)">
-          <div class="trip-top">
-            <div>
-              <h3>{{ trip.title }}</h3>
-              <span>{{ trip.departureDate | date:'EEE, MMM d, y' }} at {{ trip.departureTime | readableTime }}</span>
-            </div>
-            <div class="trip-top-actions">
-              <span class="gender-chip gender-{{ trip.genderPreference }}" *ngIf="trip.genderPreference && trip.genderPreference !== 'mix'">{{ trip.genderPreference === 'women_only' ? '♀ Women only' : '♂ Men only' }}</span>
-              <span class="status-chip" [class]="'status-' + displayStatus(trip)">{{ displayStatus(trip) }}</span>
-              <a class="button secondary small" [routerLink]="['/trips', trip.id]">View</a>
-              <a class="button outline small" [routerLink]="['/trips', trip.id, 'edit']">Edit</a>
-              <button *ngIf="trip.status === 'open'" class="button outline small" (click)="setTripStatus(trip.id, 'in_progress')">Start trip</button>
-              <button *ngIf="trip.status === 'open'" class="button outline small" (click)="setTripStatus(trip.id, 'closed')">Close</button>
-              <button *ngIf="trip.status === 'closed'" class="button outline small" (click)="setTripStatus(trip.id, 'open')">Reopen</button>
-              <button *ngIf="trip.status === 'in_progress'" class="button outline small" (click)="setTripStatus(trip.id, 'completed')">Mark completed</button>
-              <button *ngIf="trip.status === 'open' || trip.status === 'closed'" class="button danger small" (click)="setTripStatus(trip.id, 'cancelled')">Cancel</button>
-            </div>
+      <!-- Active trips -->
+      <div class="list-section">
+        <div class="list-hd">
+          <div class="list-hd-left">
+            <h2>Your trips</h2>
+            <span class="count-badge">{{ published(dash.trips).length }}</span>
           </div>
-          <div class="request-list">
-            <div class="request-card" *ngFor="let request of trip.requests || []">
-              <div>
-                <strong>{{ request.travelerName }}</strong>
-                <p>{{ request.intro }}</p>
+          <a routerLink="/host/create" class="button primary small new-trip-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            New trip
+          </a>
+        </div>
+
+        <div class="empty-trips" *ngIf="published(dash.trips).length === 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="36" height="36" style="color:var(--body)"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <p>No active trips yet.</p>
+          <a routerLink="/host/create" class="button primary small">Create your first trip</a>
+        </div>
+
+        <article class="trip-card" *ngFor="let trip of published(dash.trips)">
+          <div class="trip-img-col">
+            <img class="trip-img" [src]="tripImg(trip)" [alt]="trip.title"/>
+            <span class="tc-status" [class]="'status-' + displayStatus(trip)">{{ statusLabel(trip) }}</span>
+          </div>
+          <div class="trip-body">
+            <div class="trip-body-top">
+              <div class="trip-info">
+                <h3>{{ trip.title }}</h3>
+                <div class="trip-metas">
+                  <span class="tmeta">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11" style="color:#e11d48;flex-shrink:0"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+                    {{ trip.origin }} → {{ trip.destination }}
+                  </span>
+                  <span class="tmeta">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    {{ trip.departureDate | date:'EEE, MMM d, y' }} · {{ trip.departureTime | readableTime }}
+                  </span>
+                  <span class="tmeta">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="11" height="11"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                    {{ trip.seatsLeft }}/{{ trip.seatsTotal }} seats left
+                  </span>
+                  <span class="gender-chip gender-{{ trip.genderPreference }}" *ngIf="trip.genderPreference && trip.genderPreference !== 'mix'">
+                    {{ trip.genderPreference === 'women_only' ? '♀ Women only' : '♂ Men only' }}
+                  </span>
+                </div>
               </div>
-              <div class="request-actions" *ngIf="request.status === 'pending'; else statusView">
-                <button class="button primary small" (click)="updateRequest(request.id, 'approved')">Approve</button>
-                <button class="button secondary small" (click)="updateRequest(request.id, 'rejected')">Reject</button>
+              <div class="trip-actions">
+                <a class="button secondary small" [routerLink]="['/trips', trip.id]">View</a>
+                <a *ngIf="trip.status !== 'completed' && trip.status !== 'cancelled'" class="button outline small" [routerLink]="['/trips', trip.id, 'edit']">Edit</a>
+                <button *ngIf="trip.status === 'open'" class="button outline small" (click)="setTripStatus(trip.id, 'in_progress')">Start</button>
+                <button *ngIf="trip.status === 'open'" class="button outline small" (click)="setTripStatus(trip.id, 'closed')">Close</button>
+                <button *ngIf="trip.status === 'closed'" class="button outline small" (click)="setTripStatus(trip.id, 'open')">Reopen</button>
+                <button *ngIf="trip.status === 'in_progress'" class="button outline small" (click)="setTripStatus(trip.id, 'completed')">Complete</button>
+                <button *ngIf="trip.status === 'open' || trip.status === 'closed'" class="button danger small" (click)="setTripStatus(trip.id, 'cancelled')">Cancel</button>
               </div>
-              <ng-template #statusView>
-                <span class="req-chip req-{{ request.status }}">{{ request.status }}</span>
-              </ng-template>
+            </div>
+
+            <!-- Join requests -->
+            <div class="reqs-wrap" *ngIf="(trip.requests || []).length > 0">
+              <div class="reqs-hd">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Join requests
+                <span class="req-count-badge">{{ (trip.requests || []).length }}</span>
+              </div>
+              <div class="req-card" *ngFor="let req of (trip.requests || [])">
+                <div class="req-left">
+                  <span class="req-av" [style.background]="avColor(req.travelerName)">{{ req.travelerName[0] }}</span>
+                  <div class="req-text">
+                    <strong>{{ req.travelerName }}</strong>
+                    <p>{{ req.intro }}</p>
+                  </div>
+                </div>
+                <div class="req-right" *ngIf="req.status === 'pending'; else reqStatus">
+                  <button class="button primary small" (click)="updateRequest(req.id, 'approved')">Approve</button>
+                  <button class="button secondary small" (click)="updateRequest(req.id, 'rejected')">Reject</button>
+                </div>
+                <ng-template #reqStatus>
+                  <span class="req-chip req-{{ req.status }}">{{ req.status }}</span>
+                </ng-template>
+              </div>
             </div>
           </div>
         </article>
       </div>
-    </section>
 
-    <ng-template #emptyTpl>
-      <section class="container section">
-        <div class="empty-state">
-          <ng-container *ngIf="loading()">
-            <span class="eyebrow">Loading</span>
-            <h1>Loading your dashboard...</h1>
-            <p>Please wait while we fetch your trips and requests.</p>
-          </ng-container>
-          <ng-container *ngIf="!loading() && error()">
-            <span class="eyebrow">Error</span>
-            <h1>Something went wrong</h1>
-            <p>{{ error() }}</p>
-          </ng-container>
-          <ng-container *ngIf="!loading() && !error()">
-            <span class="eyebrow">No trips</span>
-            <h1>You haven't created any trips yet</h1>
-            <p>Create your first trip to start hosting travelers.</p>
-            <a class="button primary" routerLink="/host/create">Create first trip</a>
-          </ng-container>
+    </div>
+
+    <!-- ── NO DASHBOARD (not a host) ── -->
+    <div class="container dash-section" *ngIf="!loading() && !error() && !dashboard()">
+      <div class="empty-box">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="40" height="40"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </div>
-      </section>
-    </ng-template>
+        <h2>No trips yet</h2>
+        <p>Create your first trip to start hosting travelers.</p>
+        <a class="button primary" routerLink="/host/create">Create first trip</a>
+      </div>
+    </div>
   `,
   styles: [`
-    .section { padding:24px 0 50px; }
-    .header-card { padding:28px; display:grid; grid-template-columns:minmax(320px,1fr) 340px; gap:18px; border:1px solid var(--line); border-radius:30px; background:#fff; box-shadow:0 14px 34px rgba(20,69,128,.06); }
-    .eyebrow { display:inline-block; margin-bottom:14px; padding:8px 12px; color:#0b5f4b; background:#e8faf4; border-radius:999px; font-size:12px; font-weight:800; }
-    h1 { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(32px,5vw,54px); line-height:1.02; }
-    p { margin:0; color:var(--body); line-height:1.6; }
-    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-    .stats div { padding:18px; border-radius:18px; background:var(--soft); }
-    .stats span { display:block; color:var(--body); font-size:11px; font-weight:800; }
-    .stats strong { display:block; margin-top:4px; font-size:22px; }
-    .trip-list { margin-top:20px; display:grid; gap:18px; }
-    .trip-card { padding:22px; border:1px solid var(--line); border-radius:24px; background:#fff; box-shadow:0 14px 34px rgba(20,69,128,.06); }
-    .trip-top { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; margin-bottom:16px; }
-    h3 { margin:0 0 6px; font-size:22px; }
-    .trip-top > div:first-child > span { color:var(--body); font-size:12px; font-weight:700; }
-    .trip-top-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex-shrink:0; }
-    .status-chip { padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800; text-transform:capitalize; }
-    .status-open { background:#e8faf4; color:#0b5f4b; }
-    .status-sold_out { background:#fff8e1; color:#a07800; }
-    .status-in_progress { background:#e8f0ff; color:#1269f3; }
-    .status-completed { background:#f3eeff; color:#7c5cbf; }
-    .status-closed { background:#f3f7fc; color:var(--body); }
-    .status-cancelled { background:#fff0ee; color:#b24331; }
-    .request-list { display:grid; gap:12px; }
-    .request-card { padding:16px; display:flex; justify-content:space-between; gap:12px; border-radius:18px; background:#f8fbff; }
-    .request-card p { margin-top:6px; font-size:14px; }
-    .request-actions { display:flex; gap:10px; align-items:center; }
-    .small { min-height:40px; }
-    .chip { height:fit-content; padding:7px 10px; color:#0b5f4b; background:#e8faf4; border-radius:999px; font-size:12px; font-weight:800; text-transform:capitalize; }
-    .gender-chip { height:fit-content; padding:5px 10px; border-radius:999px; font-size:11px; font-weight:800; }
-    .gender-women_only { background:#fdf0f8; color:#b0388a; }
-    .gender-men_only  { background:#eef3ff; color:#2a5bd7; }
-    .req-chip { height:fit-content; padding:7px 12px; border-radius:999px; font-size:12px; font-weight:800; text-transform:capitalize; }
-    .req-approved { background:#e8faf4; color:#0b5f4b; }
-    .req-rejected { background:#fff0ee; color:#b24331; }
-    .req-pending  { background:#fff8e1; color:#a07800; }
-    .empty-state { padding:40px 28px; text-align:center; border:1px solid var(--line); border-radius:30px; background:#fff; }
-    .empty-state h1 { margin:16px 0 12px; }
-    .empty-state p { margin:0 0 20px; max-width:500px; }
-    .section-title { margin:0 0 12px; font-size:16px; font-weight:800; color:var(--body); }
-    .draft-card { border:1.5px dashed var(--line); background:#fafafa; }
-    .status-draft { background:#f3f4f6; color:#6b7280; }
-    @media (max-width:980px) { .header-card, .stats, .request-card { grid-template-columns:1fr; flex-direction:column; } }
-    @media (max-width:640px) { .trip-top { flex-direction:column; align-items:stretch; } .trip-top-actions { flex-wrap:wrap; flex-shrink:1; } .trip-top-actions .button { flex:1 1 auto; text-align:center; } }
+    .dash-section { padding: 24px 0 80px; }
+
+    /* ── SHIMMER SKELETON ── */
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .sk { border-radius: 20px; background: linear-gradient(90deg,#f0f0f0 25%,#e4e4e4 50%,#f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+    .sk-header { height: 140px; margin-bottom: 20px; }
+    .sk-card { height: 180px; margin-bottom: 16px; }
+
+    /* ── EMPTY / ERROR ── */
+    .empty-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 60px 24px; background: #fff; border: 1px solid var(--line); border-radius: 24px; }
+    .empty-icon { width: 72px; height: 72px; border-radius: 50%; background: var(--soft); display: flex; align-items: center; justify-content: center; color: var(--body); }
+    .empty-box h2 { margin: 0; font-size: 20px; font-weight: 900; color: var(--ink); }
+    .empty-box p { margin: 0; color: var(--body); font-size: 14px; max-width: 360px; }
+    .empty-trips { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 36px 20px; color: var(--body); font-size: 14px; }
+
+    /* ── HEADER CARD ── */
+    .dash-header {
+      display: flex; align-items: center; gap: 24px;
+      background: linear-gradient(135deg, #0d1b3e 0%, #1269f3 100%);
+      border-radius: 24px; padding: 28px 32px;
+      margin-bottom: 24px;
+    }
+    .dh-left { display: flex; align-items: center; gap: 18px; flex: 1; min-width: 0; }
+    .host-av {
+      width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
+      font-size: 26px; font-weight: 900; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      border: 3px solid rgba(255,255,255,.3);
+    }
+    .host-info { min-width: 0; }
+    .dh-eyebrow { display: block; font-size: 11px; font-weight: 800; color: rgba(255,255,255,.65); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+    .dh-name { margin: 0 0 8px; font-size: clamp(20px,4vw,30px); font-weight: 900; color: #fff; line-height: 1.1; }
+    .host-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .verified-pill { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,.15); color: #fff; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+    .meta-dot { color: rgba(255,255,255,.4); }
+    .meta-text { font-size: 12px; font-weight: 600; color: rgba(255,255,255,.7); }
+
+    .dh-stats { display: flex; align-items: center; gap: 0; background: rgba(255,255,255,.12); border-radius: 16px; padding: 16px 20px; flex-shrink: 0; }
+    .dh-stat { display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+    .dh-stat:first-child { padding-left: 0; }
+    .dh-stat:last-child { padding-right: 0; }
+    .dh-div { width: 1px; height: 32px; background: rgba(255,255,255,.2); }
+    .dh-stat div { display: flex; flex-direction: column; gap: 2px; }
+    .dh-stat strong { font-size: 22px; font-weight: 900; color: #fff; line-height: 1; }
+    .dh-stat span { font-size: 10px; font-weight: 700; color: rgba(255,255,255,.65); white-space: nowrap; }
+    .ds-ic { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .ic-blue  { background: rgba(96,165,250,.25); color: #93c5fd; }
+    .ic-amber { background: rgba(251,191,36,.2); color: #fcd34d; }
+    .ic-green { background: rgba(52,211,153,.2); color: #6ee7b7; }
+
+    /* ── SECTION HEADERS ── */
+    .list-section { margin-bottom: 32px; }
+    .list-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .list-hd-left { display: flex; align-items: center; gap: 10px; }
+    .list-hd h2 { margin: 0; font-size: 18px; font-weight: 900; color: var(--ink); }
+    .count-badge { background: var(--soft); color: var(--blue); font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+    .new-trip-btn { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* ── TRIP CARDS ── */
+    .trip-card {
+      display: flex; gap: 0; border-radius: 20px; overflow: hidden;
+      background: #fff; border: 1px solid var(--line);
+      box-shadow: 0 4px 20px rgba(20,69,128,.06);
+      margin-bottom: 16px; transition: box-shadow .18s;
+    }
+    .trip-card:hover { box-shadow: 0 8px 32px rgba(20,69,128,.12); }
+
+    .trip-img-col { position: relative; width: 200px; flex-shrink: 0; }
+    .trip-img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 180px; }
+    .tc-status {
+      position: absolute; top: 12px; left: 12px;
+      padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+    }
+    .draft-card { border: 1.5px dashed var(--line); background: #fafafa; }
+    .draft-card .trip-img { opacity: .75; filter: grayscale(20%); }
+
+    .trip-body { flex: 1; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .trip-body-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .trip-info { flex: 1; min-width: 0; }
+    h3 { margin: 0 0 8px; font-size: 17px; font-weight: 900; color: var(--ink); }
+    .trip-metas { display: flex; flex-direction: column; gap: 5px; }
+    .tmeta { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--body); }
+    .trip-route { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--body); margin: 6px 0 12px; }
+    .trip-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+    .gender-chip { padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; }
+    .gender-women_only { background: #fdf0f8; color: #b0388a; }
+    .gender-men_only   { background: #eef3ff; color: #2a5bd7; }
+
+    /* ── STATUS CHIPS ── */
+    .status-open        { background: #e8faf4; color: #0b5f4b; }
+    .status-sold_out    { background: #fff8e1; color: #a07800; }
+    .status-in_progress { background: #e8f0ff; color: #1269f3; }
+    .status-completed   { background: #f3eeff; color: #7c5cbf; }
+    .status-closed      { background: #f3f7fc; color: var(--body); }
+    .status-cancelled   { background: #fff0ee; color: #b24331; }
+    .status-draft       { background: rgba(0,0,0,.45); color: #fff; }
+
+    /* ── REQUESTS ── */
+    .reqs-wrap { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .reqs-hd { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: var(--body); text-transform: uppercase; letter-spacing: .05em; }
+    .req-count-badge { background: #fef3c7; color: #92400e; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+    .req-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #f8fbff; border-radius: 14px; border: 1px solid var(--line); }
+    .req-left { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; }
+    .req-av { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; }
+    .req-text strong { display: block; font-size: 13px; font-weight: 800; color: var(--ink); }
+    .req-text p { margin: 3px 0 0; font-size: 12px; color: var(--body); line-height: 1.5; }
+    .req-right { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
+    .req-chip { padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: capitalize; }
+    .req-approved { background: #e8faf4; color: #0b5f4b; }
+    .req-rejected  { background: #fff0ee; color: #b24331; }
+    .req-pending   { background: #fff8e1; color: #a07800; }
+
+    /* ── MOBILE ── */
+    @media (max-width: 760px) {
+      .dash-header { flex-direction: column; align-items: stretch; padding: 22px 20px; gap: 18px; }
+      .dh-stats { justify-content: space-around; padding: 14px 12px; }
+      .dh-stat { padding: 0 8px; }
+      .dh-stat strong { font-size: 18px; }
+      .trip-card { flex-direction: column; }
+      .trip-img-col { width: 100%; height: 180px; }
+      .trip-img { min-height: unset; height: 180px; }
+      .trip-body-top { flex-direction: column; }
+      .trip-actions { flex-wrap: wrap; }
+      .trip-actions .button { flex: 1 1 auto; justify-content: center; }
+      .req-card { flex-direction: column; }
+      .req-right { margin-top: 4px; }
+    }
+
+    @media (max-width: 480px) {
+      .dh-stats { gap: 0; }
+      .dh-stat { padding: 0 6px; }
+      .ds-ic { display: none; }
+    }
   `]
 })
 export class HostDashboardPageComponent {
-  private readonly api = inject(ApiService);
+  private readonly api  = inject(ApiService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
-  
+
   dashboard = signal<HostDashboard | null>(null);
-  loading = signal(true);
-  error = signal('');
+  loading   = signal(true);
+  error     = signal('');
+
+  readonly tripImg = getTripImage;
+  readonly avColor = avatarColor;
 
   constructor() {
     effect(() => {
+      if (!this.auth.isAuthenticated()) { this.router.navigate(['/auth']); return; }
       const user = this.auth.user();
-      if (!this.auth.isAuthenticated()) {
-        this.router.navigate(['/auth']);
-        return;
-      }
-      if (user && this.dashboard() === null && !this.error()) {
-        this.load();
-      }
+      if (user && this.dashboard() === null && !this.error()) this.load();
     });
   }
 
   load(): void {
     const user = this.auth.user();
-    if (!user) {
-      this.loading.set(false);
-      return;
-    }
-
+    if (!user) { this.loading.set(false); return; }
     this.loading.set(true);
     this.error.set('');
-    
     this.api.getHostDashboard(user.id).subscribe({
-      next: (data) => {
-        this.dashboard.set(data);
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.error.set('Failed to load dashboard. Please try again.');
-        this.loading.set(false);
-        console.error('Dashboard load error:', err);
-      }
+      next:  data => { this.dashboard.set(data); this.loading.set(false); },
+      error: err  => { this.error.set('Failed to load dashboard. Please try again.'); this.loading.set(false); console.error(err); }
     });
   }
 
-  updateRequest(requestId: number, status: string): void {
-    this.api.updateRequestStatus(requestId, status).subscribe({
-      next: () => this.load(),
-      error: () => this.error.set('Failed to update request. Please try again.')
-    });
+  updateRequest(id: number, status: string): void {
+    this.api.updateRequestStatus(id, status).subscribe({ next: () => this.load(), error: () => this.error.set('Failed to update request.') });
   }
 
-  setTripStatus(tripId: number, status: string): void {
-    this.api.updateTripStatus(tripId, status).subscribe({
-      next: () => this.load(),
-      error: () => this.error.set('Failed to update trip status. Please try again.')
-    });
+  setTripStatus(id: number, status: string): void {
+    this.api.updateTripStatus(id, status).subscribe({ next: () => this.load(), error: () => this.error.set('Failed to update trip status.') });
   }
 
-  drafts(trips: any[]): any[] { return (trips || []).filter(t => t.status === 'draft'); }
+  drafts(trips: any[]): any[]    { return (trips || []).filter(t => t.status === 'draft'); }
   published(trips: any[]): any[] { return (trips || []).filter(t => t.status !== 'draft'); }
 
   displayStatus(trip: { status: string; seatsLeft: number }): string {
     if (trip.status === 'open' && trip.seatsLeft <= 0) return 'sold_out';
     return trip.status;
+  }
+
+  statusLabel(trip: { status: string; seatsLeft: number }): string {
+    return STATUS_LABELS[this.displayStatus(trip)] ?? this.displayStatus(trip);
   }
 }

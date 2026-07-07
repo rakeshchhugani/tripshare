@@ -1,157 +1,346 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { PublicUser, UserReview } from '../models';
+import { PublicUser, UserReview, Trip } from '../models';
 import { ApiService } from '../services/api.service';
+
+const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#047857'];
+
+function avatarColor(name: string): string {
+  return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
+}
+
+function tripImage(trip: { destination: string; title?: string }): string {
+  const t = `${trip.destination} ${trip.title ?? ''}`.toLowerCase();
+  if (/goa|beach|coastal|alibaug|gokarna/.test(t))
+    return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
+  if (/manali|spiti|kullu|kasol|kufri/.test(t))
+    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=600&q=80';
+  if (/leh|ladakh/.test(t))
+    return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80';
+  if (/rishikesh|haridwar|uttarakhand|camp/.test(t))
+    return 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=600&q=80';
+  if (/coorg|ooty|munnar|kerala|wayanad/.test(t))
+    return 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=80';
+  if (/rajasthan|jaipur|jaisalmer|desert/.test(t))
+    return 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&q=80';
+  return 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&q=80';
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  open: 'Open', in_progress: 'In progress', completed: 'Completed', closed: 'Closed'
+};
 
 @Component({
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-    <section class="container section" *ngIf="profile(); else stateTpl">
-      <button class="back-btn" type="button" (click)="goBack()">← Back</button>
-
-      <div class="profile-card">
-        <div class="avatar-wrap">
-          <div class="avatar">{{ profile()!.name | slice:0:1 }}</div>
-        </div>
-        <div class="profile-main">
-          <div class="name-row">
-            <h1>{{ profile()!.name }}</h1>
-            <div class="badge-row">
-              <span class="role-badge">{{ roleLabel(profile()!.role) }}</span>
-              <span *ngIf="profile()!.verified" class="verified-badge">✓ Verified</span>
-            </div>
-          </div>
-          <div class="meta-row">
-            <span *ngIf="profile()!.city" class="meta-item">📍 {{ profile()!.city }}</span>
-            <span *ngIf="profile()!.gender && profile()!.gender !== 'prefer_not_to_say'" class="meta-item">
-              {{ genderLabel(profile()!.gender!) }}
-            </span>
-          </div>
-          <div class="rating-row" *ngIf="profile()!.reviewCount > 0; else noRatingTpl">
-            <span class="stars">{{ starDisplay(profile()!.rating) }}</span>
-            <span class="rating-num">{{ profile()!.rating }}</span>
-            <span class="review-count">{{ profile()!.reviewCount }} {{ profile()!.reviewCount === 1 ? 'review' : 'reviews' }}</span>
-          </div>
-          <ng-template #noRatingTpl>
-            <div class="rating-row">
-              <span class="review-count muted">No ratings yet</span>
-            </div>
-          </ng-template>
-          <p *ngIf="profile()!.bio" class="bio">{{ profile()!.bio }}</p>
-          <p *ngIf="!profile()!.bio" class="bio muted">No bio added yet.</p>
-        </div>
-      </div>
-
-      <article class="card reviews-card">
-        <div class="card-header">
-          <h3>Reviews received</h3>
-          <span class="count-badge" *ngIf="reviews().length > 0">{{ reviews().length }}</span>
-        </div>
-
-        <div class="reviews-list" *ngIf="reviews().length > 0">
-          <div class="review-row" *ngFor="let r of reviews()">
-            <div class="avatar small">{{ r.reviewerName | slice:0:1 }}</div>
-            <div class="review-body">
-              <div class="review-top">
-                <a class="reviewer-link" [routerLink]="['/users', r.reviewerUserId]">{{ r.reviewerName }}</a>
-                <span class="stars-display">{{ starDisplay(r.rating) }}</span>
-              </div>
-              <a class="review-trip" [routerLink]="['/trips', r.tripId]">{{ r.tripTitle }}</a>
-              <p *ngIf="r.comment" class="review-comment">{{ r.comment }}</p>
-              <span class="review-date">{{ r.createdAt | date:'MMM d, y' }}</span>
-            </div>
-          </div>
-        </div>
-
-        <p class="no-content" *ngIf="reviews().length === 0">No reviews received yet.</p>
-      </article>
-    </section>
-
-    <ng-template #stateTpl>
+    <!-- Loading / error state -->
+    <ng-container *ngIf="loading() || (!profile() && !loading())">
       <section class="container section">
         <div class="state-card">
           <span class="eyebrow">{{ loading() ? 'Loading' : 'Not found' }}</span>
           <h1>{{ loading() ? 'Loading profile...' : 'User not found' }}</h1>
-          <p>{{ loading() ? 'Please wait.' : 'This profile does not exist or may have been removed.' }}</p>
+          <p>{{ loading() ? 'Please wait.' : 'This profile may have been removed.' }}</p>
           <div class="state-actions" *ngIf="!loading()">
             <a class="button primary" routerLink="/discover">Browse trips</a>
           </div>
         </div>
       </section>
-    </ng-template>
+    </ng-container>
+
+    <!-- Profile -->
+    <ng-container *ngIf="!loading() && profile() as p">
+
+      <!-- ── COVER + AVATAR ── -->
+      <div class="cover" [style.background]="coverGradient(p.name)">
+        <div class="container cover-inner">
+          <button class="back-btn" type="button" (click)="goBack()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            Back
+          </button>
+        </div>
+      </div>
+
+      <div class="container">
+        <!-- Avatar overlapping cover -->
+        <div class="avatar-wrap">
+          <div class="avatar" [style.background]="avatarBg(p.name)">{{ p.name[0] }}</div>
+        </div>
+
+        <!-- Name + badges — fully below cover -->
+        <div class="name-block">
+          <h1 class="profile-name">{{ p.name }}</h1>
+          <div class="badge-row">
+            <span class="role-badge role-{{ p.role }}">{{ roleLabel(p.role) }}</span>
+            <span class="verified-badge" *ngIf="p.verified">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Verified
+            </span>
+          </div>
+        </div>
+
+        <!-- ── STATS STRIP ── -->
+        <div class="stats-strip">
+          <div class="stat-item">
+            <strong>{{ hostedTrips().length }}</strong>
+            <span>Trips hosted</span>
+          </div>
+          <div class="stat-div"></div>
+          <div class="stat-item">
+            <strong>{{ traveledCount() }}</strong>
+            <span>Trips traveled</span>
+          </div>
+          <div class="stat-div"></div>
+          <div class="stat-item">
+            <strong>{{ p.reviewCount }}</strong>
+            <span>Reviews</span>
+          </div>
+          <div class="stat-div" *ngIf="p.reviewCount > 0"></div>
+          <div class="stat-item" *ngIf="p.reviewCount > 0">
+            <strong class="rating-val">{{ p.rating | number:'1.1-1' }}</strong>
+            <span class="stars-sm">{{ starDisplay(p.rating) }}</span>
+          </div>
+        </div>
+
+        <!-- ── META ── -->
+        <div class="meta-row" *ngIf="p.city || p.gender">
+          <span class="meta-item" *ngIf="p.city">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+            {{ p.city }}
+          </span>
+          <span class="meta-item" *ngIf="p.gender && p.gender !== 'prefer_not_to_say'">{{ genderLabel(p.gender) }}</span>
+        </div>
+
+        <p class="bio" *ngIf="p.bio">{{ p.bio }}</p>
+        <p class="bio muted" *ngIf="!p.bio">No bio added yet.</p>
+
+        <!-- ── HOSTED TRIPS ── -->
+        <div class="section-block" *ngIf="hostedTrips().length > 0">
+          <div class="sec-hd">
+            <h2 class="sec-ttl">Trips hosted</h2>
+            <span class="trip-cnt">{{ hostedTrips().length }}</span>
+          </div>
+          <div class="trips-grid">
+            <a *ngFor="let t of hostedTrips()" class="trip-card" [routerLink]="['/trips', t.id]">
+              <div class="tc-img" [style.backgroundImage]="'url(' + getImg(t) + ')'">
+                <div class="tc-img-ov"></div>
+                <span class="tc-status-chip" [class]="'st-' + t.status">{{ STATUS_LABEL[t.status] || t.status }}</span>
+              </div>
+              <div class="tc-body">
+                <h3 class="tc-title">{{ t.title }}</h3>
+                <p class="tc-route">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" style="opacity:.5;flex-shrink:0"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+                  {{ t.origin }} → {{ t.destination }}
+                </p>
+                <p class="tc-date">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.45;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  {{ t.departureDate | date:'EEE, MMM d, y' }}
+                </p>
+                <div class="tc-foot">
+                  <span class="tc-price">₹{{ t.estimatedSplit | number }}<span class="tc-pp">/pp</span></span>
+                  <span class="tc-seats">{{ t.seatsLeft }}/{{ t.seatsTotal }} seats</span>
+                </div>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <!-- Traveled stat blurb if no hosted trips -->
+        <div class="traveled-blurb" *ngIf="hostedTrips().length === 0 && traveledCount() > 0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0"/><path d="M12 8v4l3 3"/></svg>
+          <span>Has traveled on {{ traveledCount() }} completed {{ traveledCount() === 1 ? 'trip' : 'trips' }}</span>
+        </div>
+
+        <!-- ── REVIEWS ── -->
+        <div class="section-block">
+          <div class="sec-hd">
+            <h2 class="sec-ttl">Reviews received</h2>
+            <span class="trip-cnt" *ngIf="reviews().length > 0">{{ reviews().length }}</span>
+          </div>
+
+          <div class="reviews-list" *ngIf="reviews().length > 0">
+            <div class="review-row" *ngFor="let r of reviews()">
+              <div class="rev-av" [style.background]="avatarBg(r.reviewerName)">{{ r.reviewerName[0] }}</div>
+              <div class="rev-body">
+                <div class="rev-top">
+                  <a class="rev-name" [routerLink]="['/users', r.reviewerUserId]">{{ r.reviewerName }}</a>
+                  <span class="stars-sm stars-review">{{ starDisplay(r.rating) }}</span>
+                </div>
+                <a class="rev-trip" [routerLink]="['/trips', r.tripId]">{{ r.tripTitle }}</a>
+                <p *ngIf="r.comment" class="rev-comment">{{ r.comment }}</p>
+                <span class="rev-date">{{ r.createdAt | date:'MMM d, y' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="no-content" *ngIf="reviews().length === 0">No reviews received yet.</p>
+        </div>
+
+      </div>
+
+      <div style="height:60px"></div>
+    </ng-container>
   `,
   styles: [`
-    .section { padding:24px 0 60px; }
-    .back-btn { display:inline-flex; align-items:center; gap:6px; margin-bottom:16px; padding:8px 14px; border:1.5px solid var(--line); border-radius:999px; background:#fff; font-size:13px; font-weight:700; color:var(--body); cursor:pointer; transition:border-color .15s, color .15s; }
-    .back-btn:hover { border-color:var(--blue); color:var(--blue); }
+    /* ── COVER ── */
+    .cover { height: 140px; position: relative; }
+    .cover-inner { height: 100%; display: flex; align-items: flex-start; padding-top: 16px; }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 8px 14px; border-radius: 999px;
+      background: rgba(255,255,255,.22); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,.35); color: #fff;
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: background .15s;
+    }
+    .back-btn:hover { background: rgba(255,255,255,.34); }
 
-    .profile-card { display:flex; gap:28px; padding:28px; border-radius:30px; background:#fff; border:1px solid var(--line); box-shadow:0 16px 36px rgba(20,69,128,.07); margin-bottom:20px; }
-    .avatar-wrap { flex-shrink:0; }
-    .avatar { width:80px; height:80px; border-radius:50%; background:#1269f3; color:#fff; font-weight:800; font-size:32px; display:flex; align-items:center; justify-content:center; text-transform:uppercase; }
-    .avatar.small { width:40px; height:40px; font-size:16px; flex-shrink:0; }
-    .profile-main { flex:1; min-width:0; }
+    /* ── AVATAR + NAME ── */
+    .avatar-wrap { margin-top: -44px; margin-bottom: 12px; position: relative; z-index: 1; }
+    .avatar {
+      width: 88px; height: 88px; border-radius: 50%;
+      font-size: 34px; font-weight: 800; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      text-transform: uppercase; border: 4px solid #fff;
+      box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    }
+    .name-block { margin-bottom: 14px; }
+    .profile-name { margin: 0 0 8px; font-size: clamp(22px,4vw,32px); font-weight: 900; color: var(--ink); line-height: 1.1; }
+    .badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .role-badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .role-host { background: #e8f0ff; color: #1269f3; }
+    .role-traveler { background: #f0fdf4; color: #166534; }
+    .role-both { background: #f5f3ff; color: #7c3aed; }
+    .verified-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: #e8faf4; color: #0b5f4b;
+    }
 
-    .name-row { display:flex; align-items:flex-start; gap:14px; flex-wrap:wrap; margin-bottom:10px; }
-    h1 { margin:0; font-family:var(--font-display); font-size:clamp(28px,4vw,40px); line-height:1.1; }
-    .badge-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding-top:6px; }
-    .role-badge { padding:5px 12px; border-radius:999px; font-size:12px; font-weight:800; background:#e8f0ff; color:#1269f3; }
-    .verified-badge { padding:5px 12px; border-radius:999px; font-size:12px; font-weight:800; background:#e8faf4; color:#0b5f4b; }
+    /* ── STATS STRIP ── */
+    .stats-strip {
+      display: flex; align-items: center; gap: 0;
+      background: #fff; border: 1px solid var(--line); border-radius: 16px;
+      padding: 14px 20px; margin-bottom: 16px; flex-wrap: wrap; gap: 0;
+    }
+    .stat-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 20px; }
+    .stat-item:first-child { padding-left: 0; }
+    .stat-item strong { font-size: 20px; font-weight: 900; color: var(--ink); line-height: 1; }
+    .stat-item span { font-size: 11px; color: var(--body); font-weight: 600; white-space: nowrap; }
+    .stat-div { width: 1px; background: var(--line); height: 32px; flex-shrink: 0; }
+    .rating-val { color: #e5930a !important; }
+    .stars-sm { color: #f5a623; font-size: 12px; letter-spacing: 1px; }
 
-    .meta-row { display:flex; gap:18px; flex-wrap:wrap; margin-bottom:12px; }
-    .meta-item { font-size:14px; color:var(--body); }
+    /* ── META + BIO ── */
+    .meta-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+    .meta-item { font-size: 13px; color: var(--body); display: flex; align-items: center; gap: 4px; }
+    .bio { margin: 0 0 20px; font-size: 14px; color: var(--body); line-height: 1.6; max-width: 640px; }
+    .bio.muted { color: #bbb; font-style: italic; }
 
-    .rating-row { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
-    .stars { color:#f5a623; font-size:20px; letter-spacing:1px; }
-    .rating-num { font-size:18px; font-weight:800; color:var(--ink); }
-    .review-count { font-size:13px; color:var(--body); }
+    /* ── SECTION BLOCK ── */
+    .section-block { margin-bottom: 28px; }
+    .sec-hd { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .sec-ttl { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
+    .trip-cnt {
+      padding: 3px 10px; border-radius: 999px;
+      background: var(--soft); border: 1px solid var(--line);
+      font-size: 12px; font-weight: 700; color: var(--body);
+    }
 
-    .bio { margin:0; font-size:14px; color:var(--body); line-height:1.6; max-width:600px; }
-    .bio.muted { color:#bbb; font-style:italic; }
-    .review-count.muted { color:#9ca3af; font-size:14px; }
+    /* ── TRIPS GRID ── */
+    .trips-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .trip-card {
+      border-radius: 16px; overflow: hidden; background: #fff;
+      border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.06);
+      text-decoration: none; color: inherit; display: flex; flex-direction: column;
+      transition: box-shadow .15s, transform .15s;
+    }
+    .trip-card:hover { box-shadow: 0 6px 22px rgba(18,105,243,.13); transform: translateY(-2px); }
+    .tc-img {
+      position: relative; height: 150px;
+      background: #c4d0e8 center/cover no-repeat;
+    }
+    .tc-img-ov { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 40%, rgba(0,0,0,.45) 100%); }
+    .tc-status-chip {
+      position: absolute; bottom: 8px; left: 8px;
+      font-size: .66rem; font-weight: 700; padding: 3px 8px; border-radius: 50px; z-index: 2;
+    }
+    .st-open { background: rgba(18,105,243,.88); color: #fff; }
+    .st-in_progress { background: rgba(124,92,191,.9); color: #fff; }
+    .st-completed { background: rgba(11,95,75,.88); color: #fff; }
+    .st-closed { background: rgba(0,0,0,.6); color: #fff; }
 
-    .card { background:#fff; border:1px solid var(--line); border-radius:22px; padding:24px; box-shadow:0 14px 34px rgba(20,69,128,.06); }
-    .reviews-card { }
-    .card-header { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
-    h3 { margin:0; font-size:22px; }
-    .count-badge { padding:4px 12px; border-radius:999px; background:var(--soft); font-size:12px; font-weight:700; color:var(--body); border:1px solid var(--line); }
+    .tc-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .tc-title { font-size: .88rem; font-weight: 700; margin: 0; color: var(--ink); line-height: 1.3; }
+    .tc-route, .tc-date { font-size: .73rem; color: var(--body); margin: 0; display: flex; align-items: center; gap: 4px; }
+    .tc-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+    .tc-price { font-size: .88rem; font-weight: 800; color: var(--ink); }
+    .tc-pp { font-size: .72rem; color: #888; font-weight: 400; margin-left: 2px; }
+    .tc-seats { font-size: .72rem; color: var(--body); }
 
-    .reviews-list { display:grid; gap:14px; }
-    .review-row { display:flex; gap:14px; align-items:flex-start; padding:16px; border-radius:16px; background:var(--soft); }
-    .review-body { flex:1; }
-    .review-top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:4px; }
-    .reviewer-link { font-weight:700; font-size:15px; color:var(--ink); text-decoration:none; }
-    .reviewer-link:hover { color:var(--blue); text-decoration:underline; }
-    .stars-display { color:#f5a623; font-size:16px; letter-spacing:1px; }
-    .review-trip { display:block; font-size:11px; color:var(--body); font-weight:700; text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px; text-decoration:none; }
-    .review-trip:hover { color:var(--blue); text-decoration:underline; }
-    .review-comment { margin:0 0 6px; font-size:14px; color:var(--ink); line-height:1.6; }
-    .review-date { font-size:11px; color:#aaa; }
+    /* ── TRAVELED BLURB ── */
+    .traveled-blurb {
+      display: flex; align-items: center; gap: 10px; padding: 14px 18px;
+      background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px;
+      font-size: 14px; color: #166534; font-weight: 600; margin-bottom: 24px;
+    }
 
-    .no-content { margin:0; text-align:center; padding:24px 0; color:var(--body); font-size:14px; }
+    /* ── REVIEWS ── */
+    .reviews-list { display: grid; gap: 12px; }
+    .review-row {
+      display: flex; gap: 12px; align-items: flex-start;
+      padding: 14px 16px; border-radius: 14px; background: var(--soft);
+      border: 1px solid var(--line);
+    }
+    .rev-av {
+      width: 38px; height: 38px; border-radius: 50%;
+      font-size: 15px; font-weight: 800; color: #fff;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .rev-body { flex: 1; }
+    .rev-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px; }
+    .rev-name { font-weight: 700; font-size: 14px; color: var(--ink); text-decoration: none; }
+    .rev-name:hover { color: var(--blue); text-decoration: underline; }
+    .stars-review { font-size: 13px; }
+    .rev-trip {
+      display: block; font-size: 11px; color: var(--body); font-weight: 700;
+      text-transform: uppercase; letter-spacing: .5px; margin-bottom: 5px; text-decoration: none;
+    }
+    .rev-trip:hover { color: var(--blue); }
+    .rev-comment { margin: 0 0 5px; font-size: 13px; color: var(--ink); line-height: 1.6; }
+    .rev-date { font-size: 11px; color: #aaa; }
 
-    .state-card { padding:40px 28px; border-radius:30px; background:#fff; border:1px solid var(--line); }
-    .eyebrow { display:inline-block; padding:8px 12px; color:#0b5f4b; background:#e8faf4; border-radius:999px; font-size:12px; font-weight:800; margin-bottom:16px; }
-    p { margin:0; color:var(--body); }
-    .state-actions { display:flex; gap:12px; margin-top:20px; flex-wrap:wrap; }
+    .no-content { margin: 0; text-align: center; padding: 24px 0; color: var(--body); font-size: 14px; }
 
-    @media (max-width:640px) {
-      .profile-card { flex-direction:column; }
-      .avatar { width:60px; height:60px; font-size:24px; }
+    /* ── STATE ── */
+    .section { padding: 24px 0 60px; }
+    .state-card { padding: 40px 28px; border-radius: 30px; background: #fff; border: 1px solid var(--line); }
+    .eyebrow { display: inline-block; padding: 8px 12px; color: #0b5f4b; background: #e8faf4; border-radius: 999px; font-size: 12px; font-weight: 800; margin-bottom: 16px; }
+    h1 { margin: 0 0 8px; }
+    p { margin: 0; color: var(--body); }
+    .state-actions { display: flex; gap: 12px; margin-top: 20px; }
+
+    @media (max-width: 600px) {
+      .stats-strip { gap: 12px; }
+      .stat-item { padding: 0 12px; }
+      .trips-grid { grid-template-columns: 1fr; }
     }
   `]
 })
 export class UserProfilePageComponent {
+  readonly STATUS_LABEL = STATUS_LABEL;
+
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly api = inject(ApiService);
 
   readonly profile = signal<PublicUser | null>(null);
   readonly reviews = signal<UserReview[]>([]);
+  readonly hostedTrips = signal<Trip[]>([]);
+  readonly traveledCount = signal(0);
   readonly loading = signal(true);
 
   constructor() {
@@ -160,14 +349,19 @@ export class UserProfilePageComponent {
       this.loading.set(true);
       this.profile.set(null);
       this.reviews.set([]);
+      this.hostedTrips.set([]);
+      this.traveledCount.set(0);
 
       forkJoin({
         profile: this.api.getUser(id),
-        reviews: this.api.getUserReviews(id).pipe(catchError(() => of<UserReview[]>([])))
+        reviews: this.api.getUserReviews(id).pipe(catchError(() => of<UserReview[]>([]))),
+        trips: this.api.getUserPublicTrips(id).pipe(catchError(() => of({ hosted: [], traveledCount: 0 })))
       }).subscribe({
-        next: ({ profile, reviews }) => {
+        next: ({ profile, reviews, trips }) => {
           this.profile.set(profile);
           this.reviews.set(reviews);
+          this.hostedTrips.set(trips.hosted as Trip[]);
+          this.traveledCount.set(trips.traveledCount);
           this.loading.set(false);
         },
         error: () => {
@@ -179,12 +373,17 @@ export class UserProfilePageComponent {
   }
 
   goBack(): void {
-    if (history.length > 1) {
-      this.location.back();
-    } else {
-      this.location.go('/discover');
-    }
+    history.length > 1 ? this.location.back() : this.location.go('/discover');
   }
+
+  avatarBg(name: string): string { return avatarColor(name); }
+
+  coverGradient(name: string): string {
+    const clr = avatarColor(name);
+    return `linear-gradient(135deg, ${clr} 0%, ${clr}cc 100%)`;
+  }
+
+  getImg(trip: Trip): string { return tripImage(trip); }
 
   starDisplay(rating: number): string {
     const r = Math.round(rating);
