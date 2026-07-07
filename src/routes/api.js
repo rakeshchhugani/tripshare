@@ -191,12 +191,14 @@ export function createApiRouter(service, sessions) {
       }
       res.json(trip);
       // Notify approved travelers if key trip details changed
-      const criticalFields = ['departureDate', 'origin', 'destination', 'estimatedSplit'];
-      if (criticalFields.some((f) => f in req.body)) {
+      const FIELD_LABELS = { departureDate: 'departure date', departureTime: 'departure time', origin: 'origin', destination: 'destination', estimatedSplit: 'cost split', meetingPoint: 'meeting point' };
+      const changedLabels = Object.keys(FIELD_LABELS).filter(f => f in req.body).map(f => FIELD_LABELS[f]);
+      if (changedLabels.length) {
         service.getTripParticipantUserIds(req.params.tripId).then((ids) => {
           const others = ids.filter((id) => Number(id) !== Number(req.auth.userId));
           if (others.length) {
-            pushToUsers(service, others, 'Trip updated', `"${trip.title}" details have been updated`, { tripId: req.params.tripId })
+            const body = `Host updated: ${changedLabels.join(', ')}. Check the trip and withdraw if needed.`;
+            pushToUsers(service, others, `"${trip.title}" updated`, body, { tripId: req.params.tripId })
               .catch((err) => console.error('[push] trip update notify failed:', err?.message ?? err));
           }
         }).catch(() => {});
@@ -209,6 +211,15 @@ export function createApiRouter(service, sessions) {
   router.get('/me/trips', requireAuth, async (req, res, next) => {
     try {
       res.json(await service.getUserTrips(req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/me/hosting', requireAuth, async (req, res, next) => {
+    try {
+      const dashboard = await service.getHostDashboard(req.auth.userId);
+      res.json(dashboard.trips ?? []);
     } catch (error) {
       next(error);
     }
@@ -453,6 +464,14 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  router.get('/users/:userId/trips', async (req, res, next) => {
+    try {
+      res.json(await service.getPublicUserTrips(req.params.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post('/auth/verify-email', async (req, res, next) => {
     try {
       const { token } = req.body;
@@ -513,6 +532,34 @@ export function createApiRouter(service, sessions) {
     } catch (error) {
       next(error);
     }
+  });
+
+  router.get('/me/saved', requireAuth, async (req, res, next) => {
+    try {
+      const trips = await service.getSavedTrips(req.auth.userId);
+      res.json(trips);
+    } catch (err) { next(err); }
+  });
+
+  router.post('/me/saved/:tripId', requireAuth, async (req, res, next) => {
+    try {
+      await service.saveTrip(req.auth.userId, Number(req.params.tripId));
+      res.json({ saved: true });
+    } catch (err) { next(err); }
+  });
+
+  router.delete('/me/saved/:tripId', requireAuth, async (req, res, next) => {
+    try {
+      await service.unsaveTrip(req.auth.userId, Number(req.params.tripId));
+      res.json({ saved: false });
+    } catch (err) { next(err); }
+  });
+
+  router.get('/me/saved/:tripId', requireAuth, async (req, res, next) => {
+    try {
+      const saved = await service.isTripSaved(req.auth.userId, Number(req.params.tripId));
+      res.json({ saved });
+    } catch (err) { next(err); }
   });
 
   router.post('/contact', async (req, res, next) => {

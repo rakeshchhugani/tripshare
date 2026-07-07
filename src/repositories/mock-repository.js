@@ -110,11 +110,94 @@ export const mockRepository = {
     return request;
   },
 
+  async getRequestById(requestId) {
+    const request = store.requests.find((r) => r.id === Number(requestId));
+    if (!request) return null;
+    const trip = store.trips.find((t) => t.id === request.tripId);
+    if (!trip) return null;
+    const traveler = store.users.find((u) => u.id === request.travelerId);
+    const host = store.users.find((u) => u.id === trip.hostId);
+    return {
+      id: request.id,
+      tripId: request.tripId,
+      travelerUserId: request.travelerId,
+      hostUserId: trip.hostId,
+      status: request.status,
+      departureDate: trip.departureDate,
+      tripTitle: trip.title,
+      travelerName: traveler?.name ?? '',
+      travelerEmail: traveler?.email ?? '',
+      hostName: host?.name ?? '',
+      hostEmail: host?.email ?? '',
+    };
+  },
+
+  async getTripParticipantUserIds(tripId) {
+    const trip = store.trips.find((t) => t.id === Number(tripId));
+    if (!trip) return [];
+    const approvedTravelerIds = store.requests
+      .filter((r) => r.tripId === Number(tripId) && r.status === 'approved')
+      .map((r) => r.travelerId);
+    return [trip.hostId, ...approvedTravelerIds];
+  },
+
+  async getUserTrips(userId) {
+    const uid = Number(userId);
+    const result = [];
+    for (const trip of store.trips) {
+      if (trip.hostId === uid) {
+        const host = store.users.find((u) => u.id === trip.hostId);
+        result.push({
+          ...enrichTrip(trip),
+          requestStatus: 'host',
+          requestId: null,
+          host: { id: trip.hostId, name: host?.name ?? '', rating: host?.rating ?? 5, verified: host?.verified ?? false }
+        });
+      } else {
+        const req = store.requests.find((r) => r.tripId === trip.id && r.travelerId === uid);
+        if (req) {
+          const host = store.users.find((u) => u.id === trip.hostId);
+          result.push({
+            ...enrichTrip(trip),
+            requestStatus: req.status,
+            requestId: req.id,
+            host: { id: trip.hostId, name: host?.name ?? '', rating: host?.rating ?? 5, verified: host?.verified ?? false }
+          });
+        }
+      }
+    }
+    return result;
+  },
+
   async updateRequestStatus(requestId, status) {
     const request = store.requests.find((entry) => entry.id === Number(requestId));
     if (!request) return null;
     request.status = status;
+    // Keep seatsLeft in sync with approved count, matching MySQL behaviour
+    const trip = store.trips.find((t) => t.id === request.tripId);
+    if (trip) {
+      const approvedCount = store.requests.filter((r) => r.tripId === trip.id && r.status === 'approved').length;
+      trip.seatsLeft = trip.seatsTotal - approvedCount;
+    }
     return request;
+  },
+
+  async updateTrip(tripId, payload) {
+    const trip = store.trips.find((t) => t.id === Number(tripId));
+    if (!trip) return null;
+    const updatable = [
+      'title', 'origin', 'destination', 'departureDate', 'departureTime',
+      'seatsTotal', 'estimatedSplit', 'vibe', 'travelMode', 'description',
+      'meetingPoint', 'genderPreference', 'rules', 'itinerary'
+    ];
+    for (const key of updatable) {
+      if (payload[key] !== undefined) trip[key] = payload[key];
+    }
+    // Auto-update title when origin/destination change but title wasn't explicitly set
+    if (payload.title === undefined && (payload.origin !== undefined || payload.destination !== undefined)) {
+      trip.title = `${trip.origin} to ${trip.destination} Shared Trip`;
+    }
+    return enrichTrip(trip);
   },
 
   async updateTripStatus(tripId, status) {
@@ -131,6 +214,8 @@ export const mockRepository = {
     if (payload.phone !== undefined) user.phone = payload.phone;
     if (payload.city !== undefined) user.city = payload.city;
     if (payload.bio !== undefined) user.bio = payload.bio;
+    if (payload.role) user.role = payload.role;
+    if (payload.gender !== undefined) user.gender = payload.gender || null;
     return sanitizeUser(user);
   },
 
@@ -168,6 +253,89 @@ export const mockRepository = {
 
     store.messages.push(message);
     return message;
+  },
+
+  async getTripCancelContacts(tripId) {
+    const trip = store.trips.find((t) => t.id === Number(tripId));
+    if (!trip) return [];
+    return store.requests
+      .filter((r) => r.tripId === Number(tripId) && r.status === 'approved')
+      .map((r) => {
+        const user = store.users.find((u) => u.id === r.travelerId);
+        return { email: user?.email ?? '', name: user?.name ?? '', title: trip.title, origin: trip.origin, destination: trip.destination, departureDate: trip.departureDate };
+      });
+  },
+
+  async getTripHostContact(tripId) {
+    const trip = store.trips.find((t) => t.id === Number(tripId));
+    if (!trip) return null;
+    const host = store.users.find((u) => u.id === trip.hostId);
+    if (!host) return null;
+    return { hostUserId: host.id, hostEmail: host.email, hostName: host.name, tripTitle: trip.title };
+  },
+
+  async getTripReviews(tripId) {
+    return store.reviews.filter((r) => r.tripId === Number(tripId));
+  },
+
+  async submitReview(tripId, reviewerUserId, revieweeUserId, rating, comment) {
+    if (Number(reviewerUserId) === Number(revieweeUserId)) {
+      throw Object.assign(new Error('Cannot review yourself'), { code: 'SELF_REVIEW' });
+    }
+    const duplicate = store.reviews.find(
+      (r) => r.tripId === Number(tripId) && r.reviewerUserId === Number(reviewerUserId) && r.revieweeUserId === Number(revieweeUserId)
+    );
+    if (duplicate) {
+      const err = new Error('Already reviewed'); err.errno = 1062; throw err;
+    }
+    const reviewer = store.users.find((u) => u.id === Number(reviewerUserId));
+    const reviewee = store.users.find((u) => u.id === Number(revieweeUserId));
+    const trip = store.trips.find((t) => t.id === Number(tripId));
+    const review = {
+      id: Date.now(),
+      tripId: Number(tripId),
+      tripTitle: trip?.title ?? '',
+      reviewerUserId: Number(reviewerUserId),
+      reviewerName: reviewer?.name ?? '',
+      revieweeUserId: Number(revieweeUserId),
+      revieweeName: reviewee?.name ?? '',
+      rating: Number(rating),
+      comment: comment || null,
+      createdAt: new Date().toISOString()
+    };
+    store.reviews.push(review);
+    return { id: review.id };
+  },
+
+  async getUserById(userId) {
+    const user = store.users.find((u) => u.id === Number(userId));
+    if (!user) return null;
+    const reviewCount = store.reviews.filter((r) => r.revieweeUserId === Number(userId)).length;
+    const { passwordHash, emailVerified, ...pub } = user;
+    return { ...pub, reviewCount };
+  },
+
+  async getUserReviews(userId) {
+    return store.reviews
+      .filter((r) => r.revieweeUserId === Number(userId))
+      .map(({ revieweeUserId, revieweeName, ...rest }) => rest);
+  },
+
+  async submitContactMessage(_payload) {
+    // No-op in mock — no database or email in demo mode
+    return { id: Date.now() };
+  },
+
+  async saveFcmToken(_userId, _token) {
+    // No-op in mock
+  },
+
+  async getFcmTokensForUsers(_userIds) {
+    return [];
+  },
+
+  async deleteFcmTokens(_tokens) {
+    // No-op in mock
   },
 
   async login(payload) {

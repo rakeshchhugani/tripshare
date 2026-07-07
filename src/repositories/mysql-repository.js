@@ -47,6 +47,14 @@ export function createMysqlRepository(config) {
     UNIQUE KEY uq_user_token (user_id, token)
   )`).catch(console.error);
 
+  pool.query(`CREATE TABLE IF NOT EXISTS saved_trips (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    trip_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_saved (user_id, trip_id)
+  )`).catch(console.error);
+
   return {
     async getLandingStats() {
       const [[stats]] = await pool.query(
@@ -82,6 +90,7 @@ export function createMysqlRepository(config) {
           t.travel_mode AS travelMode,
           t.status,
           t.gender_preference AS genderPreference,
+          t.category,
           t.description,
           t.meeting_point AS meetingPoint,
           u.id AS hostId,
@@ -121,6 +130,7 @@ export function createMysqlRepository(config) {
           t.travel_mode AS travelMode,
           t.status,
           t.gender_preference AS genderPreference,
+          t.category,
           t.description,
           t.meeting_point AS meetingPoint,
           u.id AS hostId,
@@ -161,6 +171,7 @@ export function createMysqlRepository(config) {
           t.travel_mode AS travelMode,
           t.status,
           t.gender_preference AS genderPreference,
+          t.category,
           t.description,
           t.meeting_point AS meetingPoint,
           t.rules,
@@ -209,8 +220,8 @@ export function createMysqlRepository(config) {
     async createTrip(payload) {
       const [result] = await pool.query(
         `INSERT INTO trips
-          (host_user_id, title, origin, destination, departure_date, departure_time, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, rules, itinerary, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (host_user_id, title, origin, destination, departure_date, departure_time, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, category, rules, itinerary, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           payload.hostUserId || 1,
           payload.title || `${payload.origin} to ${payload.destination} Shared Trip`,
@@ -226,6 +237,7 @@ export function createMysqlRepository(config) {
           payload.description,
           payload.meetingPoint,
           payload.genderPreference || 'mix',
+          payload.category || null,
           JSON.stringify(payload.rules || []),
           JSON.stringify(payload.itinerary || []),
           payload.status === 'draft' ? 'draft' : 'open'
@@ -239,7 +251,7 @@ export function createMysqlRepository(config) {
         `SELECT t.id, t.title, t.origin, t.destination, t.departure_date AS departureDate, t.departure_time AS departureTime,
           t.seats_total AS seatsTotal, t.seats_left AS seatsLeft, t.estimated_split AS estimatedSplit,
           t.vibe, t.travel_mode AS travelMode, t.status, t.gender_preference AS genderPreference,
-          t.description, t.meeting_point AS meetingPoint,
+          t.category, t.description, t.meeting_point AS meetingPoint,
           u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified
         FROM trips t INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.host_user_id = ? ORDER BY t.departure_date, t.departure_time`,
@@ -252,7 +264,7 @@ export function createMysqlRepository(config) {
       return {
         host: users[0] || null,
         stats: {
-          tripsHosted: trips.length,
+          tripsHosted: trips.filter(t => t.status !== 'draft').length,
           pendingRequests: allRequests.flat().filter((r) => r.status === 'pending').length,
           seatsLeft: trips.reduce((total, trip) => total + Number(trip.seatsLeft), 0)
         },
@@ -519,6 +531,15 @@ export function createMysqlRepository(config) {
     },
 
     async updateTrip(tripId, payload) {
+      // Lock core route/date fields for in-progress trips
+      const [[cur]] = await pool.query('SELECT status FROM trips WHERE id = ? LIMIT 1', [tripId]);
+      if (cur?.status === 'in_progress') {
+        delete payload.origin;
+        delete payload.destination;
+        delete payload.departureDate;
+        delete payload.departureTime;
+      }
+
       const fields = [];
       const values = [];
       if (payload.title !== undefined) { fields.push('title = ?'); values.push(payload.title); }
@@ -542,6 +563,7 @@ export function createMysqlRepository(config) {
       if (payload.description !== undefined) { fields.push('description = ?'); values.push(payload.description); }
       if (payload.meetingPoint !== undefined) { fields.push('meeting_point = ?'); values.push(payload.meetingPoint); }
       if (payload.genderPreference !== undefined) { fields.push('gender_preference = ?'); values.push(payload.genderPreference); }
+      if (payload.category !== undefined) { fields.push('category = ?'); values.push(payload.category); }
       if (payload.rules !== undefined) { fields.push('rules = ?'); values.push(JSON.stringify(payload.rules)); }
       if (payload.itinerary !== undefined) { fields.push('itinerary = ?'); values.push(JSON.stringify(payload.itinerary)); }
       if (!fields.length) return this.getTripById(tripId);
@@ -698,6 +720,7 @@ export function createMysqlRepository(config) {
           t.travel_mode AS travelMode,
           t.status,
           t.gender_preference AS genderPreference,
+          t.category,
           t.description,
           t.meeting_point AS meetingPoint,
           u.id AS hostId,
@@ -723,6 +746,80 @@ export function createMysqlRepository(config) {
           verified: Boolean(row.hostVerified)
         }
       }));
+    },
+
+    async getPublicUserTrips(userId) {
+      const [hosted] = await pool.query(
+        `SELECT t.id, t.title, t.origin, t.destination,
+           t.departure_date AS departureDate, t.departure_time AS departureTime,
+           t.seats_total AS seatsTotal, t.seats_left AS seatsLeft,
+           t.estimated_split AS estimatedSplit, t.vibe, t.travel_mode AS travelMode,
+           t.status, t.category,
+           u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified
+         FROM trips t INNER JOIN users u ON u.id = t.host_user_id
+         WHERE t.host_user_id = ? AND t.status NOT IN ('draft','cancelled')
+         ORDER BY t.departure_date DESC`,
+        [userId]
+      );
+      const [[{ traveledCount }]] = await pool.query(
+        `SELECT COUNT(*) AS traveledCount FROM trip_requests tr
+         INNER JOIN trips t ON t.id = tr.trip_id
+         WHERE tr.traveler_user_id = ? AND tr.status = 'approved' AND t.status = 'completed'`,
+        [userId]
+      );
+      return {
+        hosted: hosted.map(row => ({
+          ...row,
+          host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified) }
+        })),
+        traveledCount: Number(traveledCount)
+      };
+    },
+
+    async getSavedTrips(userId) {
+      const [rows] = await pool.query(
+        `SELECT
+          t.id, t.title, t.origin, t.destination,
+          t.departure_date AS departureDate, t.departure_time AS departureTime,
+          t.seats_total AS seatsTotal, t.seats_left AS seatsLeft,
+          t.estimated_split AS estimatedSplit, t.vibe, t.travel_mode AS travelMode,
+          t.status, t.gender_preference AS genderPreference, t.category,
+          t.description, t.meeting_point AS meetingPoint,
+          u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified,
+          st.created_at AS savedAt
+        FROM saved_trips st
+        INNER JOIN trips t ON t.id = st.trip_id
+        INNER JOIN users u ON u.id = t.host_user_id
+        WHERE st.user_id = ?
+        ORDER BY st.created_at DESC`,
+        [userId]
+      );
+      return rows.map(row => ({
+        ...row,
+        host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified) }
+      }));
+    },
+
+    async saveTrip(userId, tripId) {
+      await pool.query(
+        `INSERT IGNORE INTO saved_trips (user_id, trip_id) VALUES (?, ?)`,
+        [userId, tripId]
+      );
+    },
+
+    async unsaveTrip(userId, tripId) {
+      await pool.query(
+        `DELETE FROM saved_trips WHERE user_id = ? AND trip_id = ?`,
+        [userId, tripId]
+      );
+    },
+
+    async isTripSaved(userId, tripId) {
+      const [[row]] = await pool.query(
+        `SELECT id FROM saved_trips WHERE user_id = ? AND trip_id = ? LIMIT 1`,
+        [userId, tripId]
+      );
+      return !!row;
     },
 
     pool,

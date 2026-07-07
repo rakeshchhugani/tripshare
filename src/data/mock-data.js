@@ -19,11 +19,12 @@ const trips = [
     departureDate: '2026-05-08',
     departureTime: '05:30',
     seatsTotal: 4,
-    seatsLeft: 2,
+    seatsLeft: 3,
     estimatedSplit: 1450,
     vibe: 'Chill',
     travelMode: 'Car',
     status: 'open',
+    genderPreference: 'mix',
     description: 'Leaving early to avoid traffic. Breakfast stop near Meerut, riverside cafe by noon, and return on Sunday evening.',
     tags: ['Weekend', 'No smoking', 'Scenic'],
     meetingPoint: 'Akshardham Metro parking',
@@ -44,11 +45,12 @@ const trips = [
     departureDate: '2026-05-09',
     departureTime: '06:00',
     seatsTotal: 4,
-    seatsLeft: 2,
+    seatsLeft: 4,
     estimatedSplit: 1250,
     vibe: 'Scenic',
     travelMode: 'Car',
     status: 'open',
+    genderPreference: 'women_only',
     description: 'Relaxed route with coffee stops, a lunch halt in Kushalnagar, and sunset at the estate stay.',
     tags: ['Backpackers', 'Coffee stops', 'No smoking'],
     meetingPoint: 'Hebbal flyover service road',
@@ -69,11 +71,12 @@ const trips = [
     departureDate: '2026-05-14',
     departureTime: '19:30',
     seatsTotal: 5,
-    seatsLeft: 3,
+    seatsLeft: 5,
     estimatedSplit: 2100,
     vibe: 'Flexible',
     travelMode: 'SUV',
     status: 'open',
+    genderPreference: 'mix',
     description: 'Night drive with playlist rotation, one dinner halt, and a South Goa stay for a slower trip.',
     tags: ['Music', 'Beach stay', 'Flexible plan'],
     meetingPoint: 'Wakad bridge pickup lane',
@@ -105,6 +108,8 @@ const messages = [
   { id: 5003, tripId: 101, senderId: 3, senderName: 'Rohan Patel', message: 'Can we stop for breakfast before 8 if possible?', createdAt: '2026-04-29T11:08:00Z' }
 ];
 
+const reviews = [];
+
 const categories = {
   travelModes: ['Car', 'SUV', 'Bike convoy', 'Train meet-up'],
   vibes: ['Chill', 'Scenic', 'Adventure', 'Flexible', 'Fast'],
@@ -118,6 +123,7 @@ export function createMockStore() {
     requests: structuredClone(requests),
     expenses: structuredClone(expenses),
     messages: structuredClone(messages),
+    reviews: structuredClone(reviews),
     categories: structuredClone(categories)
   };
 }

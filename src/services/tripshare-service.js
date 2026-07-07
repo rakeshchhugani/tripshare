@@ -142,6 +142,26 @@ export function createTripshareService(repository) {
 
     resetPasswordByToken(rawToken, newPassword) {
       return repository.resetPasswordByToken(rawToken, newPassword);
+    },
+
+    getPublicUserTrips(userId) {
+      return repository.getPublicUserTrips(userId);
+    },
+
+    getSavedTrips(userId) {
+      return repository.getSavedTrips(userId);
+    },
+
+    saveTrip(userId, tripId) {
+      return repository.saveTrip(userId, tripId);
+    },
+
+    unsaveTrip(userId, tripId) {
+      return repository.unsaveTrip(userId, tripId);
+    },
+
+    isTripSaved(userId, tripId) {
+      return repository.isTripSaved(userId, tripId);
     }
   };
 }
