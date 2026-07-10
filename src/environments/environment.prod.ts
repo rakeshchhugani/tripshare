@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://tripshare-production.up.railway.app/api'
+  apiUrl: 'https://coroute.in/api'
 };
