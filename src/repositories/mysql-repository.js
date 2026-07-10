@@ -55,15 +55,81 @@ export function createMysqlRepository(config) {
     UNIQUE KEY uq_saved (user_id, trip_id)
   )`).catch(console.error);
 
+  // Seed sample reviews for the landing page if the table is empty
+  pool.query(`
+    INSERT IGNORE INTO reviews (trip_id, reviewer_user_id, reviewee_user_id, rating, comment)
+    SELECT seed.trip_id, seed.reviewer_id, seed.host_id, seed.rating, seed.comment
+    FROM (
+      SELECT
+        (SELECT t.id FROM trips t ORDER BY t.id LIMIT 1 OFFSET 0)                                      AS trip_id,
+        (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 0) ORDER BY u.id LIMIT 1 OFFSET 0) AS reviewer_id,
+        (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 0)                                  AS host_id,
+        5 AS rating,
+        'Met my best travel buddies on TripShare. Transparent costs, great vibe check, and the host was super responsive.' AS comment
+      UNION ALL SELECT
+        (SELECT t.id FROM trips t ORDER BY t.id LIMIT 1 OFFSET 0),
+        (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 0) ORDER BY u.id LIMIT 1 OFFSET 1),
+        (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 0),
+        5,
+        'As a solo female traveler I was skeptical, but the verified profiles gave me confidence. Ladakh with 4 strangers who felt like friends by day 2.'
+      UNION ALL SELECT
+        (SELECT t.id FROM trips t ORDER BY t.id LIMIT 1 OFFSET 1),
+        (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 1) ORDER BY u.id LIMIT 1 OFFSET 0),
+        (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 1),
+        5,
+        'Hosted my first trip through TripShare. The approval flow was smooth, chat kept everyone in sync, and splitting costs was completely hassle-free.'
+      UNION ALL SELECT
+        (SELECT t.id FROM trips t ORDER BY t.id LIMIT 1 OFFSET 1),
+        (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 1) ORDER BY u.id LIMIT 1 OFFSET 1),
+        (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 1),
+        4,
+        'Saved almost ₹4,000 by sharing transport. The cost breakdown was completely transparent — no surprise bills at the end.'
+      UNION ALL SELECT
+        (SELECT t.id FROM trips t ORDER BY t.id LIMIT 1 OFFSET 2),
+        (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 2) ORDER BY u.id LIMIT 1 OFFSET 0),
+        (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 2),
+        5,
+        'Loved the vibe filter! Found a group that matched my travel style perfectly. Spiti Valley did not disappoint.'
+      UNION ALL SELECT
+        (SELECT t.id FROM trips t ORDER BY t.id LIMIT 1 OFFSET 2),
+        (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 2) ORDER BY u.id LIMIT 1 OFFSET 1),
+        (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 2),
+        5,
+        'The group chat before departure really helped us coordinate. Met some genuinely great people and came back with memories worth keeping.'
+    ) seed
+    WHERE seed.trip_id IS NOT NULL
+      AND seed.reviewer_id IS NOT NULL
+      AND seed.host_id IS NOT NULL
+      AND seed.reviewer_id != seed.host_id
+      AND NOT EXISTS (SELECT 1 FROM reviews LIMIT 1)
+  `).catch(console.error);
+
   return {
     async getLandingStats() {
       const [[stats]] = await pool.query(
         `SELECT
-          (SELECT COUNT(*) FROM trips WHERE status = 'open') AS openTrips,
-          (SELECT COUNT(DISTINCT host_user_id) FROM trips) AS activeHosts,
-          (SELECT COUNT(*) FROM users WHERE is_verified = 1) AS verifiedTravelers`
+          (SELECT COUNT(*) FROM trips WHERE status = 'open')        AS openTrips,
+          (SELECT COUNT(DISTINCT host_user_id) FROM trips)          AS activeHosts,
+          (SELECT COUNT(*) FROM users WHERE is_verified = 1)        AS verifiedTravelers,
+          (SELECT COUNT(*) FROM trips WHERE status != 'draft')      AS totalTrips,
+          (SELECT COUNT(*) FROM users)                              AS totalUsers,
+          (SELECT ROUND(AVG(rating), 1) FROM reviews)               AS avgRating,
+          (SELECT COUNT(*) FROM reviews)                            AS totalReviews`
       );
       return stats;
+    },
+
+    async getPopularDestinations(limit = 6) {
+      const [rows] = await pool.query(
+        `SELECT destination, COUNT(*) AS tripCount
+         FROM trips
+         WHERE status = 'open'
+         GROUP BY destination
+         ORDER BY tripCount DESC
+         LIMIT ?`,
+        [limit]
+      );
+      return rows.map(r => ({ name: r.destination, trips: Number(r.tripCount) }));
     },
 
     async getCategories() {
@@ -425,7 +491,10 @@ export function createMysqlRepository(config) {
       if (payload.city !== undefined) { fields.push('city = ?'); values.push(payload.city); }
       if (payload.bio !== undefined) { fields.push('bio = ?'); values.push(payload.bio); }
       if (payload.role) { fields.push('role = ?'); values.push(payload.role); }
-      if (payload.gender !== undefined) { fields.push('gender = ?'); values.push(payload.gender || null); }
+      if (payload.gender !== undefined) {
+        const [[cur]] = await pool.query('SELECT gender FROM users WHERE id = ? LIMIT 1', [userId]);
+        if (!cur?.gender) { fields.push('gender = ?'); values.push(payload.gender || null); }
+      }
       if (!fields.length) return this.getCurrentUser(userId);
       values.push(userId);
       await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, values);
@@ -524,7 +593,7 @@ export function createMysqlRepository(config) {
 
     async getCurrentUser(userId) {
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified FROM users WHERE id = ? LIMIT 1`,
+        `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified FROM users WHERE id = ? LIMIT 1`,
         [userId]
       );
       return normalizeUser(rows[0] || null);
@@ -570,6 +639,22 @@ export function createMysqlRepository(config) {
       values.push(tripId);
       await pool.query(`UPDATE trips SET ${fields.join(', ')} WHERE id = ?`, values);
       return this.getTripById(tripId);
+    },
+
+    async getLandingReviews(limit = 8) {
+      const [rows] = await pool.query(
+        `SELECT r.id, r.rating, r.comment,
+                ru.full_name AS reviewerName,
+                t.destination
+         FROM reviews r
+         INNER JOIN users ru ON ru.id = r.reviewer_user_id
+         INNER JOIN trips  t  ON t.id  = r.trip_id
+         WHERE r.comment IS NOT NULL AND TRIM(r.comment) != ''
+         ORDER BY r.created_at DESC
+         LIMIT ?`,
+        [limit]
+      );
+      return rows;
     },
 
     async getTripReviews(tripId) {
@@ -728,7 +813,9 @@ export function createMysqlRepository(config) {
           u.rating AS hostRating,
           u.is_verified AS hostVerified,
           tr.id AS requestId,
-          tr.status AS requestStatus
+          tr.status AS requestStatus,
+          tr.created_at AS requestedAt,
+          tr.updated_at AS respondedAt
         FROM trip_requests tr
         INNER JOIN trips t ON t.id = tr.trip_id
         INNER JOIN users u ON u.id = t.host_user_id

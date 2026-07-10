@@ -16,11 +16,29 @@ function enrichTrip(trip) {
 
 export const mockRepository = {
   async getLandingStats() {
+    const reviews = store.reviews ?? [];
     return {
-      openTrips: store.trips.filter((trip) => trip.status === 'open').length,
-      activeHosts: new Set(store.trips.map((trip) => trip.hostId)).size,
-      verifiedTravelers: store.users.filter((user) => user.verified).length
+      openTrips:         store.trips.filter((trip) => trip.status === 'open').length,
+      activeHosts:       new Set(store.trips.map((trip) => trip.hostId)).size,
+      verifiedTravelers: store.users.filter((user) => user.verified).length,
+      totalTrips:        store.trips.filter((t) => t.status !== 'draft').length,
+      totalUsers:        store.users.length,
+      avgRating:         reviews.length > 0
+        ? Math.round(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length * 10) / 10
+        : null,
+      totalReviews:      reviews.length,
     };
+  },
+
+  async getPopularDestinations(limit = 6) {
+    const counts = {};
+    store.trips
+      .filter(t => t.status === 'open')
+      .forEach(t => { counts[t.destination] = (counts[t.destination] || 0) + 1; });
+    return Object.entries(counts)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, limit)
+      .map(([name, trips]) => ({ name, trips }));
   },
 
   async getCategories() {
@@ -215,7 +233,7 @@ export const mockRepository = {
     if (payload.city !== undefined) user.city = payload.city;
     if (payload.bio !== undefined) user.bio = payload.bio;
     if (payload.role) user.role = payload.role;
-    if (payload.gender !== undefined) user.gender = payload.gender || null;
+    if (payload.gender !== undefined && !user.gender) user.gender = payload.gender || null;
     return sanitizeUser(user);
   },
 
@@ -272,6 +290,20 @@ export const mockRepository = {
     const host = store.users.find((u) => u.id === trip.hostId);
     if (!host) return null;
     return { hostUserId: host.id, hostEmail: host.email, hostName: host.name, tripTitle: trip.title };
+  },
+
+  async getLandingReviews(limit = 8) {
+    return (store.reviews ?? [])
+      .filter(r => r.comment && r.comment.trim())
+      .sort((a, b) => b.id - a.id)
+      .slice(0, limit)
+      .map(r => ({
+        id: r.id,
+        rating: r.rating,
+        comment: r.comment,
+        reviewerName: store.users.find(u => u.id === r.reviewerUserId)?.name ?? 'Traveler',
+        destination: store.trips.find(t => t.id === r.tripId)?.destination ?? '',
+      }));
   },
 
   async getTripReviews(tripId) {

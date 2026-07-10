@@ -1,10 +1,18 @@
 export function createTripshareService(repository) {
   return {
     getLandingData() {
-      return Promise.all([repository.getLandingStats(), repository.getFeaturedTrips(), repository.getCategories()]).then(([stats, featuredTrips, categories]) => ({
+      return Promise.all([
+        repository.getLandingStats(),
+        repository.getFeaturedTrips(),
+        repository.getCategories(),
+        repository.getPopularDestinations(),
+        repository.getLandingReviews(),
+      ]).then(([stats, featuredTrips, categories, destinations, reviews]) => ({
         stats,
         featuredTrips,
-        categories
+        categories,
+        destinations,
+        reviews,
       }));
     },
 

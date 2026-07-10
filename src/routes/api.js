@@ -279,6 +279,24 @@ export function createApiRouter(service, sessions) {
 
   router.patch('/me', requireAuth, async (req, res, next) => {
     try {
+      const newRole = req.body.role;
+      if (newRole === 'traveler') {
+        const currentUser = await service.getCurrentUser(req.auth.userId);
+        const isDowngrade = currentUser?.role === 'host' || currentUser?.role === 'both';
+        if (isDowngrade) {
+          const dashboard = await service.getHostDashboard(req.auth.userId);
+          const activeTrips = (dashboard.trips ?? []).filter(
+            t => t.status === 'open' || t.status === 'in_progress'
+          );
+          if (activeTrips.length > 0) {
+            return res.status(400).json({
+              error: 'role_downgrade_blocked',
+              message: `You have ${activeTrips.length} active trip${activeTrips.length > 1 ? 's' : ''} as a host. Cancel or complete them before switching to Traveler role.`,
+              activeTrips: activeTrips.map(t => ({ id: t.id, title: t.title, status: t.status }))
+            });
+          }
+        }
+      }
       const user = await service.updateProfile(req.auth.userId, req.body);
       res.json(user);
     } catch (error) {
