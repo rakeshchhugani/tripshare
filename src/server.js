@@ -16,8 +16,13 @@ const sessions = (!env.useMockData && repository.pool)
 
 const app = express();
 
+const ALLOWED_ORIGINS = [
+  'https://coroute.in',
+  'https://www.coroute.in',
+  'http://localhost:4200',
+];
 app.use(cors({
-  origin: true,
+  origin: (origin, cb) => cb(null, !origin || ALLOWED_ORIGINS.includes(origin)),
   credentials: true
 }));
 app.use(express.json());
