@@ -18,6 +18,36 @@ const CATEGORIES = [
 
 const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#2a5bd7','#7c3aed','#047857'];
 const VIBES   = ['Chill','Scenic','Adventure','Flexible','Fast'];
+
+function travelPhoto(destination: string, title = '', params = 'w=800&h=500', category?: string | null): string {
+  const t = `${destination} ${title}`.toLowerCase();
+  if (/goa|beach|coastal|alibaug|gokarna|varkala|tarkarli/.test(t))
+    return `https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&${params}&q=80`;
+  if (/manali|spiti|kullu|kasol|kufri|shimla|dharamshala|mcleod/.test(t))
+    return `https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&${params}&q=80`;
+  if (/leh|ladakh|pangong|nubra/.test(t))
+    return `https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&${params}&q=80`;
+  if (/rishikesh|haridwar|uttarakhand|kedarnath|badrinath|mussoorie|nainital/.test(t))
+    return `https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&${params}&q=80`;
+  if (/coorg|ooty|munnar|kerala|wayanad|kodaikanal|hampi/.test(t))
+    return `https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&${params}&q=80`;
+  if (/rajasthan|jaipur|jaisalmer|jodhpur|udaipur|pushkar|desert/.test(t))
+    return `https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&${params}&q=80`;
+  if (/agra|varanasi|banaras|lucknow|prayagraj/.test(t))
+    return `https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&${params}&q=80`;
+  if (/mumbai|delhi|bangalore|bengaluru|chennai|hyderabad|kolkata|pune/.test(t))
+    return `https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&${params}&q=80`;
+  const CAT: Record<string, string> = {
+    adventure: 'photo-1469521669194-babb45599def',
+    beach:     'photo-1507525428034-b723cf961d3e',
+    mountains: 'photo-1464822759023-fed622ff2c3b',
+    road_trip: 'photo-1469854523086-cc02fe5d8800',
+    workation: 'photo-1542621334-a254cf47733d',
+  };
+  if (category && CAT[category])
+    return `https://images.unsplash.com/${CAT[category]}?auto=format&fit=crop&${params}&q=80`;
+  return `https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&${params}&q=80`;
+}
 const MODES   = ['Car','SUV','Bike','Train','Bus'];
 const GENDERS = [
   { value: 'mix',        label: 'Mixed'      },
@@ -104,7 +134,7 @@ const BUDGET_PRESETS = [
             <div class="fc-overlay"></div>
             <div class="fc-top">
               <span class="fc-badge" [ngClass]="seatBadge(t).cls">{{ seatBadge(t).label }}</span>
-              <button class="fc-heart" [class.fc-heart-saved]="savedIds().has(t.id)" (click)="toggleSave(t.id, $event)">
+              <button class="fc-heart" [class.fc-heart-saved]="savedIds().has(t.id)" [class.heart-pop]="animatingIds().has(t.id)" (click)="toggleSave(t.id, $event)">
                 <svg width="13" height="13" viewBox="0 0 24 24" [attr.fill]="savedIds().has(t.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
             </div>
@@ -183,7 +213,7 @@ const BUDGET_PRESETS = [
             <div class="tc-img" [style.backgroundImage]="'url(' + tripImage(t) + ')'">
               <div class="tc-img-ov"></div>
               <span class="tc-badge" [ngClass]="seatBadge(t).cls">{{ seatBadge(t).label }}</span>
-              <button class="tc-heart" [class.tc-heart-saved]="savedIds().has(t.id)" (click)="toggleSave(t.id, $event)">
+              <button class="tc-heart" [class.tc-heart-saved]="savedIds().has(t.id)" [class.heart-pop]="animatingIds().has(t.id)" (click)="toggleSave(t.id, $event)">
                 <svg width="13" height="13" viewBox="0 0 24 24" [attr.fill]="savedIds().has(t.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
               <div class="tc-vibe-chip">{{ t.vibe }}</div>
@@ -437,7 +467,8 @@ const BUDGET_PRESETS = [
     .fc:hover { transform: translateY(-3px); }
     .fc-overlay { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.06) 0%, rgba(0,0,0,.18) 40%, rgba(0,0,0,.78) 100%); }
     .fc-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 2; }
-    .fc-heart { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,.22); backdrop-filter: blur(4px); border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s; }
+    .fc-heart { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,.22); backdrop-filter: blur(4px); border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s, transform .12s; }
+    .fc-heart:active { transform: scale(0.82); }
     .fc-heart-saved { background: rgba(244,63,94,.75); }
     .fc-body { position: absolute; bottom: 0; left: 0; right: 0; padding: 14px; z-index: 2; color: #fff; }
     .fc-title { font-size: .93rem; font-weight: 700; margin: 0 0 4px; line-height: 1.3; }
@@ -482,14 +513,22 @@ const BUDGET_PRESETS = [
     }
     .tc-img-ov { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.04) 60%, rgba(0,0,0,.28) 100%); }
     .tc-badge { position: absolute; bottom: 10px; left: 10px; z-index: 2; }
+    @keyframes heart-pop {
+      0%   { transform: scale(1); }
+      35%  { transform: scale(1.55); }
+      65%  { transform: scale(0.82); }
+      100% { transform: scale(1); }
+    }
+    .heart-pop { animation: heart-pop .38s cubic-bezier(.36,.07,.19,.97) forwards; }
     .tc-heart {
       position: absolute; top: 10px; right: 10px; z-index: 2;
       width: 30px; height: 30px; border-radius: 50%;
       background: rgba(255,255,255,.85); backdrop-filter: blur(4px);
       border: none; color: #666; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      transition: background .15s, color .15s;
+      transition: background .15s, color .15s, transform .12s;
     }
+    .tc-heart:active { transform: scale(0.82); }
     .tc-heart-saved { background: #f43f5e; color: #fff; }
     .tc-vibe-chip {
       position: absolute; top: 10px; left: 10px; z-index: 2;
@@ -705,6 +744,7 @@ export class DiscoverPageComponent {
 
   readonly trips         = signal<Trip[]>([]);
   readonly savedIds      = signal<Set<number>>(new Set());
+  readonly animatingIds  = signal<Set<number>>(new Set());
   readonly query         = signal('');
   readonly vibe          = signal('');
   readonly gender        = signal('');
@@ -835,6 +875,8 @@ export class DiscoverPageComponent {
 
   toggleSave(tripId: number, event: Event): void {
     event.stopPropagation();
+    this.animatingIds.update(s => new Set([...s, tripId]));
+    setTimeout(() => this.animatingIds.update(s => { const n = new Set(s); n.delete(tripId); return n; }), 400);
     event.preventDefault();
     if (!this.auth.isAuthenticated()) {
       this.router.navigate(['/auth']);
@@ -854,13 +896,11 @@ export class DiscoverPageComponent {
   safe(html: string): SafeHtml { return this.sanitizer.bypassSecurityTrustHtml(html); }
 
   tripImage(trip: Trip): string {
-    const n = (trip.destination + trip.id).split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-    return `https://picsum.photos/seed/${n % 997}/800/500`;
+    return travelPhoto(trip.destination, trip.title, 'w=800&h=500', trip.category);
   }
 
   destImage(dest: string): string {
-    const n = dest.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-    return `https://picsum.photos/seed/${(n * 7 + 313) % 997}/400/600`;
+    return travelPhoto(dest, '', 'w=400&h=600');
   }
 
   avatarColor(name: string): string { return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length]; }

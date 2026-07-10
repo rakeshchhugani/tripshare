@@ -59,28 +59,24 @@
       <span>Discover</span>
     </a>
 
-    <!-- Logged in only: centre + button -->
-    <a *ngIf="auth.isAuthenticated()" routerLink="/host/create" routerLinkActive="active" class="bnav-item bnav-add">
+    <!-- Hosts only: centre + button -->
+    <a *ngIf="auth.isHost()" routerLink="/host/create" routerLinkActive="active" class="bnav-item bnav-add">
       <span class="bnav-add-circle">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </span>
       <span>Add Trip</span>
     </a>
 
-    <!-- Logged in traveler: My Trips | Logged in host: Dashboard -->
-    <a *ngIf="auth.isAuthenticated() && !auth.isHost()" routerLink="/my-trips" routerLinkActive="active" class="bnav-item">
+    <!-- All logged-in users: My Trips -->
+    <a *ngIf="auth.isAuthenticated()" routerLink="/my-trips" routerLinkActive="active" class="bnav-item">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
       <span>My Trips</span>
-    </a>
-    <a *ngIf="auth.isAuthenticated() && auth.isHost()" routerLink="/host/dashboard" routerLinkActive="active" class="bnav-item">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-      <span>Dashboard</span>
     </a>
 
     <!-- Logged in: Account | Guest: Sign In -->
     <a *ngIf="auth.isAuthenticated()" routerLink="/auth" routerLinkActive="active" class="bnav-item">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      <span>Account</span>
+      <span>Profile</span>
     </a>
     <a *ngIf="!auth.isAuthenticated()" routerLink="/auth" routerLinkActive="active" class="bnav-item">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
@@ -89,16 +85,4 @@
 
   </nav>
 
-  <footer class="footer">
-    <div>
-      <strong>Tripshare</strong>
-      <p>Host shared routes, approve travelers, plan together, and split the journey clearly.</p>
-    </div>
-    <div class="footer-links">
-      <a routerLink="/host/dashboard" *ngIf="auth.isHost()">Host dashboard</a>
-      <a routerLink="/help">Help & Support</a>
-      <a routerLink="/privacy">Privacy Policy</a>
-      <a routerLink="/terms">Terms of Service</a>
-    </div>
-  </footer>
 </div>

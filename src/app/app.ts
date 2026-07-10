@@ -51,7 +51,10 @@ export class App {
   }
 
   logout(): void {
-    this.auth.logout().subscribe();
+    this.auth.logout().subscribe({
+      next:  () => this.router.navigate(['/auth']),
+      error: () => { this.auth.clearSession(); this.router.navigate(['/auth']); }
+    });
   }
 
   tapToast(): void {

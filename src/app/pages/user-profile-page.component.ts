@@ -13,20 +13,33 @@ function avatarColor(name: string): string {
   return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
 }
 
-function tripImage(trip: { destination: string; title?: string }): string {
+function tripImage(trip: { destination: string; title?: string; category?: string | null }): string {
   const t = `${trip.destination} ${trip.title ?? ''}`.toLowerCase();
-  if (/goa|beach|coastal|alibaug|gokarna/.test(t))
+  if (/goa|beach|coastal|alibaug|gokarna|varkala|tarkarli/.test(t))
     return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
-  if (/manali|spiti|kullu|kasol|kufri/.test(t))
+  if (/manali|spiti|kullu|kasol|kufri|shimla|dharamshala|mcleod/.test(t))
     return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=600&q=80';
-  if (/leh|ladakh/.test(t))
+  if (/leh|ladakh|pangong|nubra/.test(t))
     return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80';
-  if (/rishikesh|haridwar|uttarakhand|camp/.test(t))
+  if (/rishikesh|haridwar|uttarakhand|kedarnath|badrinath|mussoorie|nainital/.test(t))
     return 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=600&q=80';
-  if (/coorg|ooty|munnar|kerala|wayanad/.test(t))
+  if (/coorg|ooty|munnar|kerala|wayanad|kodaikanal|hampi/.test(t))
     return 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=80';
-  if (/rajasthan|jaipur|jaisalmer|desert/.test(t))
+  if (/rajasthan|jaipur|jaisalmer|jodhpur|udaipur|pushkar|desert/.test(t))
     return 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&q=80';
+  if (/agra|varanasi|banaras|lucknow|prayagraj/.test(t))
+    return 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=600&q=80';
+  if (/mumbai|delhi|bangalore|bengaluru|chennai|hyderabad|kolkata|pune/.test(t))
+    return 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=600&q=80';
+  const CAT: Record<string, string> = {
+    adventure: 'photo-1469521669194-babb45599def',
+    beach:     'photo-1507525428034-b723cf961d3e',
+    mountains: 'photo-1464822759023-fed622ff2c3b',
+    road_trip: 'photo-1469854523086-cc02fe5d8800',
+    workation: 'photo-1542621334-a254cf47733d',
+  };
+  if (trip.category && CAT[trip.category])
+    return `https://images.unsplash.com/${CAT[trip.category]}?auto=format&fit=crop&w=600&q=80`;
   return 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&q=80';
 }
 

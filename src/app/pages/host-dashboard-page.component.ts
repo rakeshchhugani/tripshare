@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal, effect } from '@angular/core';
+import { Component, inject, signal, effect, OnDestroy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { HostDashboard } from '../models';
 import { ApiService } from '../services/api.service';
@@ -34,6 +34,14 @@ function avatarColor(name: string): string {
 const STATUS_LABELS: Record<string, string> = {
   open: 'Open', sold_out: 'Sold out', in_progress: 'In progress',
   completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled', draft: 'Draft'
+};
+
+const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success' | 'info' | 'warn' }> = {
+  in_progress: { icon: '🚗', text: 'Trip started — have a great journey!',                type: 'info'    },
+  completed:   { icon: '✅', text: 'Trip marked as completed.',                            type: 'success' },
+  cancelled:   { icon: '❌', text: 'Trip has been cancelled.',                             type: 'warn'    },
+  closed:      { icon: '🔒', text: 'Trip closed — no new join requests will be accepted.', type: 'info'   },
+  open:        { icon: '🟢', text: 'Trip reopened and accepting join requests.',           type: 'success' },
 };
 
 @Component({
@@ -241,6 +249,24 @@ const STATUS_LABELS: Record<string, string> = {
     </div>
   `,
   styles: [`
+    /* ── FLASH BANNER ── */
+    .flash-banner {
+      position: fixed; top: 72px; left: 50%;
+      z-index: 8000; width: min(480px, calc(100% - 32px));
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 18px; border-radius: 14px;
+      font-size: 14px; font-weight: 700;
+      box-shadow: 0 8px 28px rgba(0,0,0,.18);
+      transition: opacity .22s ease, transform .22s ease;
+    }
+    .flash-success { background: #e8faf4; color: #0b5f4b; border: 1px solid #a7f3d0; }
+    .flash-info    { background: #e8f0ff; color: #1269f3; border: 1px solid #bfdbfe; }
+    .flash-warn    { background: #fff0ee; color: #b24331; border: 1px solid #fca5a5; }
+    .flash-icon    { font-size: 18px; flex-shrink: 0; }
+    .flash-text    { flex: 1; }
+    .flash-close   { background: none; border: none; cursor: pointer; font-size: 14px; opacity: .6; padding: 0 0 0 8px; color: inherit; }
+    .flash-close:hover { opacity: 1; }
+
     .dash-section { padding: 24px 0 80px; }
 
     /* ── SHIMMER SKELETON ── */
@@ -376,10 +402,12 @@ const STATUS_LABELS: Record<string, string> = {
     }
   `]
 })
-export class HostDashboardPageComponent {
-  private readonly api  = inject(ApiService);
+export class HostDashboardPageComponent implements OnDestroy {
+  private readonly api    = inject(ApiService);
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
+  private readonly auth   = inject(AuthService);
+  private flashEl:    HTMLElement | null = null;
+  private flashTimer: ReturnType<typeof setTimeout> | null = null;
 
   dashboard = signal<HostDashboard | null>(null);
   loading   = signal(true);
@@ -412,7 +440,59 @@ export class HostDashboardPageComponent {
   }
 
   setTripStatus(id: number, status: string): void {
-    this.api.updateTripStatus(id, status).subscribe({ next: () => this.load(), error: () => this.error.set('Failed to update trip status.') });
+    this.api.updateTripStatus(id, status).subscribe({
+      next: () => {
+        const f = STATUS_FLASH[status];
+        console.log('[TOAST] flash config=', f);
+        if (f) this.showToast(f);
+        setTimeout(() => this.load(), 0);
+      },
+      error: (e) => { console.error('[TOAST] error', e); this.error.set('Failed to update trip status.'); }
+    });
+  }
+
+  private showToast(f: { icon: string; text: string; type: string }): void {
+    if (this.flashEl) { this.flashEl.remove(); this.flashEl = null; }
+    if (this.flashTimer) clearTimeout(this.flashTimer);
+
+    const palette: Record<string, string> = {
+      success: 'background:#e8faf4;color:#0b5f4b;border:1px solid #a7f3d0',
+      info:    'background:#e8f0ff;color:#1269f3;border:1px solid #bfdbfe',
+      warn:    'background:#fff0ee;color:#b24331;border:1px solid #fca5a5',
+    };
+
+    const el = document.createElement('div');
+    el.style.cssText = [
+      'position:fixed', 'top:80px', 'left:50%',
+      'transform:translateX(-50%) translateY(-10px)',
+      'z-index:99999', 'width:min(480px,calc(100% - 32px))',
+      'display:flex', 'align-items:center', 'gap:10px',
+      'padding:14px 18px', 'border-radius:14px',
+      'font-size:14px', 'font-weight:700',
+      'box-shadow:0 8px 28px rgba(0,0,0,.18)',
+      'opacity:0', 'transition:opacity .22s ease,transform .22s ease',
+      palette[f.type] ?? 'background:#eee;color:#333',
+    ].join(';');
+    el.innerHTML = `<span style="font-size:18px;flex-shrink:0">${f.icon}</span>`
+                 + `<span style="flex:1">${f.text}</span>`;
+    document.body.appendChild(el);
+    this.flashEl = el;
+
+    requestAnimationFrame(() => {
+      el.style.opacity = '1';
+      el.style.transform = 'translateX(-50%) translateY(0)';
+    });
+
+    this.flashTimer = setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(-50%) translateY(-10px)';
+      setTimeout(() => { el.remove(); this.flashEl = null; }, 230);
+    }, 4000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.flashEl) { this.flashEl.remove(); this.flashEl = null; }
+    if (this.flashTimer) clearTimeout(this.flashTimer);
   }
 
   drafts(trips: any[]): any[]    { return (trips || []).filter(t => t.status === 'draft'); }

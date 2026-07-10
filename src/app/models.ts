@@ -90,11 +90,23 @@ export interface TripExpense {
   createdAt: string;
 }
 
+export interface LandingReview {
+  id: number;
+  rating: number;
+  comment: string;
+  reviewerName: string;
+  destination: string;
+}
+
 export interface LandingData {
   stats: {
     openTrips: number;
     activeHosts: number;
     verifiedTravelers: number;
+    totalTrips: number;
+    totalUsers: number;
+    avgRating: number | null;
+    totalReviews: number;
   };
   featuredTrips: Trip[];
   categories: {
@@ -102,6 +114,8 @@ export interface LandingData {
     vibes: string[];
     preferences: string[];
   };
+  destinations: { name: string; trips: number }[];
+  reviews: LandingReview[];
 }
 
 export interface Review {

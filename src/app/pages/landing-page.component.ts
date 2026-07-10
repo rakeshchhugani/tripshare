@@ -2,17 +2,38 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
-import { LandingData, Trip, JoinRequest } from '../models';
+import { LandingData, LandingReview, Trip, JoinRequest } from '../models';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1400&q=80';
 
-const POPULAR_DESTINATIONS = [
-  { name: 'Kasol',          trips: 12, img: 'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=400&q=80' },
-  { name: 'Leh Ladakh',     trips: 18, img: 'https://images.unsplash.com/photo-1469521669194-babb45599def?auto=format&fit=crop&w=400&q=80' },
-  { name: 'Tirthan Valley', trips:  9, img: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=80' },
-  { name: 'Rishikesh',      trips: 14, img: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80' },
-  { name: 'Coorg',          trips:  8, img: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80' },
-];
+const DEST_IMAGES: Record<string, string> = {
+  kasol:          'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=400&q=80',
+  'leh ladakh':   'https://images.unsplash.com/photo-1469521669194-babb45599def?auto=format&fit=crop&w=400&q=80',
+  ladakh:         'https://images.unsplash.com/photo-1469521669194-babb45599def?auto=format&fit=crop&w=400&q=80',
+  'tirthan valley':'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=80',
+  rishikesh:      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80',
+  coorg:          'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80',
+  goa:            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
+  manali:         'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=400&q=80',
+  spiti:          'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80',
+  rajasthan:      'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=400&q=80',
+  jaisalmer:      'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=400&q=80',
+  jaipur:         'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=400&q=80',
+  kerala:         'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=80',
+  munnar:         'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=80',
+  ooty:           'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=80',
+};
+
+const DEST_IMG_FALLBACK = 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=400&q=80';
+
+function getDestinationImg(name: string): string {
+  const key = name.toLowerCase();
+  if (DEST_IMAGES[key]) return DEST_IMAGES[key];
+  for (const [k, v] of Object.entries(DEST_IMAGES)) {
+    if (key.includes(k) || k.includes(key)) return v;
+  }
+  return DEST_IMG_FALLBACK;
+}
 
 const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#047857'];
 
@@ -44,6 +65,25 @@ const TESTIMONIALS = [
 ];
 
 const TRUST_AVTS = ['A','S','R','M','P'];
+
+const FAQS = [
+  {
+    q: 'How are people on TripShare verified?',
+    a: 'Every account requires email verification before posting or joining a trip. Hosts must complete their profile — photo, bio, and city — before their listing goes live. After each completed trip, both hosts and travelers rate each other publicly, so by the time someone has done a few trips their reputation is visible and verifiable.',
+  },
+  {
+    q: 'What if the host cancels last minute?',
+    a: 'Hosts who cancel after approvals have been made are flagged on their profile. Repeat cancellations result in a temporary posting suspension. We display a host\'s cancellation history on their public profile so you can make an informed decision before sending a join request.',
+  },
+  {
+    q: 'Is it safe to travel with strangers?',
+    a: 'These are vetted strangers with a paper trail. Every traveler has a visible review history, the host controls who gets approved, and the group chat before departure lets you get a sense of the crew before you commit. Most TripShare members have done 3+ trips — they\'re rarely strangers for long.',
+  },
+  {
+    q: 'What happens if I need to cancel my spot?',
+    a: 'You can withdraw your join request any time before the trip departs from your My Trips page. Once a trip is in progress, reach out to the host through the trip chat. Open communication goes a long way — hosts appreciate early notice so they can offer the seat to someone on the waitlist.',
+  },
+];
 
 function getTripImage(trip: Trip): string {
   const t = `${trip.destination} ${trip.title ?? ''}`.toLowerCase();
@@ -84,7 +124,7 @@ function avatarColor(name: string): string {
           <div class="trust-avs">
             <span *ngFor="let a of trustAvts" class="trust-av" [style.background]="trustAvColor(a)">{{ a }}</span>
           </div>
-          <span class="trust-count"><strong>1.2K+</strong> Happy travelers</span>
+          <span class="trust-count"><strong>{{ displayTravelers() }}</strong> Happy travelers</span>
         </div>
       </div>
 
@@ -156,8 +196,8 @@ function avatarColor(name: string): string {
             <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           </span>
           <div>
-            <strong>4.8/5</strong>
-            <span>From 650+ reviews</span>
+            <strong>{{ displayRating() }}/5</strong>
+            <span>From {{ displayReviews() }} reviews</span>
           </div>
         </div>
         <div class="stat-item">
@@ -220,30 +260,6 @@ function avatarColor(name: string): string {
       <div class="no-trips container" *ngIf="landing() && openTrips().length === 0">
         <p>No upcoming trips right now.</p>
         <a routerLink="/host/create" class="btn-sm">Be the first to host</a>
-      </div>
-    </section>
-
-    <!-- ── POPULAR DESTINATIONS ── -->
-    <section class="section">
-      <div class="sec-hd container">
-        <h2>Popular destinations</h2>
-      </div>
-      <div class="hscroll">
-        <a *ngFor="let d of destinations" class="dest-card" routerLink="/discover"
-           [queryParams]="{ q: d.name }"
-           [style.background-image]="'url(' + d.img + ')'">
-          <div class="dest-grad"></div>
-          <div class="dest-body">
-            <strong>{{ d.name }}</strong>
-            <span>{{ d.trips }} Trips</span>
-          </div>
-        </a>
-        <a class="dest-card dest-more" routerLink="/discover">
-          <span class="dest-more-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-          </span>
-          <span class="dest-more-lbl">Explore<br>more</span>
-        </a>
       </div>
     </section>
 
@@ -389,19 +405,109 @@ function avatarColor(name: string): string {
       </div>
     </section>
 
+    <!-- ── POPULAR DESTINATIONS ── -->
+    <section class="section">
+      <div class="sec-hd container">
+        <h2>Popular destinations</h2>
+      </div>
+      <div class="hscroll">
+        <a *ngFor="let d of destinations()" class="dest-card" routerLink="/discover"
+           [queryParams]="{ q: d.name }"
+           [style.background-image]="'url(' + d.img + ')'">
+          <div class="dest-grad"></div>
+          <div class="dest-body">
+            <strong>{{ d.name }}</strong>
+            <span>{{ d.trips }} Trips</span>
+          </div>
+        </a>
+        <a class="dest-card dest-more" routerLink="/discover">
+          <span class="dest-more-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="dest-more-lbl">Explore<br>more</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ── SAFETY & TRUST ── -->
+    <section class="st-section">
+      <div class="container">
+
+        <div class="st-head">
+          <span class="st-eyebrow">Safety &amp; Trust</span>
+          <h2 class="st-title">Why travelers choose TripShare</h2>
+          <p class="st-sub">We built verification, accountability, and transparency into every step — so you can focus on the journey, not the what-ifs.</p>
+        </div>
+
+        <!-- 4 trust pillars -->
+        <div class="st-pillars">
+
+          <div class="st-pillar">
+            <div class="st-icon si-green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            </div>
+            <h3>Verified profiles</h3>
+            <p>Every member verifies their email before posting or joining. Hosts build a public review history visible to all — no anonymous strangers.</p>
+          </div>
+
+          <div class="st-pillar">
+            <div class="st-icon si-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="23 11 17 17 14 14"/></svg>
+            </div>
+            <h3>Host accountability</h3>
+            <p>Hosts and travelers rate each other after every trip. Repeat cancellations are flagged publicly. Low-rated hosts lose posting privileges.</p>
+          </div>
+
+          <div class="st-pillar">
+            <div class="st-icon si-yellow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <h3>Transparent costs</h3>
+            <p>The estimated split is shown before you request. Every expense is logged in-app and shared with the whole group — no surprise bills at checkout.</p>
+          </div>
+
+          <div class="st-pillar">
+            <div class="st-icon si-purple">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <h3>Vibe-matched groups</h3>
+            <p>Filter by travel style, gender preference, and trip type. Write a short intro and get approved by the host — you're never randomly assigned to a group.</p>
+          </div>
+
+        </div>
+
+        <!-- FAQ accordion -->
+        <div class="st-faq">
+          <p class="st-faq-label">Common questions</p>
+
+          <div class="faq-item" *ngFor="let faq of faqs; let i = index">
+            <button class="faq-q" (click)="toggleFaq(i)" [class.faq-open]="openFaq() === i">
+              <span>{{ faq.q }}</span>
+              <svg class="faq-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-a" *ngIf="openFaq() === i">{{ faq.a }}</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
     <!-- ── TESTIMONIALS ── -->
     <section class="section testi-section">
       <div class="sec-hd container">
         <h2>What travelers say</h2>
       </div>
       <div class="hscroll testi-scroll">
-        <div class="testi-card" *ngFor="let t of testimonials">
+        <div class="testi-card" *ngFor="let t of testimonials()">
           <div class="testi-stars">
-            <svg *ngFor="let s of [1,2,3,4,5]" viewBox="0 0 24 24" fill="#f59e0b" width="14" height="14"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <svg *ngFor="let s of starsArray(t.rating)" viewBox="0 0 24 24" width="14" height="14"
+                 [attr.fill]="s <= t.rating ? '#f59e0b' : '#e5e7eb'">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
           </div>
           <p class="testi-quote">&ldquo;{{ t.quote }}&rdquo;</p>
           <div class="testi-author">
-            <span class="testi-av" [style.background]="t.color">{{ t.name[0] }}</span>
+            <span class="testi-av" [style.background]="memberColor(t.name)">{{ t.name[0] }}</span>
             <div>
               <strong>{{ t.name }}</strong>
               <span>Traveled to {{ t.destination }}</span>
@@ -416,7 +522,7 @@ function avatarColor(name: string): string {
       <div class="cta-inner container">
         <div class="cta-text">
           <h2>Ready to find your travel crew?</h2>
-          <p>Join 1,200+ verified travelers already exploring India together.</p>
+          <p>Join {{ displayTravelers() }} verified travelers already exploring India together.</p>
         </div>
         <div class="cta-btns">
           <a routerLink="/discover" class="cta-primary">
@@ -762,6 +868,64 @@ function avatarColor(name: string): string {
     .ap-member-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
     .ap-settled { font-size: 12px; font-weight: 800; color: #0b5f4b; margin-left: 4px; }
 
+    /* ── SAFETY & TRUST ── */
+    .st-section { padding: 56px 0 52px; background: #fff; }
+    .st-head { text-align: left; margin: 0 0 40px; }
+    .st-eyebrow {
+      display: inline-block; margin-bottom: 10px;
+      font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+      color: #1269f3; background: #eff6ff; padding: 4px 12px; border-radius: 999px;
+    }
+    .st-title { margin: 0 0 10px; font-size: clamp(20px,3.5vw,28px); font-weight: 900; color: #111; line-height: 1.2; }
+    .st-sub   { margin: 0; font-size: 15px; color: #666; line-height: 1.65; }
+
+    .st-pillars {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
+      margin-bottom: 40px;
+    }
+    .st-pillar {
+      padding: 22px 20px; border-radius: 20px;
+      border: 1.5px solid #eef0f4; background: #fafbfc;
+      transition: box-shadow .18s, transform .18s;
+    }
+    .st-pillar:hover { box-shadow: 0 6px 24px rgba(18,105,243,.09); transform: translateY(-2px); }
+    .st-icon {
+      width: 44px; height: 44px; border-radius: 14px; margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .si-green  { background: #d1fae5; color: #0b5f4b; }
+    .si-blue   { background: #dbeafe; color: #1269f3; }
+    .si-yellow { background: #fef3c7; color: #b45309; }
+    .si-purple { background: #ede9fe; color: #6d28d9; }
+    .st-pillar h3 { margin: 0 0 6px; font-size: 15px; font-weight: 900; color: #111; }
+    .st-pillar p  { margin: 0; font-size: 13px; color: #666; line-height: 1.6; }
+
+    .st-faq { width: 100%; }
+    .st-faq-label {
+      margin: 0 0 16px; font-size: 11px; font-weight: 800; letter-spacing: .1em;
+      text-transform: uppercase; color: #aab2be;
+    }
+    .faq-item { border-bottom: 1px solid #eef0f4; }
+    .faq-q {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; padding: 16px 4px; background: none; border: none; cursor: pointer;
+      font-size: 14px; font-weight: 800; color: #111; text-align: left;
+      transition: color .14s;
+    }
+    .faq-q:hover { color: #1269f3; }
+    .faq-open { color: #1269f3; }
+    .faq-chev { flex-shrink: 0; transition: transform .2s; }
+    .faq-open .faq-chev { transform: rotate(180deg); }
+    .faq-a {
+      padding: 0 4px 16px; font-size: 13.5px; color: #555; line-height: 1.7;
+      animation: faq-in .18s ease;
+    }
+    @keyframes faq-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 600px) {
+      .st-pillars { grid-template-columns: 1fr; }
+    }
+
     /* ── TESTIMONIALS ── */
     .testi-section { padding-top: 28px; }
     .testi-scroll { padding-bottom: 20px; }
@@ -860,9 +1024,28 @@ export class LandingPageComponent {
 
   readonly landing      = signal<LandingData | null>(null);
   readonly heroImg      = HERO_IMAGE;
-  readonly destinations = POPULAR_DESTINATIONS;
   readonly trustAvts    = TRUST_AVTS;
-  readonly testimonials = TESTIMONIALS;
+  readonly openFaq      = signal<number | null>(null);
+
+  readonly destinations = computed(() =>
+    (this.landing()?.destinations ?? []).map(d => ({
+      ...d,
+      img: getDestinationImg(d.name),
+    }))
+  );
+  readonly testimonials = computed<{ name: string; destination: string; quote: string; rating: number }[]>(() => {
+    const real = this.landing()?.reviews ?? [];
+    if (real.length > 0) {
+      return real.map(r => ({
+        name: r.reviewerName,
+        destination: r.destination,
+        quote: r.comment,
+        rating: r.rating,
+      }));
+    }
+    return TESTIMONIALS.map(t => ({ ...t, rating: 5 }));
+  });
+  readonly faqs         = FAQS;
   readonly activeStep   = signal(1);
   readonly sampleExpenses = [
     { label: 'Transport (shared cab)', total: 2400 },
@@ -880,17 +1063,41 @@ export class LandingPageComponent {
   readonly stats = computed(() => this.landing()?.stats ?? null);
 
   readonly displayTravelers = computed(() => {
-    const v = this.stats()?.verifiedTravelers ?? 0;
-    return v >= 100 ? `${v}+` : '1,200+';
+    const v = this.stats()?.totalUsers ?? 0;
+    if (v === 0) return '1,200+';
+    if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K+`;
+    return `${v}+`;
   });
 
   readonly displayTrips = computed(() => {
-    const v = this.stats()?.openTrips ?? 0;
-    return v >= 30 ? `${v}+` : '80+';
+    const v = this.stats()?.totalTrips ?? 0;
+    return v > 0 ? `${v}+` : '80+';
+  });
+
+  readonly displayRating = computed(() => {
+    const r = this.stats()?.avgRating;
+    if (r == null) return '4.8';
+    const n = typeof r === 'string' ? parseFloat(r) : r;
+    return isNaN(n) ? '4.8' : n.toFixed(1);
+  });
+
+  readonly displayReviews = computed(() => {
+    const n = this.stats()?.totalReviews ?? 0;
+    if (n === 0) return '650+';
+    if (n >= 1000) return `${Math.floor(n / 1000)}K+`;
+    return `${n}+`;
   });
 
   getTripImg    = getTripImage;
   memberColor   = avatarColor;
+
+  toggleFaq(i: number): void {
+    this.openFaq.set(this.openFaq() === i ? null : i);
+  }
+
+  starsArray(rating: number): number[] {
+    return [1, 2, 3, 4, 5];
+  }
 
   trustAvColor(a: string): string {
     return AVATAR_COLORS[a.charCodeAt(0) % AVATAR_COLORS.length];

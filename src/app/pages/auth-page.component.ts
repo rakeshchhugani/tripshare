@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 
@@ -28,6 +30,80 @@ import { AuthService } from '../services/auth.service';
           </div>
           <h1>{{ auth.user()!.name }}</h1>
           <p>Manage your personal details. Your email is fixed at registration.</p>
+
+          <!-- Illustration -->
+          <div class="left-illustration">
+            <svg viewBox="0 0 420 290" fill="none" xmlns="http://www.w3.org/2000/svg" class="ill-svg" aria-hidden="true">
+              <defs>
+                <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#dbeafe"/>
+                  <stop offset="100%" stop-color="#eff6ff"/>
+                </linearGradient>
+              </defs>
+              <!-- Sky -->
+              <rect width="420" height="290" rx="22" fill="url(#skyG)"/>
+              <!-- Sun -->
+              <circle cx="348" cy="66" r="34" fill="#fde68a"/>
+              <circle cx="348" cy="66" r="46" fill="#fde68a" opacity="0.22"/>
+              <!-- Cloud 1 -->
+              <ellipse cx="82" cy="62" rx="38" ry="14" fill="white" opacity="0.92"/>
+              <ellipse cx="108" cy="54" rx="26" ry="13" fill="white" opacity="0.92"/>
+              <ellipse cx="59" cy="59" rx="20" ry="10" fill="white" opacity="0.92"/>
+              <!-- Cloud 2 -->
+              <ellipse cx="218" cy="44" rx="28" ry="11" fill="white" opacity="0.7"/>
+              <ellipse cx="242" cy="37" rx="18" ry="9" fill="white" opacity="0.7"/>
+              <!-- Mountains back -->
+              <polygon points="0,205 68,108 136,205" fill="#93c5fd"/>
+              <polygon points="45,205 148,82 250,205" fill="#60a5fa"/>
+              <polygon points="175,205 298,70 420,205" fill="#3b82f6"/>
+              <polygon points="318,205 420,118 420,205" fill="#2563eb"/>
+              <!-- Snow caps -->
+              <polygon points="68,108 80,128 56,128" fill="white" opacity="0.88"/>
+              <polygon points="148,82 163,109 133,109" fill="white" opacity="0.88"/>
+              <polygon points="298,70 315,100 281,100" fill="white" opacity="0.88"/>
+              <!-- Rolling hills -->
+              <path d="M0,212 Q105,190 210,212 Q315,234 420,212 L420,290 L0,290 Z" fill="#86efac"/>
+              <path d="M0,230 Q105,212 210,230 Q315,248 420,230 L420,290 L0,290 Z" fill="#4ade80"/>
+              <path d="M0,250 Q105,235 210,250 Q315,265 420,250 L420,290 L0,290 Z" fill="#22c55e"/>
+              <!-- Road -->
+              <path d="M172,290 Q198,268 210,255 Q222,268 248,290 Z" fill="#94a3b8"/>
+              <rect x="208" y="274" width="4" height="9" rx="2" fill="white" opacity="0.55"/>
+              <rect x="209" y="261" width="3" height="7" rx="1.5" fill="white" opacity="0.4"/>
+              <!-- Tree left 1 -->
+              <rect x="56" y="231" width="6" height="20" rx="2" fill="#854d0e" opacity="0.55"/>
+              <polygon points="59,213 47,238 71,238" fill="#166534"/>
+              <polygon points="59,223 46,246 72,246" fill="#15803d"/>
+              <!-- Tree left 2 -->
+              <rect x="87" y="237" width="5" height="16" rx="2" fill="#854d0e" opacity="0.45"/>
+              <polygon points="89.5,222 79,243 100,243" fill="#166534"/>
+              <polygon points="89.5,230 77,248 102,248" fill="#15803d"/>
+              <!-- Tree right 1 -->
+              <rect x="330" y="228" width="6" height="20" rx="2" fill="#854d0e" opacity="0.55"/>
+              <polygon points="333,210 321,235 345,235" fill="#166534"/>
+              <polygon points="333,220 319,242 347,242" fill="#15803d"/>
+              <!-- Tree right 2 -->
+              <rect x="359" y="234" width="5" height="16" rx="2" fill="#854d0e" opacity="0.45"/>
+              <polygon points="361.5,220 351,241 372,241" fill="#166534"/>
+              <polygon points="361.5,228 349,246 374,246" fill="#15803d"/>
+              <!-- Car -->
+              <g transform="translate(182,247)">
+                <rect x="0" y="14" width="56" height="24" rx="6" fill="#1269f3"/>
+                <path d="M10,14 L15,2 L41,2 L46,14 Z" fill="#1269f3"/>
+                <rect x="16" y="3" width="11" height="9" rx="2" fill="#bfdbfe"/>
+                <rect x="29" y="3" width="11" height="9" rx="2" fill="#bfdbfe"/>
+                <circle cx="14" cy="38" r="8" fill="#1e293b"/>
+                <circle cx="14" cy="38" r="3.5" fill="#94a3b8"/>
+                <circle cx="42" cy="38" r="8" fill="#1e293b"/>
+                <circle cx="42" cy="38" r="3.5" fill="#94a3b8"/>
+                <rect x="53" y="17" width="5" height="7" rx="1" fill="#fef08a"/>
+                <rect x="-2" y="18" width="4" height="5" rx="1" fill="#fca5a5"/>
+              </g>
+            </svg>
+            <div class="ill-copy">
+              <h2 class="ill-heading">Your journey,<br>your story.</h2>
+              <p class="ill-sub">Explore, connect and travel with people who match your vibe.</p>
+            </div>
+          </div>
         </div>
 
         <div class="profile-card">
@@ -60,11 +136,15 @@ import { AuthService } from '../services/auth.service';
             </label>
             <div class="field-block">
               <span class="field-label">I identify as</span>
-              <p class="field-hint">Used to match you with gender-preferred trips.</p>
+              <p class="field-hint" *ngIf="!genderLocked()">Used to match you with gender-preferred trips.</p>
+              <p class="field-hint gender-locked-hint" *ngIf="genderLocked()">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Gender is set at registration and cannot be changed.
+              </p>
               <div class="gender-pills">
-                <label class="gpill" [class.gpill-active]="form.gender === 'female'" (click)="form.gender = 'female'">♀ Female</label>
-                <label class="gpill" [class.gpill-active]="form.gender === 'male'" (click)="form.gender = 'male'">♂ Male</label>
-                <label class="gpill" [class.gpill-active]="form.gender === 'prefer_not_to_say'" (click)="form.gender = 'prefer_not_to_say'">Prefer not to say</label>
+                <label class="gpill" [class.gpill-active]="form.gender === 'female'" [class.gpill-locked]="genderLocked()" (click)="!genderLocked() && (form.gender = 'female')">♀ Female</label>
+                <label class="gpill" [class.gpill-active]="form.gender === 'male'" [class.gpill-locked]="genderLocked()" (click)="!genderLocked() && (form.gender = 'male')">♂ Male</label>
+                <label class="gpill" [class.gpill-active]="form.gender === 'prefer_not_to_say'" [class.gpill-locked]="genderLocked()" (click)="!genderLocked() && (form.gender = 'prefer_not_to_say')">Prefer not to say</label>
               </div>
             </div>
             <p class="success-msg" *ngIf="saveResult()">{{ saveResult() }}</p>
@@ -487,6 +567,12 @@ import { AuthService } from '../services/auth.service';
     .error-msg { margin:0; padding:12px; border-radius:14px; background:#fff0ee; color:#b24331; font-size:14px; }
     .upgrade-banner { margin-bottom:24px; padding:16px 20px; border-radius:16px; background:#fff8e6; border:1.5px solid #f5c842; color:#7a5800; font-size:14px; line-height:1.5; }
     .upgrade-banner strong { display:block; margin-bottom:4px; font-size:15px; color:#5a4000; }
+    /* Illustration */
+    .left-illustration { margin-top:32px; }
+    .ill-svg { width:100%; height:auto; border-radius:22px; box-shadow:0 8px 28px rgba(18,105,243,.10); }
+    .ill-copy { margin-top:22px; }
+    .ill-heading { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(22px,2.4vw,30px); line-height:1.15; color:var(--ink); font-weight:900; }
+    .ill-sub { margin:0; font-size:14px; color:var(--body); line-height:1.65; max-width:340px; }
     /* Button spinner */
     @keyframes spin { to { transform:rotate(360deg); } }
     .btn-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:6px; }
@@ -501,6 +587,8 @@ import { AuthService } from '../services/auth.service';
     .gpill { display:flex; align-items:center; gap:6px; padding:10px 16px; border:2px solid var(--line); border-radius:999px; font-size:13px; font-weight:700; color:var(--body); cursor:pointer; transition:border-color .15s, background .15s; }
     .gpill input[type=radio] { display:none; }
     .gpill-active { border-color:var(--blue); background:#f0f5ff; color:var(--blue); }
+    .gpill-locked { opacity:.7; cursor:not-allowed; pointer-events:none; }
+    .gender-locked-hint { color:#8a7200; display:flex; align-items:center; gap:5px; }
     .profile-header-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
     .profile-header-top .eyebrow { margin-bottom:0; }
     .signout-mobile { display:none; }
@@ -671,6 +759,7 @@ import { AuthService } from '../services/auth.service';
     }
     @media (max-width:980px) {
       .auth-grid, .page-grid { grid-template-columns:1fr; }
+      .left-illustration { display:none; }
       .signout-mobile { display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border:1.5px solid #e5393520; border-radius:12px; background:#fff8f8; color:#c0392b; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; flex-shrink:0; }
       .signout-mobile svg { width:16px; height:16px; }
       .signout-mobile:hover { background:#feeaea; border-color:#e5393560; }
@@ -689,6 +778,7 @@ export class AuthPageComponent {
   loginForm = { email: 'aarav@tripshare.app', password: 'demo123' };
   registerForm = { name: '', email: '', phone: '', city: '', role: 'traveler', password: '', gender: '' };
 
+  readonly genderLocked = computed(() => !!this.auth.user()?.gender);
   readonly saving = signal(false);
   readonly saveResult = signal('');
   readonly saveError = signal('');
@@ -719,10 +809,26 @@ export class AuthPageComponent {
 
   saveProfile(): void {
     const previousRole = this.auth.user()?.role;
+    const isDowngrade = (previousRole === 'host' || previousRole === 'both') && this.form.role === 'traveler';
+
     this.saving.set(true);
     this.saveResult.set('');
     this.saveError.set('');
-    this.api.updateProfile(this.form).subscribe({
+
+    const preCheck$ = isDowngrade
+      ? this.api.getMyHostedTrips()
+      : of([] as any[]);
+
+    preCheck$.pipe(
+      switchMap((trips: any[]) => {
+        const active = trips.filter((t: any) => t.status === 'open' || t.status === 'in_progress');
+        if (active.length > 0) {
+          const names = active.map((t: any) => `"${t.title}"`).join(', ');
+          throw new Error(`You have ${active.length} active trip${active.length > 1 ? 's' : ''} as a host (${names}). Cancel or complete them before switching to Traveler role.`);
+        }
+        return this.api.updateProfile(this.form);
+      })
+    ).subscribe({
       next: (user) => {
         this.auth.updateUser(user);
         this.form.role = user.role;
@@ -733,9 +839,9 @@ export class AuthPageComponent {
           ? 'Role updated! You can now host trips — use "Host a trip" in the nav.'
           : 'Profile updated successfully.');
       },
-      error: () => {
+      error: (err) => {
         this.saving.set(false);
-        this.saveError.set('Failed to save changes. Please try again.');
+        this.saveError.set(err?.message || 'Failed to save changes. Please try again.');
       }
     });
   }
@@ -783,4 +889,5 @@ export class AuthPageComponent {
     this.auth.logout().subscribe({ error: () => this.auth.clearSession() });
     this.router.navigate(['/']);
   }
+
 }

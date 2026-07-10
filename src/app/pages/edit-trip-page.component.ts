@@ -182,9 +182,17 @@ import { AuthService } from '../services/auth.service';
           </div>
           <div class="itinerary-list" *ngIf="form.itinerary.length > 0">
             <div class="itinerary-row" *ngFor="let stop of form.itinerary; let i = index">
-              <input [(ngModel)]="stop.label" [name]="'stopLabel' + i" placeholder="Label (e.g. Departure)" />
+              <div class="stop-field">
+                <input [(ngModel)]="stop.label" [name]="'stopLabel' + i" placeholder="Label (e.g. Departure)"
+                       [class.input-error]="itineraryTouched() && !stop.label.trim()" />
+                <span class="field-error" *ngIf="itineraryTouched() && !stop.label.trim()">Required</span>
+              </div>
               <input [(ngModel)]="stop.time" [name]="'stopTime' + i" type="time" />
-              <input [(ngModel)]="stop.place" [name]="'stopPlace' + i" placeholder="Place (e.g. Hebbal flyover)" />
+              <div class="stop-field">
+                <input [(ngModel)]="stop.place" [name]="'stopPlace' + i" placeholder="Place (e.g. Hebbal flyover)"
+                       [class.input-error]="itineraryTouched() && !stop.place.trim()" />
+                <span class="field-error" *ngIf="itineraryTouched() && !stop.place.trim()">Required</span>
+              </div>
               <button type="button" class="remove-btn" (click)="removeStop(i)">×</button>
             </div>
           </div>
@@ -237,9 +245,10 @@ import { AuthService } from '../services/auth.service';
     .remove-btn:hover { color:#b24331; }
     .add-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; }
     .add-row input { height:42px; }
-    .itinerary-list { display:grid; gap:8px; }
-    .itinerary-row { display:grid; grid-template-columns:1fr 120px 1fr auto; gap:8px; align-items:center; }
+    .itinerary-list { display:grid; gap:10px; }
+    .itinerary-row { display:grid; grid-template-columns:1fr 120px 1fr auto; gap:8px; align-items:start; }
     .itinerary-row input { height:42px; }
+    .stop-field { display:grid; gap:3px; }
     .sm { height:42px; padding:0 16px; font-size:13px; white-space:nowrap; }
     .actions { display:flex; justify-content:flex-end; gap:12px; }
     @keyframes spin { to { transform:rotate(360deg); } }
@@ -269,6 +278,7 @@ export class EditTripPageComponent {
   readonly error = signal('');
   readonly tripStatus = signal('');
   readonly isInProgress = computed(() => this.tripStatus() === 'in_progress');
+  readonly itineraryTouched = signal(false);
 
   tripId = '';
 
@@ -346,13 +356,34 @@ export class EditTripPageComponent {
 
   addStop(): void { this.form.itinerary.push({ label: '', time: '', place: '' }); }
 
-  removeStop(i: number): void { this.form.itinerary.splice(i, 1); }
+  removeStop(i: number): void {
+    this.form.itinerary.splice(i, 1);
+    if (this.form.itinerary.length === 0) this.itineraryTouched.set(false);
+  }
+
+  private cleanItinerary(): void {
+    this.form.itinerary = this.form.itinerary.filter(
+      s => s.label.trim() || s.time || s.place.trim()
+    );
+  }
+
+  private hasInvalidStops(): boolean {
+    return this.form.itinerary.some(s => !s.label.trim() || !s.place.trim());
+  }
 
   cancel(): void { this.router.navigate(['/trips', this.tripId]); }
 
   submit(tripForm: NgForm): void {
     tripForm.form.markAllAsTouched();
     if (tripForm.invalid) return;
+
+    this.cleanItinerary();
+    if (this.hasInvalidStops()) {
+      this.itineraryTouched.set(true);
+      this.error.set('Each itinerary stop needs a label and a place before saving.');
+      return;
+    }
+    this.itineraryTouched.set(false);
 
     this.error.set('');
     this.saving.set(true);

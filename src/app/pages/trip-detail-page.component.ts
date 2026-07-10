@@ -11,6 +11,36 @@ import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 
+function travelPhoto(destination: string, title = '', category?: string | null): string {
+  const t = `${destination} ${title}`.toLowerCase();
+  if (/goa|beach|coastal|alibaug|gokarna|varkala|tarkarli/.test(t))
+    return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80';
+  if (/manali|spiti|kullu|kasol|kufri|shimla|dharamshala|mcleod/.test(t))
+    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=1200&q=80';
+  if (/leh|ladakh|pangong|nubra/.test(t))
+    return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80';
+  if (/rishikesh|haridwar|uttarakhand|kedarnath|badrinath|mussoorie|nainital/.test(t))
+    return 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1200&q=80';
+  if (/coorg|ooty|munnar|kerala|wayanad|kodaikanal|hampi/.test(t))
+    return 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1200&q=80';
+  if (/rajasthan|jaipur|jaisalmer|jodhpur|udaipur|pushkar|desert/.test(t))
+    return 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=1200&q=80';
+  if (/agra|varanasi|banaras|lucknow|prayagraj/.test(t))
+    return 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=1200&q=80';
+  if (/mumbai|delhi|bangalore|bengaluru|chennai|hyderabad|kolkata|pune/.test(t))
+    return 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=1200&q=80';
+  const CAT: Record<string, string> = {
+    adventure: 'photo-1469521669194-babb45599def',
+    beach:     'photo-1507525428034-b723cf961d3e',
+    mountains: 'photo-1464822759023-fed622ff2c3b',
+    road_trip: 'photo-1469854523086-cc02fe5d8800',
+    workation: 'photo-1542621334-a254cf47733d',
+  };
+  if (category && CAT[category])
+    return `https://images.unsplash.com/${CAT[category]}?auto=format&fit=crop&w=1200&q=80`;
+  return 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1200&q=80';
+}
+
 const EXPENSE_TYPE_COLORS: Record<string, string> = {
   Fuel:  '#1269f3',
   Tolls: '#e07b00',
@@ -34,7 +64,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             <div class="hero-img-actions">
-              <button class="hero-action-btn" [class.saved]="isSaved()" type="button" aria-label="Save trip" (click)="toggleSave()">
+              <button class="hero-action-btn" [class.saved]="isSaved()" [class.heart-pop]="heartAnimating()" type="button" aria-label="Save trip" (click)="toggleSave()">
                 <svg width="18" height="18" viewBox="0 0 24 24" [attr.fill]="isSaved() ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
               <button class="hero-action-btn" type="button" aria-label="Share trip" (click)="shareTrip()">
@@ -285,8 +315,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
         </div><!-- /hero-content -->
       </div><!-- /hero-card -->
 
-      <div class="detail-grid">
-        <article class="card">
+      <div class="detail-grid" *ngIf="(trip()!.itinerary || []).length > 0 || (trip()!.rules || []).length > 0">
+        <article class="card" *ngIf="(trip()!.itinerary || []).length > 0">
           <h3>Itinerary</h3>
           <div class="timeline">
             <div class="timeline-item" *ngFor="let item of (trip()!.itinerary || []); let last = last">
@@ -303,7 +333,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           </div>
         </article>
 
-        <article class="card">
+        <article class="card" *ngIf="(trip()!.rules || []).length > 0">
           <h3>Trip rules</h3>
           <ul>
             <li *ngFor="let rule of (trip()!.rules || [])">{{ rule }}</li>
@@ -364,7 +394,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
         </div>
       </article>
 
-      <article class="card expense-card">
+      <article class="card expense-card" *ngIf="!isUpcomingTrip()">
         <div class="members-header">
           <h3>Expense breakdown</h3>
           <span class="seats-badge" *ngIf="expenses().length > 0">
@@ -495,8 +525,16 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .back-btn:hover { background:rgba(0,0,0,.6); }
     /* Heart/share action buttons top-right */
     .hero-img-actions { position:absolute; top:14px; right:14px; z-index:2; display:flex; gap:8px; }
-    .hero-action-btn { width:36px; height:36px; border:none; border-radius:50%; background:rgba(0,0,0,.40); backdrop-filter:blur(8px); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .15s; }
+    @keyframes heart-pop {
+      0%   { transform: scale(1); }
+      35%  { transform: scale(1.55); }
+      65%  { transform: scale(0.82); }
+      100% { transform: scale(1); }
+    }
+    .heart-pop { animation: heart-pop .38s cubic-bezier(.36,.07,.19,.97) forwards; }
+    .hero-action-btn { width:36px; height:36px; border:none; border-radius:50%; background:rgba(0,0,0,.40); backdrop-filter:blur(8px); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .15s, transform .12s; }
     .hero-action-btn:hover { background:rgba(0,0,0,.6); }
+    .hero-action-btn:active { transform:scale(0.82); }
     .hero-action-btn.saved { color:#f43f5e; }
     .copy-toast { position:absolute; top:54px; right:0; background:#111; color:#fff; font-size:12px; font-weight:700; padding:6px 12px; border-radius:8px; white-space:nowrap; pointer-events:none; }
     .hero-card { display:flex; flex-direction:column; border-radius:30px; background:#fff; border:1px solid var(--line); box-shadow:0 16px 36px rgba(20,69,128,.07); overflow:hidden; }
@@ -797,6 +835,7 @@ export class TripDetailPageComponent implements OnDestroy {
   readonly copyToast = signal(false);
 
   readonly isSaved = signal(false);
+  readonly heartAnimating = signal(false);
 
   toggleSave() {
     const trip = this.trip();
@@ -805,6 +844,11 @@ export class TripDetailPageComponent implements OnDestroy {
       this.router.navigate(['/auth']);
       return;
     }
+    this.heartAnimating.set(false);
+    setTimeout(() => {
+      this.heartAnimating.set(true);
+      setTimeout(() => this.heartAnimating.set(false), 400);
+    });
     if (this.isSaved()) {
       this.api.unsaveTrip(trip.id).subscribe(() => this.isSaved.set(false));
     } else {
@@ -1080,6 +1124,35 @@ export class TripDetailPageComponent implements OnDestroy {
     });
   }
 
+  private showRequestConfirmToast(): void {
+    const el = document.createElement('div');
+    el.style.cssText = [
+      'position:fixed', 'top:80px', 'left:50%',
+      'transform:translateX(-50%) translateY(-12px)',
+      'z-index:99999', 'width:min(440px,calc(100% - 32px))',
+      'display:flex', 'align-items:center', 'gap:12px',
+      'padding:14px 18px', 'border-radius:14px',
+      'font-size:14px', 'font-weight:600', 'line-height:1.4',
+      'box-shadow:0 8px 28px rgba(0,0,0,.18)',
+      'background:#e8faf4', 'color:#0b5f4b', 'border:1px solid #a7f3d0',
+      'opacity:0', 'transition:opacity .22s ease,transform .22s ease',
+    ].join(';');
+    el.innerHTML =
+      `<span style="font-size:20px;flex-shrink:0">✅</span>` +
+      `<span style="flex:1">Request sent! Track it in ` +
+      `<a href="/my-trips" style="color:#0b5f4b;font-weight:800;text-decoration:underline">My Trips → Requested</a></span>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.opacity = '1';
+      el.style.transform = 'translateX(-50%) translateY(0)';
+    });
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(-50%) translateY(-12px)';
+      setTimeout(() => el.remove(), 230);
+    }, 5000);
+  }
+
   submitRequest(): void {
     const activeTrip = this.trip();
     if (!activeTrip) return;
@@ -1095,6 +1168,7 @@ export class TripDetailPageComponent implements OnDestroy {
     }).subscribe({
       next: () => {
         this.submittingRequest.set(false);
+        this.showRequestConfirmToast();
         this.intro = '';
         this.pickupPreference = '';
         this.showRerequestForm.set(false);
@@ -1209,18 +1283,7 @@ export class TripDetailPageComponent implements OnDestroy {
   }
 
   tripImage(trip: Trip): string {
-    const CATEGORY_PHOTOS: Record<string, string> = {
-      adventure:  'photo-1469521669194-babb45599def',
-      beach:      'photo-1507525428034-b723cf961d3e',
-      mountains:  'photo-1464822759023-fed622ff2c3b',
-      road_trip:  'photo-1469854523086-cc02fe5d8800',
-      workation:  'photo-1542621334-a254cf47733d',
-    };
-    if (trip.category && CATEGORY_PHOTOS[trip.category]) {
-      return `https://images.unsplash.com/${CATEGORY_PHOTOS[trip.category]}?auto=format&fit=crop&w=1200&q=80`;
-    }
-    const n = (trip.destination + trip.id).split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-    return `https://picsum.photos/seed/${n % 997}/1200/600`;
+    return travelPhoto(trip.destination, trip.title ?? '', trip.category);
   }
 
   categoryLabel(cat: string): string {
