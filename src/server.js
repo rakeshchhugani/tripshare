@@ -15,6 +15,7 @@ const sessions = (!env.useMockData && repository.pool)
   : createSessionStore();
 
 const app = express();
+app.set('trust proxy', 1); // required behind Nginx
 
 const ALLOWED_ORIGINS = [
   'https://coroute.in',
