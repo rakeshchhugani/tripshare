@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
 import { LandingData, LandingReview, Trip, JoinRequest } from '../models';
 
-const HERO_IMAGE = 'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1400&q=80';
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1539635278303-d4002c07eae3?auto=format&fit=crop&w=1400&q=80';
 
 const DEST_IMAGES: Record<string, string> = {
   kasol:          'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=400&q=80',
