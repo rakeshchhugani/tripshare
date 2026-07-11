@@ -55,6 +55,19 @@ export function createMysqlRepository(config) {
     UNIQUE KEY uq_saved (user_id, trip_id)
   )`).catch(console.error);
 
+  pool.query(`CREATE TABLE IF NOT EXISTS notifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    type VARCHAR(50) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    body VARCHAR(500) NULL,
+    trip_id INT NULL,
+    read_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user_read (user_id, read_at),
+    INDEX idx_user_created (user_id, created_at)
+  )`).catch(console.error);
+
   // Seed sample reviews for the landing page if the table is empty
   pool.query(`
     INSERT IGNORE INTO reviews (trip_id, reviewer_user_id, reviewee_user_id, rating, comment)
@@ -641,6 +654,49 @@ export function createMysqlRepository(config) {
       return this.getTripById(tripId);
     },
 
+    async getTopHosts(limit = 6) {
+      const [rows] = await pool.query(
+        `SELECT
+          u.id,
+          u.full_name        AS name,
+          u.rating,
+          u.is_verified      AS verified,
+          u.city,
+          u.bio,
+          u.created_at       AS memberSince,
+          COUNT(DISTINCT CASE WHEN t.status IN ('open','completed') THEN t.id END) AS tripsHosted,
+          COUNT(DISTINCT CASE WHEN t.status = 'completed' THEN t.id END)           AS tripsCompleted,
+          COUNT(DISTINCT tr.trip_id)                                                 AS tripsTravelled,
+          COUNT(DISTINCT r.id)                                                       AS reviewCount
+        FROM users u
+        LEFT JOIN trips t
+          ON t.host_user_id = u.id AND t.status != 'draft'
+        LEFT JOIN trip_requests tr
+          ON tr.traveler_user_id = u.id AND tr.status = 'approved'
+        LEFT JOIN reviews r
+          ON r.reviewee_user_id = u.id
+        WHERE u.rating >= 4.0 AND u.is_verified = 1
+        GROUP BY u.id, u.full_name, u.rating, u.is_verified, u.city, u.bio, u.created_at
+        HAVING tripsHosted >= 1
+        ORDER BY u.rating DESC, reviewCount DESC
+        LIMIT ?`,
+        [limit]
+      );
+      return rows.map(r => ({
+        id: r.id,
+        name: r.name,
+        rating: Number(r.rating),
+        verified: Boolean(r.verified),
+        city: r.city || null,
+        bio: r.bio || null,
+        memberSince: r.memberSince ? String(r.memberSince).slice(0, 7) : null,
+        tripsHosted: Number(r.tripsHosted),
+        tripsCompleted: Number(r.tripsCompleted),
+        tripsTravelled: Number(r.tripsTravelled),
+        reviewCount: Number(r.reviewCount),
+      }));
+    },
+
     async getLandingReviews(limit = 8) {
       const [rows] = await pool.query(
         `SELECT r.id, r.rating, r.comment,
@@ -907,6 +963,38 @@ export function createMysqlRepository(config) {
         [userId, tripId]
       );
       return !!row;
+    },
+
+    async createNotification(userId, type, title, body, tripId = null) {
+      const [result] = await pool.execute(
+        `INSERT INTO notifications (user_id, type, title, body, trip_id) VALUES (?, ?, ?, ?, ?)`,
+        [userId, type, title, body || null, tripId || null]
+      );
+      return result.insertId;
+    },
+
+    async getNotifications(userId, limit = 20) {
+      const [rows] = await pool.execute(
+        `SELECT id, type, title, body, trip_id AS tripId, read_at AS readAt, created_at AS createdAt
+         FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`,
+        [userId, limit]
+      );
+      return rows;
+    },
+
+    async getUnreadCount(userId) {
+      const [[row]] = await pool.execute(
+        `SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL`,
+        [userId]
+      );
+      return Number(row.count);
+    },
+
+    async markAllNotificationsRead(userId) {
+      await pool.execute(
+        `UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND read_at IS NULL`,
+        [userId]
+      );
     },
 
     pool,

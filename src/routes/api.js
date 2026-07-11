@@ -103,6 +103,7 @@ export function createApiRouter(service, sessions) {
             .catch((err) => console.error('[email] sendNewRequestEmail failed:', err?.message ?? err));
           pushToUsers(service, [contact.hostUserId], 'New join request', `${request.travelerName} wants to join your trip`, { tripId: req.params.tripId })
             .catch((err) => console.error('[push] new request notify failed:', err?.message ?? err));
+          service.createNotification(contact.hostUserId, 'new_request', 'New join request', `${request.travelerName} wants to join "${contact.tripTitle}"`, parseInt(req.params.tripId)).catch(() => {});
         }
       }).catch(() => {});
     } catch (error) {
@@ -175,6 +176,7 @@ export function createApiRouter(service, sessions) {
           const tripTitle = trip?.title ?? 'a trip';
           pushToUsers(service, others, `New message in "${tripTitle}"`, `${message.senderName}: ${message.message.slice(0, 80)}`, { tripId: req.params.tripId, page: 'chat' })
             .catch((err) => console.error('[push] chat notify failed:', err?.message ?? err));
+          others.forEach(uid => service.createNotification(uid, 'new_message', tripTitle, `${message.senderName}: ${message.message.slice(0, 80)}`, parseInt(req.params.tripId)).catch(() => {}));
         }
       }).catch(() => {});
     } catch (error) {
@@ -200,6 +202,7 @@ export function createApiRouter(service, sessions) {
             const body = `Host updated: ${changedLabels.join(', ')}. Check the trip and withdraw if needed.`;
             pushToUsers(service, others, `"${trip.title}" updated`, body, { tripId: req.params.tripId })
               .catch((err) => console.error('[push] trip update notify failed:', err?.message ?? err));
+            others.forEach(uid => service.createNotification(uid, 'trip_updated', '⚠️ Trip details updated', `Host updated ${changedLabels.join(', ')} for "${trip.title}"`, parseInt(req.params.tripId)).catch(() => {}));
           }
         }).catch(() => {});
       }
@@ -249,6 +252,7 @@ export function createApiRouter(service, sessions) {
           if (ids.length) {
             pushToUsers(service, ids, 'Trip cancelled', `Your trip "${cancelContacts[0].title}" has been cancelled`, { tripId: req.params.tripId })
               .catch((err) => console.error('[push] trip cancel notify failed:', err?.message ?? err));
+            ids.forEach(uid => service.createNotification(uid, 'trip_cancelled', '❌ Trip cancelled', `"${cancelContacts[0].title}" has been cancelled by the host.`, parseInt(req.params.tripId)).catch(() => {}));
           }
         }).catch(() => {});
       }
@@ -259,6 +263,7 @@ export function createApiRouter(service, sessions) {
           if (others.length) {
             pushToUsers(service, others, 'Trip is starting!', `"${trip.title}" is starting. Get ready!`, { tripId: req.params.tripId })
               .catch((err) => console.error('[push] trip start notify failed:', err?.message ?? err));
+            others.forEach(uid => service.createNotification(uid, 'trip_started', '🚗 Trip started!', `"${trip.title}" has started — have a great journey!`, parseInt(req.params.tripId)).catch(() => {}));
           }
         }).catch(() => {});
       }
@@ -269,6 +274,7 @@ export function createApiRouter(service, sessions) {
           if (others.length) {
             pushToUsers(service, others, 'Trip completed', `"${trip.title}" is complete. Leave a review!`, { tripId: req.params.tripId })
               .catch((err) => console.error('[push] trip complete notify failed:', err?.message ?? err));
+            others.forEach(uid => service.createNotification(uid, 'trip_completed', '✅ Trip complete!', `"${trip.title}" is complete. Leave a review for your crew!`, parseInt(req.params.tripId)).catch(() => {}));
           }
         }).catch(() => {});
       }
@@ -341,11 +347,13 @@ export function createApiRouter(service, sessions) {
           : `Your request for "${info.tripTitle}" was not approved`;
         pushToUsers(service, [info.travelerUserId], pushTitle, pushBody, { tripId: String(info.tripId) })
           .catch((err) => console.error('[push] request status notify failed:', err?.message ?? err));
+        service.createNotification(info.travelerUserId, status === 'approved' ? 'request_approved' : 'request_rejected', status === 'approved' ? '🎉 Request approved!' : 'Request not approved', pushBody, info.tripId).catch(() => {});
       }
       // Notify host when traveler withdraws (non-blocking)
       if (isTraveler && status === 'withdrawn') {
         pushToUsers(service, [info.hostUserId], 'Traveler withdrew', `${info.travelerName} withdrew their request for "${info.tripTitle}"`, { tripId: String(info.tripId) })
           .catch((err) => console.error('[push] withdraw notify failed:', err?.message ?? err));
+        service.createNotification(info.hostUserId, 'request_withdrawn', 'Traveler withdrew', `${info.travelerName} withdrew their request for "${info.tripTitle}"`, info.tripId).catch(() => {});
       }
     } catch (error) {
       next(error);
@@ -410,6 +418,26 @@ export function createApiRouter(service, sessions) {
     } catch (error) {
       next(error);
     }
+  });
+
+  router.get('/me/notifications', requireAuth, async (req, res, next) => {
+    try {
+      res.json(await service.getNotifications(req.auth.userId));
+    } catch (error) { next(error); }
+  });
+
+  router.get('/me/notifications/unread-count', requireAuth, async (req, res, next) => {
+    try {
+      const count = await service.getUnreadCount(req.auth.userId);
+      res.json({ count });
+    } catch (error) { next(error); }
+  });
+
+  router.patch('/me/notifications/read-all', requireAuth, async (req, res, next) => {
+    try {
+      await service.markAllNotificationsRead(req.auth.userId);
+      res.json({ ok: true });
+    } catch (error) { next(error); }
   });
 
   router.post('/me/fcm-token', requireAuth, async (req, res, next) => {

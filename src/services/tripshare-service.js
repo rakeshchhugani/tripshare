@@ -7,12 +7,14 @@ export function createTripshareService(repository) {
         repository.getCategories(),
         repository.getPopularDestinations(),
         repository.getLandingReviews(),
-      ]).then(([stats, featuredTrips, categories, destinations, reviews]) => ({
+        repository.getTopHosts(),
+      ]).then(([stats, featuredTrips, categories, destinations, reviews, topHosts]) => ({
         stats,
         featuredTrips,
         categories,
         destinations,
         reviews,
+        topHosts,
       }));
     },
 
@@ -170,6 +172,22 @@ export function createTripshareService(repository) {
 
     isTripSaved(userId, tripId) {
       return repository.isTripSaved(userId, tripId);
-    }
+    },
+
+    createNotification(userId, type, title, body, tripId = null) {
+      return repository.createNotification(userId, type, title, body, tripId);
+    },
+
+    getNotifications(userId) {
+      return repository.getNotifications(userId);
+    },
+
+    getUnreadCount(userId) {
+      return repository.getUnreadCount(userId);
+    },
+
+    markAllNotificationsRead(userId) {
+      return repository.markAllNotificationsRead(userId);
+    },
   };
 }

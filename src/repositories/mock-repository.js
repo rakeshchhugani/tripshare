@@ -292,6 +292,25 @@ export const mockRepository = {
     return { hostUserId: host.id, hostEmail: host.email, hostName: host.name, tripTitle: trip.title };
   },
 
+  async getTopHosts(limit = 6) {
+    return store.users
+      .filter(u => u.verified && u.rating >= 4.0)
+      .slice(0, limit)
+      .map((u, i) => ({
+        id: u.id,
+        name: u.name,
+        rating: u.rating,
+        verified: u.verified,
+        city: u.city || null,
+        bio: u.bio || null,
+        memberSince: '2024-01',
+        tripsHosted: 3 + i,
+        tripsCompleted: 2 + i,
+        tripsTravelled: 1 + i,
+        reviewCount: 5 + i * 2,
+      }));
+  },
+
   async getLandingReviews(limit = 8) {
     return (store.reviews ?? [])
       .filter(r => r.comment && r.comment.trim())
