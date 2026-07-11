@@ -618,7 +618,7 @@ function avatarColor(name: string): string {
     </section>
   `,
   styles: [`
-    .container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+    .container { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 0; }
 
     /* ── HERO ── */
     .hero {
@@ -707,13 +707,10 @@ function avatarColor(name: string): string {
 
     /* ── HERO SEARCH BAR ── */
     .hs-wrap {
-      padding: 0 16px;
-      margin-top: -36px;
+      width: min(1180px, calc(100% - 48px));
+      margin: -36px auto 0;
       position: relative;
       z-index: 20;
-      max-width: calc(1180px + 32px);
-      margin-left: auto;
-      margin-right: auto;
     }
     .hs-bar {
       display: flex;
@@ -826,12 +823,11 @@ function avatarColor(name: string): string {
     .hs-drop-opt.hs-drop-active svg { color: #1269f3; }
 
     /* ── STATS CARD ── */
-    .stats-card-wrap { padding: 0 16px; margin-top: 20px; position: relative; z-index: 10; }
+    .stats-card-wrap { width: min(1180px, calc(100% - 48px)); margin: 20px auto 0; position: relative; z-index: 10; }
     .stats-card {
       display: grid; grid-template-columns: repeat(4, 1fr);
       background: #fff; border-radius: 20px;
       box-shadow: 0 4px 24px rgba(0,0,0,.10); padding: 18px 8px;
-      max-width: 1180px; margin: 0 auto;
     }
     .stat-item {
       display: flex; align-items: center; gap: 10px;
@@ -864,7 +860,7 @@ function avatarColor(name: string): string {
     /* ── HORIZONTAL SCROLL ── */
     .hscroll {
       display: flex; gap: 14px; overflow-x: auto;
-      padding: 4px 20px 16px; -ms-overflow-style: none; scrollbar-width: none;
+      padding: 4px 24px 16px; -ms-overflow-style: none; scrollbar-width: none;
     }
     .hscroll::-webkit-scrollbar { display: none; }
 
@@ -1230,18 +1226,18 @@ function avatarColor(name: string): string {
     /* ── DESKTOP ── */
     @media (min-width: 761px) {
       .hero { min-height: 500px; align-items: center; }
-      .hero-inner { padding: 60px 20px; max-width: 1180px; margin: 0 auto; width: 100%; }
+      .hero-inner { padding: 60px 24px; width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
       h1 { font-size: 62px; }
-      .trust-block { top: 16px; right: calc((100% - 1180px) / 2 + 20px); }
+      .trust-block { top: 16px; right: calc((100% - min(1180px, calc(100% - 48px))) / 2 + 24px); }
       .trip-card { min-width: 220px; width: 220px; }
       .trip-card-sk { min-width: 220px; width: 220px; height: 300px; }
       .dest-card { min-width: 140px; width: 140px; height: 160px; }
-      .hscroll { max-width: 1180px; margin: 0 auto; }
+      .hscroll { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding-left: 0; padding-right: 0; }
       .hiw-layout { flex-direction: row; align-items: flex-start; gap: 60px; }
       .hiw-left { flex: 0 0 400px; }
       .hiw-title { font-size: 26px; }
       .hiw-right { flex: 1; }
-      .testi-scroll { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; padding: 4px 0 20px; max-width: 1180px; margin: 0 auto; }
+      .testi-scroll { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; padding: 4px 0 20px; width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
       .testi-card { min-width: unset; width: auto; }
       .cta-inner { flex-direction: row; justify-content: space-between; text-align: left; }
       .cta-text h2 { font-size: 30px; }
