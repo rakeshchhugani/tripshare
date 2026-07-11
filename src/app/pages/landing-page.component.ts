@@ -158,16 +158,6 @@ function avatarColor(name: string): string {
           </li>
         </ul>
 
-        <div class="hero-btns">
-          <a class="btn-browse" routerLink="/discover">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            Browse trips
-          </a>
-          <a class="btn-host-link" routerLink="/host/create">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-            Host a trip
-          </a>
-        </div>
       </div>
     </section>
 
@@ -692,18 +682,6 @@ function avatarColor(name: string): string {
     .fi-blue  { background: #dbeafe; color: #1269f3; }
     .fi-green { background: #d1fae5; color: #0b5f4b; }
 
-    /* CTA buttons */
-    .hero-btns { display: flex; gap: 10px; flex-wrap: wrap; }
-    .btn-browse, .btn-host-link {
-      display: inline-flex; align-items: center; gap: 7px;
-      height: 48px; padding: 0 22px; border-radius: 14px;
-      font-size: 14px; font-weight: 800; text-decoration: none;
-      transition: transform .14s, box-shadow .14s;
-    }
-    .btn-browse { background: #1269f3; color: #fff; box-shadow: 0 6px 18px rgba(18,105,243,.35); }
-    .btn-browse:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(18,105,243,.44); }
-    .btn-host-link { background: #fff; color: #111; border: 1.5px solid #d1d5db; }
-    .btn-host-link:hover { border-color: #1269f3; color: #1269f3; background: #f0f4ff; }
 
     /* ── HERO SEARCH BAR ── */
     .hs-wrap {
