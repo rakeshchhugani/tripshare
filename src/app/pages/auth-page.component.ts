@@ -169,12 +169,12 @@ import { AuthService } from '../services/auth.service';
           </a>
           <div class="auth-illustration" aria-hidden="true"></div>
           <div class="auth-mobile-copy">
-            <h1>Welcome to TripShare</h1>
+            <h1>Welcome to CoRoute</h1>
             <p>Explore amazing trips with awesome people. Login to unlock full experience.</p>
           <p>Create a free profile to request seats on shared trips, track your journeys, and manage your hosted routes — all in one place.</p>
         </div>
         <div class="benefit-card">
-          <h2>Why join TripShare?</h2>
+          <h2>Why join CoRoute?</h2>
           <div class="benefit-list">
             <div class="benefit-item"><span class="benefit-icon teal"></span><span><strong>Join group trips</strong><small>Travel with verified hosts and travelers</small></span></div>
             <div class="benefit-item"><span class="benefit-icon orange"></span><span><strong>Split expenses</strong><small>Save more by sharing costs</small></span></div>
@@ -184,7 +184,7 @@ import { AuthService } from '../services/auth.service';
         </div>
         </div>
         <div class="auth-desktop-art">
-          <a class="auth-logo" routerLink="/"><span class="auth-logo-mark">TS</span><span>TripShare</span></a>
+          <a class="auth-logo" routerLink="/"><span class="auth-logo-mark">CR</span><span>CoRoute</span></a>
           <div class="auth-art-copy">
             <h1>Travel together.<br>Make memories.<br><span>Save more.</span></h1>
             <p>Join a community of travelers exploring the world together.</p>
@@ -775,7 +775,7 @@ export class AuthPageComponent {
   mode: 'login' | 'register' = 'login';
   result = '';
   error = '';
-  loginForm = { email: 'aarav@tripshare.app', password: 'demo123' };
+  loginForm = { email: '', password: '' };
   registerForm = { name: '', email: '', phone: '', city: '', role: 'traveler', password: '', gender: '' };
 
   readonly genderLocked = computed(() => !!this.auth.user()?.gender);

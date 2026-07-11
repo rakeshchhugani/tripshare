@@ -3,8 +3,8 @@ import { tap } from 'rxjs';
 import { AuthResponse, User } from '../models';
 import { ApiService } from './api.service';
 
-const TOKEN_KEY = 'tripshare_token';
-const USER_KEY = 'tripshare_user';
+const TOKEN_KEY = 'coroute_token';
+const USER_KEY = 'coroute_user';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

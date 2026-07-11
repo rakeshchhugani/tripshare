@@ -35,7 +35,7 @@ import { ApiService } from '../services/api.service';
           <div class="check-icon">✓</div>
           <h1>Check your email</h1>
           <p class="subtitle">
-            If <strong>{{ email }}</strong> is registered with Tripshare, you'll receive a reset link shortly.
+            If <strong>{{ email }}</strong> is registered with CoRoute, you'll receive a reset link shortly.
           </p>
           <p class="hint">Didn't get it? Check your spam folder or <button class="link-btn" (click)="sent.set(false)">try again</button>.</p>
           <a class="button secondary" routerLink="/auth">Back to sign in</a>

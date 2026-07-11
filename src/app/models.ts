@@ -98,6 +98,20 @@ export interface LandingReview {
   destination: string;
 }
 
+export interface TopHost {
+  id: number;
+  name: string;
+  rating: number;
+  verified: boolean;
+  city: string | null;
+  bio: string | null;
+  memberSince: string | null;
+  tripsHosted: number;
+  tripsCompleted: number;
+  tripsTravelled: number;
+  reviewCount: number;
+}
+
 export interface LandingData {
   stats: {
     openTrips: number;
@@ -116,6 +130,17 @@ export interface LandingData {
   };
   destinations: { name: string; trips: number }[];
   reviews: LandingReview[];
+  topHosts: TopHost[];
+}
+
+export interface AppNotification {
+  id: number;
+  type: string;
+  title: string;
+  body: string | null;
+  tripId: number | null;
+  readAt: string | null;
+  createdAt: string;
 }
 
 export interface Review {

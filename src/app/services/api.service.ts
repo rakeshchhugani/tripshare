@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AuthResponse, ChatMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripExpense, User, UserReview } from '../models';
+import { AppNotification, AuthResponse, ChatMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripExpense, User, UserReview } from '../models';
 import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -151,6 +151,18 @@ export class ApiService {
 
   resetPassword(token: string, password: string): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/auth/reset-password`, { token, password });
+  }
+
+  getNotifications(): Observable<AppNotification[]> {
+    return this.http.get<AppNotification[]>(`${this.baseUrl}/me/notifications`);
+  }
+
+  getUnreadCount(): Observable<{ count: number }> {
+    return this.http.get<{ count: number }>(`${this.baseUrl}/me/notifications/unread-count`);
+  }
+
+  markAllNotificationsRead(): Observable<{ ok: boolean }> {
+    return this.http.patch<{ ok: boolean }>(`${this.baseUrl}/me/notifications/read-all`, {});
   }
 
   saveFcmToken(token: string): Observable<{ ok: boolean }> {

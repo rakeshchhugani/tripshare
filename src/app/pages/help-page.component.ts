@@ -90,7 +90,7 @@ const FAQS = [
             </div>
             <div class="info-item">
               <span class="info-label">Email us directly</span>
-              <strong>support&#64;tripshare.app</strong>
+              <strong>support&#64;coroute.in</strong>
             </div>
           </div>
         </div>

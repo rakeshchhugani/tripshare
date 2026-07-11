@@ -6,6 +6,7 @@ import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Review, Trip, TripExpense } from '../models';
+import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
@@ -51,7 +52,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ReadableTimePipe],
+  imports: [CommonModule, FormsModule, RouterLink, ReadableTimePipe, DicebearPipe],
   template: `
     <section class="container section" *ngIf="trip(); else stateTpl">
       <div class="hero-card">
@@ -107,7 +108,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
           <!-- Mobile: compact host row -->
           <div class="mob-host-row">
-            <div class="mob-host-avatar">{{ trip()!.host.name | slice:0:1 }}</div>
+            <img class="mob-host-avatar" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
             <span class="mob-host-name">Hosted by <a class="host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a></span>
             <span *ngIf="trip()!.host.verified" class="mob-verified">✓</span>
             <span class="mob-host-rating" *ngIf="(trip()!.host.reviewCount ?? 0) > 0">
@@ -159,7 +160,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           <div class="host-card">
             <span class="eyebrow small">Hosted by</span>
             <div class="host-name-row">
-              <div class="host-avatar">{{ trip()!.host.name | slice:0:1 }}</div>
+              <img class="host-avatar" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
               <div class="host-info">
                 <h3><a class="host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a></h3>
                 <div class="host-badge-row">
@@ -612,7 +613,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hero-meta strong { display:block; margin-top:4px; text-align:left; }
     .side-panel { display:grid; gap:14px; }
     .host-name-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
-    .host-avatar { width:44px; height:44px; border-radius:50%; background:#1269f3; color:#fff; font-weight:800; font-size:18px; display:flex; align-items:center; justify-content:center; text-transform:uppercase; flex-shrink:0; }
+    .host-avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; flex-shrink:0; display:block; }
     .host-info { min-width:0; }
     .host-card h3 { margin:0 0 4px; font-size:17px; }
     .host-badge-row { display:flex; gap:6px; flex-wrap:wrap; }
@@ -750,7 +751,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
       .hero-meta { display:none; }
       /* Show mobile-only elements */
       .mob-host-row { display:flex; align-items:center; gap:8px; margin:12px 0 16px; padding:12px 14px; background:var(--soft); border-radius:14px; flex-wrap:wrap; }
-      .mob-host-avatar { width:32px; height:32px; border-radius:50%; background:#1269f3; color:#fff; font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0; text-transform:uppercase; }
+      .mob-host-avatar { width:32px; height:32px; border-radius:50%; object-fit:cover; flex-shrink:0; display:block; }
       .mob-host-name { font-size:13px; color:var(--body); flex:1; min-width:0; }
       .mob-host-name a { color:var(--ink); font-weight:700; text-decoration:none; }
       .mob-verified { font-size:11px; font-weight:800; color:#0b5f4b; background:#e8faf4; padding:2px 7px; border-radius:999px; flex-shrink:0; }
@@ -859,7 +860,7 @@ export class TripDetailPageComponent implements OnDestroy {
   async shareTrip() {
     const trip = this.trip();
     const url = window.location.href;
-    const title = trip ? `${trip.origin} → ${trip.destination}` : 'Check out this trip on Tripshare';
+    const title = trip ? `${trip.origin} → ${trip.destination}` : 'Check out this trip on CoRoute';
     if (navigator.share) {
       try { await navigator.share({ title, url }); } catch {}
     } else {

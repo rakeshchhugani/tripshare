@@ -30,6 +30,7 @@ export class App {
   @HostListener('document:click', ['$event'])
   onDocumentClick(e: Event): void {
     if (!(e.target as Element).closest('.profile-menu')) this.dropdownOpen.set(false);
+    if (!(e.target as Element).closest('.notif-wrap')) this.notifications.closePanel();
   }
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -45,6 +46,7 @@ export class App {
     effect(() => {
       if (this.auth.isAuthenticated()) {
         this.notifications.init();
+        this.notifications.startPolling();
         this.api.getMyTrips().subscribe({
           next: (trips) => {
             const active = trips.filter(
@@ -76,6 +78,15 @@ export class App {
     } else {
       this.router.navigate(['/trips', t.tripId]);
     }
+  }
+
+  notifIcon(type: string): string {
+    const map: Record<string, string> = {
+      new_request: '👋', request_approved: '🎉', request_rejected: '😔',
+      request_withdrawn: '↩️', new_message: '💬', trip_started: '🚗',
+      trip_completed: '✅', trip_cancelled: '❌', trip_updated: '⚠️',
+    };
+    return map[type] ?? '🔔';
   }
 
   resendVerification(): void {

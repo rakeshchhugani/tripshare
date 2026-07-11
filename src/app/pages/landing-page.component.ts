@@ -3,7 +3,8 @@ import { Component, computed, HostListener, inject, signal } from '@angular/core
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
-import { LandingData, LandingReview, Trip, JoinRequest } from '../models';
+import { LandingData, LandingReview, TopHost, Trip, JoinRequest } from '../models';
+import { DicebearPipe } from '../pipes/dicebear.pipe';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1539635278303-d4002c07eae3?auto=format&fit=crop&w=1400&q=80';
 
@@ -40,7 +41,7 @@ const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#04785
 
 const TESTIMONIALS = [
   {
-    quote: "Met my best travel buddies on TripShare. The Kasol trip was planned so well — transparent costs, great vibe check, and the host was super responsive.",
+    quote: "Met my best travel buddies on CoRoute. The Kasol trip was planned so well — transparent costs, great vibe check, and the host was super responsive.",
     name: 'Priya Sharma', destination: 'Kasol, HP', color: '#b0388a'
   },
   {
@@ -48,7 +49,7 @@ const TESTIMONIALS = [
     name: 'Ananya Rao', destination: 'Leh Ladakh', color: '#0b5f4b'
   },
   {
-    quote: "Hosted my first Rishikesh trip through TripShare. Approval flow was smooth, chat kept everyone in sync, and splitting costs was completely hassle-free.",
+    quote: "Hosted my first Rishikesh trip through CoRoute. Approval flow was smooth, chat kept everyone in sync, and splitting costs was completely hassle-free.",
     name: 'Rohan Mehta', destination: 'Rishikesh, UK', color: '#1269f3'
   },
   {
@@ -60,7 +61,7 @@ const TESTIMONIALS = [
     name: 'Siddharth Joshi', destination: 'Spiti Valley, HP', color: '#e56c0a'
   },
   {
-    quote: "TripShare made hosting my first Rajasthan group trip effortless. The join-request flow saved hours of coordination, and every expense was split to the rupee.",
+    quote: "CoRoute made hosting my first Rajasthan group trip effortless. The join-request flow saved hours of coordination, and every expense was split to the rupee.",
     name: 'Vikram Singh', destination: 'Jaisalmer, RJ', color: '#047857'
   },
 ];
@@ -69,7 +70,7 @@ const TRUST_AVTS = ['A','S','R','M','P'];
 
 const FAQS = [
   {
-    q: 'How are people on TripShare verified?',
+    q: 'How are people on CoRoute verified?',
     a: 'Every account requires email verification before posting or joining a trip. Hosts must complete their profile — photo, bio, and city — before their listing goes live. After each completed trip, both hosts and travelers rate each other publicly, so by the time someone has done a few trips their reputation is visible and verifiable.',
   },
   {
@@ -78,7 +79,7 @@ const FAQS = [
   },
   {
     q: 'Is it safe to travel with strangers?',
-    a: 'These are vetted strangers with a paper trail. Every traveler has a visible review history, the host controls who gets approved, and the group chat before departure lets you get a sense of the crew before you commit. Most TripShare members have done 3+ trips — they\'re rarely strangers for long.',
+    a: 'These are vetted strangers with a paper trail. Every traveler has a visible review history, the host controls who gets approved, and the group chat before departure lets you get a sense of the crew before you commit. Most CoRoute members have done 3+ trips — they\'re rarely strangers for long.',
   },
   {
     q: 'What happens if I need to cancel my spot?',
@@ -110,7 +111,7 @@ function avatarColor(name: string): string {
 @Component({
   standalone: true,
   selector: 'app-landing-page',
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, DicebearPipe],
   template: `
     <!-- ── HERO ── -->
     <section class="hero" [style.--hero-img]="'url(' + heroImg + ')'">
@@ -171,6 +172,17 @@ function avatarColor(name: string): string {
             Where are you going?
           </label>
           <input class="hs-input" [(ngModel)]="searchDest" placeholder="Search destinations" (keyup.enter)="findTrips()" />
+        </div>
+
+        <div class="hs-sep"></div>
+
+        <!-- Date -->
+        <div class="hs-field">
+          <label class="hs-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            When?
+          </label>
+          <input class="hs-input hs-date" type="date" [(ngModel)]="searchDate" [min]="today" />
         </div>
 
         <div class="hs-sep"></div>
@@ -283,7 +295,7 @@ function avatarColor(name: string): string {
     <section class="section">
       <div class="sec-hd container">
         <h2>Upcoming trips</h2>
-        <a routerLink="/discover" class="view-all">View all &rarr;</a>
+        <a routerLink="/discover" class="view-all">View all trips &rarr;</a>
       </div>
 
       <div class="hscroll" *ngIf="!landing()">
@@ -310,7 +322,7 @@ function avatarColor(name: string): string {
 
             <!-- Host info overlay at bottom of image -->
             <div class="tc-host">
-              <span class="tc-host-av" [style.background]="memberColor(trip.host.name)">{{ trip.host.name[0] }}</span>
+              <img class="tc-host-av" [src]="trip.host.name | dicebear" [alt]="trip.host.name" />
               <div class="tc-host-info">
                 <span class="tc-host-name">{{ trip.host.name }}</span>
                 <span class="tc-host-meta">
@@ -341,6 +353,50 @@ function avatarColor(name: string): string {
       <div class="no-trips container" *ngIf="landing() && openTrips().length === 0">
         <p>No upcoming trips right now.</p>
         <a routerLink="/host/create" class="btn-sm">Be the first to host</a>
+      </div>
+    </section>
+
+    <!-- ── TOP HOSTS ── -->
+    <section class="section th-section" *ngIf="topHosts().length > 3">
+      <div class="sec-hd container">
+        <h2>Meet our top hosts</h2>
+        <a routerLink="/discover" class="view-all">View all trips &rarr;</a>
+      </div>
+      <div class="hscroll th-scroll">
+        <a class="th-card" *ngFor="let h of topHosts()" [routerLink]="['/host', h.id]">
+
+          <!-- Dicebear photo area + rating badge -->
+          <div class="th-photo">
+            <img class="th-dicebear" [src]="h.name | dicebear" [alt]="h.name" />
+            <div class="th-rating-badge">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              {{ h.rating | number:'1.1-1' }}/5
+            </div>
+          </div>
+
+          <!-- Info area -->
+          <div class="th-info">
+            <div class="th-name-row">
+              <span class="th-name">{{ h.name }}</span>
+              <span class="th-verified-dot" *ngIf="h.verified" title="Verified host">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+            </div>
+            <div class="th-city" *ngIf="h.city">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              {{ h.city }}
+            </div>
+            <div class="th-trips-line">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="#e56c0a"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              {{ h.tripsCompleted }} trips completed
+            </div>
+            <div class="th-meta-row">
+              <span class="th-since" *ngIf="h.memberSince">Since {{ formatMemberSince(h.memberSince) }}</span>
+              <a class="th-profile-btn" [routerLink]="['/host', h.id]" (click)="$event.stopPropagation()">Profile</a>
+            </div>
+          </div>
+
+        </a>
       </div>
     </section>
 
@@ -405,7 +461,7 @@ function avatarColor(name: string): string {
                 <div class="ap-footer">
                   <div class="ap-price">₹{{ t.estimatedSplit | number }} <span>/ person</span></div>
                   <div class="ap-host">
-                    <span class="ap-av" [style.background]="memberColor(t.host.name)">{{ t.host.name[0] }}</span>
+                    <img class="ap-av" [src]="t.host.name | dicebear" [alt]="t.host.name" />
                     <div>
                       <span class="ap-hname">{{ t.host.name }}</span>
                       <span class="ap-rating">★ {{ t.host.rating | number:'1.1-1' }}{{ t.host.verified ? ' · Verified' : '' }}</span>
@@ -514,45 +570,49 @@ function avatarColor(name: string): string {
     <section class="st-section">
       <div class="container">
 
-        <div class="st-head">
-          <span class="st-eyebrow">Safety &amp; Trust</span>
-          <h2 class="st-title">Why travelers choose TripShare</h2>
-          <p class="st-sub">We built verification, accountability, and transparency into every step — so you can focus on the journey, not the what-ifs.</p>
-        </div>
+        <h2 class="st-title">Why travelers choose CoRoute</h2>
 
-        <!-- 4 trust pillars -->
+        <!-- 4 trust pillars — single row -->
         <div class="st-pillars">
 
           <div class="st-pillar">
             <div class="st-icon si-green">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
             </div>
-            <h3>Verified profiles</h3>
-            <p>Every member verifies their email before posting or joining. Hosts build a public review history visible to all — no anonymous strangers.</p>
+            <div class="st-pillar-text">
+              <h3>Verified &amp; Safe</h3>
+              <p>Every profile is verified. We keep our community safe and reliable.</p>
+            </div>
           </div>
 
           <div class="st-pillar">
             <div class="st-icon si-blue">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="23 11 17 17 14 14"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="23 11 17 17 14 14"/></svg>
             </div>
-            <h3>Host accountability</h3>
-            <p>Hosts and travelers rate each other after every trip. Repeat cancellations are flagged publicly. Low-rated hosts lose posting privileges.</p>
+            <div class="st-pillar-text">
+              <h3>Host Accountability</h3>
+              <p>Hosts are rated by travelers. Repeat cancellations are flagged publicly.</p>
+            </div>
           </div>
 
           <div class="st-pillar">
             <div class="st-icon si-yellow">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
             </div>
-            <h3>Transparent costs</h3>
-            <p>The estimated split is shown before you request. Every expense is logged in-app and shared with the whole group — no surprise bills at checkout.</p>
+            <div class="st-pillar-text">
+              <h3>Transparent Costs</h3>
+              <p>All expenses are shared upfront. No hidden charges, no surprises.</p>
+            </div>
           </div>
 
           <div class="st-pillar">
             <div class="st-icon si-purple">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             </div>
-            <h3>Vibe-matched groups</h3>
-            <p>Filter by travel style, gender preference, and trip type. Write a short intro and get approved by the host — you're never randomly assigned to a group.</p>
+            <div class="st-pillar-text">
+              <h3>Vibe-Matched Groups</h3>
+              <p>Find people with similar interests, travel style, and preferences.</p>
+            </div>
           </div>
 
         </div>
@@ -588,7 +648,7 @@ function avatarColor(name: string): string {
           </div>
           <p class="testi-quote">&ldquo;{{ t.quote }}&rdquo;</p>
           <div class="testi-author">
-            <span class="testi-av" [style.background]="memberColor(t.name)">{{ t.name[0] }}</span>
+            <img class="testi-av" [src]="t.name | dicebear" [alt]="t.name" />
             <div>
               <strong>{{ t.name }}</strong>
               <span>Traveled to {{ t.destination }}</span>
@@ -756,6 +816,9 @@ function avatarColor(name: string): string {
     }
     .hs-input::placeholder { color: #aaa; }
     .hs-input:focus, .hs-input:not(:placeholder-shown) { color: #111; font-weight: 600; }
+    .hs-date { color: #888; }
+    .hs-date:valid { color: #111; font-weight: 600; }
+    .hs-date::-webkit-calendar-picker-indicator { opacity: 0.4; cursor: pointer; }
     .hs-sep {
       width: 1px;
       height: 44px;
@@ -909,8 +972,7 @@ function avatarColor(name: string): string {
     }
     .tc-host-av {
       width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85);
-      font-size: 13px; font-weight: 800; color: #fff; text-transform: uppercase;
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      object-fit: cover; flex-shrink: 0; display: block;
     }
     .tc-host-info { display: flex; flex-direction: column; gap: 1px; }
     .tc-host-name { font-size: 12px; font-weight: 700; color: #fff; line-height: 1; }
@@ -976,6 +1038,62 @@ function avatarColor(name: string): string {
       display: flex; align-items: center; justify-content: center;
     }
     .dest-more-lbl { font-size: 11px; font-weight: 800; color: #1269f3; text-align: center; line-height: 1.3; }
+
+    /* ── TOP HOSTS ── */
+    .th-section { padding-top: 8px; }
+    .th-scroll { display: flex; gap: 16px; overflow-x: auto; padding: 4px 0 16px;
+      scrollbar-width: none; -ms-overflow-style: none; }
+    .th-scroll::-webkit-scrollbar { display: none; }
+    .th-card {
+      min-width: 200px; width: 200px; flex-shrink: 0;
+      background: #fff; border-radius: 22px; overflow: hidden;
+      border: 1.5px solid #eef0f4;
+      display: flex; flex-direction: column;
+      text-decoration: none; color: inherit;
+      transition: box-shadow .18s, transform .18s;
+      box-shadow: 0 2px 10px rgba(0,0,0,.05);
+    }
+    .th-card:hover { box-shadow: 0 8px 28px rgba(18,105,243,.13); transform: translateY(-3px); }
+
+    /* Dicebear photo area */
+    .th-photo {
+      height: 200px; position: relative; overflow: hidden;
+      background: #eef4ff; flex-shrink: 0;
+    }
+    .th-dicebear { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .th-rating-badge {
+      position: absolute; top: 12px; right: 12px;
+      display: flex; align-items: center; gap: 4px;
+      background: #fff; border-radius: 999px; padding: 5px 11px;
+      font-size: 12.5px; font-weight: 800; color: #111;
+      box-shadow: 0 2px 10px rgba(0,0,0,.12);
+    }
+
+    /* Info area */
+    .th-info { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .th-name-row { display: flex; align-items: center; gap: 5px; }
+    .th-name { font-size: 15px; font-weight: 800; color: #111; }
+    .th-verified-dot {
+      width: 17px; height: 17px; border-radius: 50%; background: #1269f3;
+      color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .th-city { display: flex; align-items: center; gap: 3px; font-size: 11.5px; color: #999; }
+    .th-trips-line {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 12.5px; font-weight: 600; color: #444; margin-top: 6px;
+    }
+    .th-meta-row {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: auto; padding-top: 12px;
+    }
+    .th-since { font-size: 10.5px; color: #bbb; font-weight: 600; }
+    .th-profile-btn {
+      font-size: 12.5px; font-weight: 800; color: #1269f3;
+      border: 1.5px solid #dbe8ff; border-radius: 999px; padding: 5px 14px;
+      text-decoration: none; background: #f3f8ff;
+      transition: background .14s, border-color .14s;
+    }
+    .th-profile-btn:hover { background: #dbe8ff; border-color: #1269f3; }
 
     /* ── HOW IT WORKS ── */
     .hiw-section { padding: 52px 0 52px; background: #f8fafb; }
@@ -1044,7 +1162,7 @@ function avatarColor(name: string): string {
     .ap-price { font-size: 18px; font-weight: 900; color: #111; }
     .ap-price span { font-size: 12px; font-weight: 500; color: #888; }
     .ap-host { display: flex; align-items: center; gap: 8px; }
-    .ap-av { width: 30px; height: 30px; border-radius: 50%; font-size: 12px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .ap-av { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0; display: block; }
     .ap-hname { display: block; font-size: 12px; font-weight: 700; color: #111; }
     .ap-rating { display: block; font-size: 10.5px; color: #888; }
     .ap-btn { margin-top: 6px; width: 100%; padding: 11px; border: none; border-radius: 12px; background: #1269f3; color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
@@ -1082,36 +1200,30 @@ function avatarColor(name: string): string {
     .ap-settled { font-size: 12px; font-weight: 800; color: #0b5f4b; margin-left: 4px; }
 
     /* ── SAFETY & TRUST ── */
-    .st-section { padding: 56px 0 52px; background: #fff; }
-    .st-head { text-align: left; margin: 0 0 40px; }
-    .st-eyebrow {
-      display: inline-block; margin-bottom: 10px;
-      font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
-      color: #1269f3; background: #eff6ff; padding: 4px 12px; border-radius: 999px;
-    }
-    .st-title { margin: 0 0 10px; font-size: clamp(20px,3.5vw,28px); font-weight: 900; color: #111; line-height: 1.2; }
-    .st-sub   { margin: 0; font-size: 15px; color: #666; line-height: 1.65; }
+    .st-section { padding: 48px 0 52px; background: #fff; }
+    .st-title { margin: 0 0 20px; font-size: clamp(18px,3vw,24px); font-weight: 900; color: #111; line-height: 1.2; }
 
     .st-pillars {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
-      margin-bottom: 40px;
+      display: flex; margin-bottom: 40px;
+      border: 1.5px solid #e8edf2; border-radius: 16px; overflow: hidden;
     }
     .st-pillar {
-      padding: 22px 20px; border-radius: 20px;
-      border: 1.5px solid #eef0f4; background: #fafbfc;
-      transition: box-shadow .18s, transform .18s;
+      flex: 1; display: flex; align-items: flex-start; gap: 14px;
+      padding: 22px 20px;
+      border-right: 1.5px solid #e8edf2;
     }
-    .st-pillar:hover { box-shadow: 0 6px 24px rgba(18,105,243,.09); transform: translateY(-2px); }
+    .st-pillar:last-child { border-right: none; }
     .st-icon {
-      width: 44px; height: 44px; border-radius: 14px; margin-bottom: 14px;
+      width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
     }
     .si-green  { background: #d1fae5; color: #0b5f4b; }
     .si-blue   { background: #dbeafe; color: #1269f3; }
     .si-yellow { background: #fef3c7; color: #b45309; }
     .si-purple { background: #ede9fe; color: #6d28d9; }
-    .st-pillar h3 { margin: 0 0 6px; font-size: 15px; font-weight: 900; color: #111; }
-    .st-pillar p  { margin: 0; font-size: 13px; color: #666; line-height: 1.6; }
+    .st-pillar-text { display: flex; flex-direction: column; gap: 4px; }
+    .st-pillar h3 { margin: 0; font-size: 13.5px; font-weight: 800; color: #111; }
+    .st-pillar p  { margin: 0; font-size: 12.5px; color: #666; line-height: 1.55; }
 
     .st-faq { width: 100%; }
     .st-faq-label {
@@ -1136,7 +1248,9 @@ function avatarColor(name: string): string {
     @keyframes faq-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 
     @media (max-width: 600px) {
-      .st-pillars { grid-template-columns: 1fr; }
+      .st-pillars { flex-direction: column; border-radius: 14px; }
+      .st-pillar { border-right: none; border-bottom: 1.5px solid #e8edf2; }
+      .st-pillar:last-child { border-bottom: none; }
     }
 
     /* ── TESTIMONIALS ── */
@@ -1157,8 +1271,7 @@ function avatarColor(name: string): string {
     .testi-author { display: flex; align-items: center; gap: 12px; margin-top: auto; }
     .testi-av {
       width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-      font-size: 14px; font-weight: 800; color: #fff; text-transform: uppercase;
-      display: flex; align-items: center; justify-content: center;
+      object-fit: cover; display: block;
     }
     .testi-author div { display: flex; flex-direction: column; gap: 2px; }
     .testi-author strong { font-size: 13px; font-weight: 800; color: #111; }
@@ -1226,13 +1339,16 @@ function avatarColor(name: string): string {
     /* ── DESKTOP ── */
     @media (min-width: 761px) {
       .hero { min-height: 500px; align-items: center; }
-      .hero-inner { padding: 60px 24px; width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+      .hero-inner { padding: 60px 0; margin-left: max(24px, calc((100% - 1180px) / 2)); max-width: 520px; }
       h1 { font-size: 62px; }
-      .trust-block { top: 16px; right: calc((100% - min(1180px, calc(100% - 48px))) / 2 + 24px); }
+      .trust-block { top: 16px; right: max(24px, calc((100% - 1180px) / 2)); }
       .trip-card { min-width: 220px; width: 220px; }
       .trip-card-sk { min-width: 220px; width: 220px; height: 300px; }
       .dest-card { min-width: 140px; width: 140px; height: 160px; }
       .hscroll { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding-left: 0; padding-right: 0; }
+      .th-scroll { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding-left: 0; padding-right: 0; }
+      .th-card { min-width: 210px; width: 210px; }
+      .th-photo { height: 220px; }
       .hiw-layout { flex-direction: row; align-items: flex-start; gap: 60px; }
       .hiw-left { flex: 0 0 400px; }
       .hiw-title { font-size: 26px; }
@@ -1257,6 +1373,8 @@ export class LandingPageComponent {
   searchDest   = '';
   searchVibe   = '';
   searchBudget = '';
+  searchDate   = '';
+  readonly today = new Date().toISOString().split('T')[0];
   dropOpen: 'budget' | 'vibe' | null = null;
 
   readonly vibeOptions = ['Chill', 'Scenic', 'Adventure', 'Flexible', 'Fast'];
@@ -1282,9 +1400,10 @@ export class LandingPageComponent {
 
   findTrips(): void {
     const params: Record<string, string> = {};
-    if (this.searchDest.trim())  params['q']      = this.searchDest.trim();
-    if (this.searchVibe)         params['vibe']   = this.searchVibe;
-    if (this.searchBudget)       params['budget'] = this.searchBudget;
+    if (this.searchDest.trim())  params['q']        = this.searchDest.trim();
+    if (this.searchDate)         params['fromDate'] = this.searchDate;
+    if (this.searchVibe)         params['vibe']     = this.searchVibe;
+    if (this.searchBudget)       params['budget']   = this.searchBudget;
     this.router.navigate(['/discover'], { queryParams: params });
   }
 
@@ -1318,6 +1437,26 @@ export class LandingPageComponent {
   readonly openTrips = computed(() =>
     (this.landing()?.featuredTrips ?? []).filter(t => t.status === 'open').slice(0, 6)
   );
+
+  readonly topHosts = computed(() => this.landing()?.topHosts ?? []);
+
+  private readonly HOST_GRADIENTS = [
+    'linear-gradient(160deg, #1269f3 0%, #0ea472 100%)',
+    'linear-gradient(160deg, #7c3aed 0%, #1269f3 100%)',
+    'linear-gradient(160deg, #b0388a 0%, #7c3aed 100%)',
+    'linear-gradient(160deg, #e56c0a 0%, #b0388a 100%)',
+    'linear-gradient(160deg, #047857 0%, #0ea472 100%)',
+    'linear-gradient(160deg, #0ea472 0%, #1269f3 100%)',
+  ];
+
+  hostGradient(name: string): string {
+    return this.HOST_GRADIENTS[name.charCodeAt(0) % this.HOST_GRADIENTS.length];
+  }
+
+  formatMemberSince(ym: string): string {
+    const [year, month] = ym.split('-').map(Number);
+    return new Date(year, month - 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  }
 
   readonly hiwTrip = computed(() => this.openTrips()[0] ?? null);
 

@@ -11,14 +11,14 @@ import { RouterLink } from '@angular/router';
       <div class="hero">
         <div class="hero-img"></div>
         <div class="hero-text">
-          <h1>Welcome to TripShare 👋</h1>
+          <h1>Welcome to CoRoute 👋</h1>
           <p>Explore amazing trips with awesome people.<br>Login to unlock the full experience.</p>
         </div>
       </div>
 
       <!-- Value props -->
       <div class="container body-wrap">
-        <h2 class="why-heading">Why join TripShare?</h2>
+        <h2 class="why-heading">Why join CoRoute?</h2>
 
         <div class="value-list">
           <div class="value-item">

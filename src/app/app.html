@@ -59,13 +59,46 @@
       <!-- Sign in (guests) -->
       <a *ngIf="!auth.isAuthenticated()" routerLink="/auth" class="btn-signin">Sign in</a>
 
-      <!-- Notification bell -->
-      <button *ngIf="auth.isAuthenticated()" class="icon-btn" type="button" [routerLink]="['/my-trips']" aria-label="Notifications">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-        </svg>
-      </button>
+      <!-- Notification bell + panel -->
+      <div class="notif-wrap" *ngIf="auth.isAuthenticated()">
+        <button class="icon-btn notif-btn" type="button" (click)="notifications.togglePanel()" aria-label="Notifications">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span class="notif-badge" *ngIf="notifications.unreadCount() > 0">
+            {{ notifications.unreadCount() > 9 ? '9+' : notifications.unreadCount() }}
+          </span>
+        </button>
+
+        <!-- Dropdown panel -->
+        <div class="notif-panel" *ngIf="notifications.panelOpen()" (click)="$event.stopPropagation()">
+          <div class="np-header">
+            <span class="np-title">Notifications</span>
+          </div>
+
+          <!-- Empty state -->
+          <div class="np-empty" *ngIf="notifications.items().length === 0">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:#ccc"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span>No notifications yet</span>
+          </div>
+
+          <!-- Notification list -->
+          <div class="np-list" *ngIf="notifications.items().length > 0">
+            <a class="np-item" *ngFor="let n of notifications.items()"
+               [class.np-unread]="!n.readAt"
+               [routerLink]="n.tripId ? ['/trips', n.tripId] : null"
+               (click)="notifications.closePanel()">
+              <span class="np-icon" [class]="'np-ic-' + n.type">{{ notifIcon(n.type) }}</span>
+              <div class="np-text">
+                <strong>{{ n.title }}</strong>
+                <span *ngIf="n.body">{{ n.body }}</span>
+                <time>{{ n.createdAt | date:'MMM d, h:mm a' }}</time>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
 
       <!-- Profile avatar + dropdown -->
       <div class="profile-menu" *ngIf="auth.user() as user">

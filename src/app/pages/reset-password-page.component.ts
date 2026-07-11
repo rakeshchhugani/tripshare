@@ -29,7 +29,7 @@ import { ApiService } from '../services/api.service';
       <div class="card" *ngIf="token && !done()">
         <span class="eyebrow">Password reset</span>
         <h1>Set a new password</h1>
-        <p class="subtitle">Choose a new password for your Tripshare account.</p>
+        <p class="subtitle">Choose a new password for your CoRoute account.</p>
 
         <form (ngSubmit)="submit()" class="form">
           <p class="error-msg" *ngIf="error()">{{ error() }}</p>
