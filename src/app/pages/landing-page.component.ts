@@ -686,7 +686,7 @@ function avatarColor(name: string): string {
     /* ── HERO SEARCH BAR ── */
     .hs-wrap {
       padding: 0 16px;
-      margin-top: -28px;
+      margin-top: -36px;
       position: relative;
       z-index: 20;
       max-width: calc(1180px + 32px);
@@ -697,69 +697,74 @@ function avatarColor(name: string): string {
       display: flex;
       align-items: center;
       background: #fff;
-      border-radius: 18px;
-      box-shadow: 0 8px 32px rgba(0,0,0,.14);
-      padding: 6px 6px 6px 20px;
+      border-radius: 16px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 24px rgba(0,0,0,.10), 0 1px 4px rgba(0,0,0,.06);
+      padding: 8px 8px 8px 0;
       gap: 0;
     }
     .hs-field {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
       flex: 1;
       min-width: 0;
-      padding: 8px 12px 8px 0;
+      padding: 12px 16px;
+      cursor: text;
     }
+    .hs-field:hover { background: #f8fafc; border-radius: 12px; }
     .hs-label {
       display: flex;
       align-items: center;
-      gap: 5px;
-      font-size: 11px;
+      gap: 6px;
+      font-size: 12px;
       font-weight: 700;
-      color: #444;
-      text-transform: uppercase;
-      letter-spacing: .4px;
+      color: #1a1a2e;
+      letter-spacing: 0;
     }
+    .hs-label svg { color: #1269f3; flex-shrink: 0; }
     .hs-input, .hs-select {
       border: none;
       outline: none;
-      font-size: 14px;
-      font-weight: 600;
-      color: #111;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #888;
       background: transparent;
       padding: 0;
       width: 100%;
       cursor: pointer;
+      line-height: 1.3;
     }
-    .hs-input::placeholder { color: #aaa; font-weight: 500; }
-    .hs-select { appearance: none; -webkit-appearance: none; cursor: pointer; color: #555; }
-    .hs-select option[value=""] { color: #aaa; }
+    .hs-input::placeholder { color: #aaa; }
+    .hs-input:focus, .hs-input:not(:placeholder-shown) { color: #111; font-weight: 600; }
+    .hs-select { appearance: none; -webkit-appearance: none; }
+    .hs-select:focus { color: #111; font-weight: 600; }
     .hs-sep {
       width: 1px;
-      height: 36px;
-      background: #e5e9ef;
+      height: 44px;
+      background: #e2e8f0;
       flex-shrink: 0;
-      margin: 0 4px;
     }
     .hs-btn {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 0 22px;
-      height: 52px;
+      gap: 8px;
+      padding: 0 26px;
+      height: 56px;
       background: #1269f3;
       color: #fff;
       border: none;
-      border-radius: 13px;
-      font-size: 14px;
+      border-radius: 12px;
+      font-size: 15px;
       font-weight: 800;
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
+      margin: 0 0 0 8px;
       transition: background .15s, box-shadow .15s;
-      box-shadow: 0 4px 14px rgba(18,105,243,.35);
+      box-shadow: 0 4px 16px rgba(18,105,243,.4);
     }
-    .hs-btn:hover { background: #0d55cc; box-shadow: 0 6px 20px rgba(18,105,243,.45); }
+    .hs-btn:hover { background: #0d55cc; box-shadow: 0 6px 22px rgba(18,105,243,.5); }
 
     /* ── STATS CARD ── */
     .stats-card-wrap { padding: 0 16px; margin-top: 20px; position: relative; z-index: 10; }
