@@ -13,8 +13,8 @@
     <!-- Logo -->
     <a class="brand" routerLink="/">
       <span class="brand-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="white"/>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="white" opacity="0.95"/>
           <circle cx="12" cy="9" r="2.5" fill="#1269f3"/>
         </svg>
       </span>
@@ -24,20 +24,22 @@
       </span>
     </a>
 
-    <!-- Nav links -->
+    <!-- Nav links (center) -->
     <nav class="nav-links">
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
       <a routerLink="/discover" routerLinkActive="active">Discover</a>
       <a routerLink="/my-trips" routerLinkActive="active" *ngIf="auth.isAuthenticated()">My Trips</a>
+      <a routerLink="/host/create" routerLinkActive="active" *ngIf="auth.isHost()">Host a Trip</a>
       <a routerLink="/host/dashboard" routerLinkActive="active" *ngIf="auth.isHost()">Dashboard</a>
+      <a routerLink="/auth" routerLinkActive="active" *ngIf="auth.isAuthenticated()" (click)="closeDropdown()">Profile</a>
     </nav>
 
     <!-- Right side actions -->
     <div class="topbar-actions">
 
-      <!-- Host a Trip button -->
+      <!-- Host a Trip CTA button (shown to all, guests encouraged to sign up) -->
       <a *ngIf="auth.isHost()" routerLink="/host/create" class="btn-host-trip">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Host a Trip
       </a>
 
@@ -45,8 +47,8 @@
       <a *ngIf="!auth.isAuthenticated()" routerLink="/auth" class="btn-signin">Sign in</a>
 
       <!-- Notification bell -->
-      <button *ngIf="auth.isAuthenticated()" class="icon-btn" type="button" routerLink="/my-trips" aria-label="Notifications">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button *ngIf="auth.isAuthenticated()" class="icon-btn" type="button" [routerLink]="['/my-trips']" aria-label="Notifications">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
           <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
         </svg>

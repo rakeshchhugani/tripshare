@@ -6,16 +6,17 @@
 
 .topbar,
 .footer {
-  width: min(1180px, calc(100% - 32px));
+  width: min(1180px, calc(100% - 48px));
   margin: 0 auto;
 }
 
 .topbar {
-  padding: 22px 0;
+  padding: 14px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
+  border-bottom: 1px solid var(--line);
 }
 
 /* ── Brand / Logo ── */
@@ -66,28 +67,38 @@
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 0;
 }
 
 .nav-links a {
-  padding: 7px 13px;
-  border-radius: 999px;
-  color: var(--body);
+  padding: 6px 14px;
+  color: #444;
   text-decoration: none;
   font-size: 14px;
-  font-weight: 700;
-  transition: background 0.15s, color 0.15s;
+  font-weight: 600;
+  transition: color 0.15s;
   white-space: nowrap;
+  position: relative;
 }
 
 .nav-links a.active {
   color: var(--blue);
-  background: #e8f0ff;
+  font-weight: 700;
+}
+
+.nav-links a.active::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  background: var(--blue);
+  border-radius: 2px;
 }
 
 .nav-links a:hover:not(.active) {
   color: var(--blue);
-  background: #f3f6ff;
 }
 
 /* ── Right side actions ── */
