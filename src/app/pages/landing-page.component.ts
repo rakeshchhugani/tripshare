@@ -224,35 +224,49 @@ function avatarColor(name: string): string {
       </div>
 
       <div class="hscroll" *ngIf="openTrips().length > 0">
-        <a class="trip-card" *ngFor="let trip of openTrips()"
-           [routerLink]="['/trips', trip.id]"
-           [style.background-image]="'url(' + getTripImg(trip) + ')'">
-          <div class="tc-grad"></div>
-          <div class="tc-top">
-            <span class="tc-badge" [class.tc-few]="trip.seatsLeft <= 2" [class.tc-almost]="trip.seatsLeft <= 1">
-              {{ trip.seatsLeft <= 1 ? 'Almost Full' : trip.seatsLeft + ' seats left' }}
-            </span>
+        <a class="trip-card" *ngFor="let trip of openTrips()" [routerLink]="['/trips', trip.id]">
+
+          <!-- Image with overlays -->
+          <div class="tc-img" [style.background-image]="'url(' + getTripImg(trip) + ')'">
+            <div class="tc-img-grad"></div>
+
+            <!-- Top badges -->
+            <div class="tc-top">
+              <span class="tc-badge" [class.tc-few]="trip.seatsLeft <= 2" [class.tc-almost]="trip.seatsLeft <= 1">
+                {{ trip.seatsLeft <= 1 ? 'Almost Full' : trip.seatsLeft + ' seats left' }}
+              </span>
+              <span class="tc-verified" *ngIf="trip.host.verified">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                Verified Host
+              </span>
+            </div>
+
+            <!-- Host info overlay at bottom of image -->
+            <div class="tc-host">
+              <span class="tc-host-av" [style.background]="memberColor(trip.host.name)">{{ trip.host.name[0] }}</span>
+              <div class="tc-host-info">
+                <span class="tc-host-name">{{ trip.host.name }}</span>
+                <span class="tc-host-meta">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="#facc15"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  {{ trip.host.rating | number:'1.1-1' }}
+                  <span class="tc-host-trips" *ngIf="trip.host.tripsCompleted">({{ trip.host.tripsCompleted }} trips)</span>
+                </span>
+              </div>
+            </div>
           </div>
+
+          <!-- White card body -->
           <div class="tc-body">
             <h3 class="tc-name">{{ trip.title }}</h3>
             <p class="tc-info">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              {{ trip.departureDate | date:'MMM d, yyyy' }}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              {{ trip.departureDate | date:'MMM d' }} – {{ trip.departureDate | date:'MMM d, yyyy' }}
             </p>
             <p class="tc-info">
-              <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
               {{ trip.destination }}
             </p>
-            <div class="tc-foot">
-              <span class="tc-price">&#8377;{{ trip.estimatedSplit | number }}<em> / person</em></span>
-              <div class="tc-members">
-                <div class="member-avs">
-                  <span *ngFor="let r of approvedMembers(trip).slice(0,3)" class="m-av"
-                        [style.background]="memberColor(r.travelerName)">{{ r.travelerName[0] }}</span>
-                </div>
-                <span class="m-more" *ngIf="totalMembers(trip) > 3">+{{ totalMembers(trip) - 3 }}</span>
-              </div>
-            </div>
+            <p class="tc-price">&#8377;{{ trip.estimatedSplit | number }}<em> / person</em></p>
           </div>
         </a>
       </div>
@@ -681,48 +695,76 @@ function avatarColor(name: string): string {
 
     /* ── TRIP CARDS ── */
     .trip-card {
-      position: relative; min-width: 250px; width: 250px; height: 240px;
-      border-radius: 22px; overflow: hidden;
-      background: #1a2e2e center/cover; flex-shrink: 0;
+      min-width: 240px; width: 240px; flex-shrink: 0;
+      border-radius: 16px; overflow: hidden;
+      background: #fff;
+      border: 1px solid #e8edf2;
+      box-shadow: 0 2px 12px rgba(0,0,0,.07);
       text-decoration: none; display: flex; flex-direction: column;
-      transition: transform .18s;
+      transition: transform .18s, box-shadow .18s;
     }
-    .trip-card:hover { transform: translateY(-3px); }
-    .tc-grad {
+    .trip-card:hover { transform: translateY(-4px); box-shadow: 0 8px 28px rgba(0,0,0,.13); }
+
+    /* Image section */
+    .tc-img {
+      position: relative; height: 160px; flex-shrink: 0;
+      background: #c8d6e0 center/cover;
+    }
+    .tc-img-grad {
       position: absolute; inset: 0;
-      background: linear-gradient(to top, rgba(0,0,0,.88) 0%, rgba(0,0,0,.1) 55%, rgba(0,0,0,0) 100%);
+      background: linear-gradient(to top, rgba(0,0,0,.55) 0%, rgba(0,0,0,.0) 50%);
     }
-    .tc-top { position: relative; z-index: 1; padding: 12px 12px 0; }
+    .tc-top {
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
     .tc-badge {
-      display: inline-block; padding: 4px 10px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; background: rgba(11,95,75,.92); color: #fff;
+      display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; background: rgba(11,95,75,.9); color: #fff;
+      backdrop-filter: blur(4px);
     }
-    .tc-few   { background: rgba(220,76,37,.92); }
+    .tc-few    { background: rgba(220,76,37,.92); }
     .tc-almost { background: rgba(109,40,217,.92); }
-    .tc-body { position: relative; z-index: 1; margin-top: auto; padding: 12px 14px; }
+    .tc-verified {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; background: rgba(18,105,243,.88); color: #fff;
+      backdrop-filter: blur(4px);
+    }
+
+    /* Host info at bottom of image */
+    .tc-host {
+      position: absolute; bottom: 10px; left: 10px; right: 10px; z-index: 1;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .tc-host-av {
+      width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85);
+      font-size: 13px; font-weight: 800; color: #fff; text-transform: uppercase;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .tc-host-info { display: flex; flex-direction: column; gap: 1px; }
+    .tc-host-name { font-size: 12px; font-weight: 700; color: #fff; line-height: 1; }
+    .tc-host-meta {
+      display: flex; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 600; color: rgba(255,255,255,.85); line-height: 1;
+    }
+    .tc-host-trips { color: rgba(255,255,255,.7); }
+
+    /* White card body */
+    .tc-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 5px; }
     .tc-name {
-      margin: 0 0 5px; color: #fff; font-size: 16px; font-weight: 900; line-height: 1.2;
+      margin: 0 0 2px; color: #111; font-size: 14px; font-weight: 800; line-height: 1.25;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
     .tc-info {
       display: flex; align-items: center; gap: 5px;
-      color: rgba(255,255,255,.75); font-size: 11.5px; font-weight: 600; margin: 0 0 3px;
+      color: #666; font-size: 11.5px; font-weight: 600; margin: 0;
     }
-    .tc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
-    .tc-price { color: #fff; font-size: 15px; font-weight: 900; }
-    .tc-price em { font-style: normal; font-size: 11px; opacity: .7; font-weight: 500; }
-    .tc-members { display: flex; align-items: center; gap: 4px; }
-    .member-avs { display: flex; }
-    .m-av {
-      width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7);
-      font-size: 10px; font-weight: 800; color: #fff; text-transform: uppercase;
-      display: flex; align-items: center; justify-content: center; margin-left: -6px;
-    }
-    .m-av:first-child { margin-left: 0; }
-    .m-more { font-size: 11px; font-weight: 700; color: rgba(255,255,255,.8); }
+    .tc-info svg { flex-shrink: 0; color: #999; }
+    .tc-price { margin: 4px 0 0; color: #111; font-size: 14px; font-weight: 900; }
+    .tc-price em { font-style: normal; font-size: 11px; color: #888; font-weight: 500; }
 
     .trip-card-sk {
-      min-width: 250px; width: 250px; height: 240px; border-radius: 22px; flex-shrink: 0;
+      min-width: 240px; width: 240px; height: 300px; border-radius: 16px; flex-shrink: 0;
       background: linear-gradient(90deg, #f0f0f0 25%, #e4e4e4 50%, #f0f0f0 75%);
       background-size: 200% 100%; animation: shimmer 1.4s infinite;
     }
@@ -1003,8 +1045,8 @@ function avatarColor(name: string): string {
       .hero-inner { padding: 60px 20px; max-width: 1180px; margin: 0 auto; width: 100%; }
       h1 { font-size: 62px; }
       .trust-block { top: 16px; right: calc((100% - 1180px) / 2 + 20px); }
-      .trip-card { min-width: 270px; width: 270px; height: 255px; }
-      .trip-card-sk { min-width: 270px; width: 270px; height: 255px; }
+      .trip-card { min-width: 220px; width: 220px; }
+      .trip-card-sk { min-width: 220px; width: 220px; height: 300px; }
       .dest-card { min-width: 140px; width: 140px; height: 160px; }
       .hscroll { max-width: 1180px; margin: 0 auto; }
       .hiw-layout { flex-direction: row; align-items: flex-start; gap: 60px; }
