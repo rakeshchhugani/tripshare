@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, HostListener } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
@@ -22,6 +22,15 @@ export class App {
 
   readonly resending = signal(false);
   readonly resendSent = signal(false);
+  readonly dropdownOpen = signal(false);
+
+  toggleDropdown(): void { this.dropdownOpen.update(v => !v); }
+  closeDropdown(): void { this.dropdownOpen.set(false); }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(e: Event): void {
+    if (!(e.target as Element).closest('.profile-menu')) this.dropdownOpen.set(false);
+  }
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter(e => e instanceof NavigationEnd),

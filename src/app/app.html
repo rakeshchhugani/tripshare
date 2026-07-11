@@ -9,28 +9,73 @@
 
 <div class="shell" [class.auth-shell]="isAuthRoute() && !auth.isAuthenticated()">
   <header class="topbar">
+
+    <!-- Logo -->
     <a class="brand" routerLink="/">
-      <span class="brand-mark">TS</span>
-      <span>Tripshare</span>
+      <span class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="white"/>
+          <circle cx="12" cy="9" r="2.5" fill="#1269f3"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">CoRoute</span>
+        <span class="brand-tag">Travel together, not alone</span>
+      </span>
     </a>
 
+    <!-- Nav links -->
     <nav class="nav-links">
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
       <a routerLink="/discover" routerLinkActive="active">Discover</a>
-      <a routerLink="/my-trips" routerLinkActive="active" *ngIf="auth.isAuthenticated()">My trips</a>
-      <a routerLink="/host/create" routerLinkActive="active" *ngIf="auth.isHost()">Host a trip</a>
+      <a routerLink="/my-trips" routerLinkActive="active" *ngIf="auth.isAuthenticated()">My Trips</a>
       <a routerLink="/host/dashboard" routerLinkActive="active" *ngIf="auth.isHost()">Dashboard</a>
-      <a routerLink="/auth" routerLinkActive="active">{{ auth.isAuthenticated() ? 'Profile' : 'Account' }}</a>
     </nav>
 
-    <div class="account-box" *ngIf="auth.user() as user; else signedOutTpl">
-      <span>{{ user.name }}</span>
-      <button class="logout-btn" type="button" (click)="logout()">Logout</button>
-    </div>
+    <!-- Right side actions -->
+    <div class="topbar-actions">
 
-    <ng-template #signedOutTpl>
-      <a class="signin-link" routerLink="/auth">Sign in</a>
-    </ng-template>
+      <!-- Host a Trip button -->
+      <a *ngIf="auth.isHost()" routerLink="/host/create" class="btn-host-trip">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Host a Trip
+      </a>
+
+      <!-- Sign in (guests) -->
+      <a *ngIf="!auth.isAuthenticated()" routerLink="/auth" class="btn-signin">Sign in</a>
+
+      <!-- Notification bell -->
+      <button *ngIf="auth.isAuthenticated()" class="icon-btn" type="button" routerLink="/my-trips" aria-label="Notifications">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+      </button>
+
+      <!-- Profile avatar + dropdown -->
+      <div class="profile-menu" *ngIf="auth.user() as user">
+        <button class="avatar-btn" type="button" (click)="toggleDropdown()">
+          <span class="avatar-circle">{{ user.name[0] | uppercase }}</span>
+        </button>
+        <div class="profile-dropdown" *ngIf="dropdownOpen()">
+          <div class="dropdown-header">
+            <strong>{{ user.name }}</strong>
+            <span>{{ user.email }}</span>
+          </div>
+          <div class="dropdown-divider"></div>
+          <a routerLink="/auth" class="dropdown-item" (click)="closeDropdown()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Profile
+          </a>
+          <div class="dropdown-divider"></div>
+          <button class="dropdown-item dropdown-signout" type="button" (click)="logout()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Sign out
+          </button>
+        </div>
+      </div>
+
+    </div>
   </header>
 
   <div class="verify-banner" *ngIf="auth.isAuthenticated() && !auth.isEmailVerified()">
