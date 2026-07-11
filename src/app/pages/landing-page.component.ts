@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
 import { LandingData, LandingReview, Trip, JoinRequest } from '../models';
 
@@ -109,7 +110,7 @@ function avatarColor(name: string): string {
 @Component({
   standalone: true,
   selector: 'app-landing-page',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, FormsModule],
   template: `
     <!-- ── HERO ── -->
     <section class="hero" [style.--hero-img]="'url(' + heroImg + ')'">
@@ -169,6 +170,60 @@ function avatarColor(name: string): string {
         </div>
       </div>
     </section>
+
+    <!-- ── HERO SEARCH BAR ── -->
+    <div class="hs-wrap">
+      <div class="hs-bar">
+        <!-- Destination -->
+        <div class="hs-field">
+          <label class="hs-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            Where are you going?
+          </label>
+          <input class="hs-input" [(ngModel)]="searchDest" placeholder="Search destinations" (keyup.enter)="findTrips()" />
+        </div>
+
+        <div class="hs-sep"></div>
+
+        <!-- Budget -->
+        <div class="hs-field">
+          <label class="hs-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            Budget
+          </label>
+          <select class="hs-select" [(ngModel)]="searchBudget">
+            <option value="">Any budget</option>
+            <option value="1000">Under ₹1,000</option>
+            <option value="2000">₹1,000 – ₹2,000</option>
+            <option value="5000">₹2,000 – ₹5,000</option>
+          </select>
+        </div>
+
+        <div class="hs-sep"></div>
+
+        <!-- Travel vibe -->
+        <div class="hs-field">
+          <label class="hs-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Travel vibe
+          </label>
+          <select class="hs-select" [(ngModel)]="searchVibe">
+            <option value="">Any vibe</option>
+            <option value="Chill">Chill</option>
+            <option value="Scenic">Scenic</option>
+            <option value="Adventure">Adventure</option>
+            <option value="Flexible">Flexible</option>
+            <option value="Fast">Fast</option>
+          </select>
+        </div>
+
+        <!-- Find Trips button -->
+        <button class="hs-btn" (click)="findTrips()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Find Trips
+        </button>
+      </div>
+    </div>
 
     <!-- ── STATS CARD ── -->
     <div class="stats-card-wrap">
@@ -650,8 +705,86 @@ function avatarColor(name: string): string {
     .btn-host-link { background: #fff; color: #111; border: 1.5px solid #d1d5db; }
     .btn-host-link:hover { border-color: #1269f3; color: #1269f3; background: #f0f4ff; }
 
+    /* ── HERO SEARCH BAR ── */
+    .hs-wrap {
+      padding: 0 16px;
+      margin-top: -28px;
+      position: relative;
+      z-index: 20;
+      max-width: calc(1180px + 32px);
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .hs-bar {
+      display: flex;
+      align-items: center;
+      background: #fff;
+      border-radius: 18px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.14);
+      padding: 6px 6px 6px 20px;
+      gap: 0;
+    }
+    .hs-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px 8px 0;
+    }
+    .hs-label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #444;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+    }
+    .hs-input, .hs-select {
+      border: none;
+      outline: none;
+      font-size: 14px;
+      font-weight: 600;
+      color: #111;
+      background: transparent;
+      padding: 0;
+      width: 100%;
+      cursor: pointer;
+    }
+    .hs-input::placeholder { color: #aaa; font-weight: 500; }
+    .hs-select { appearance: none; -webkit-appearance: none; cursor: pointer; color: #555; }
+    .hs-select option[value=""] { color: #aaa; }
+    .hs-sep {
+      width: 1px;
+      height: 36px;
+      background: #e5e9ef;
+      flex-shrink: 0;
+      margin: 0 4px;
+    }
+    .hs-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 22px;
+      height: 52px;
+      background: #1269f3;
+      color: #fff;
+      border: none;
+      border-radius: 13px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background .15s, box-shadow .15s;
+      box-shadow: 0 4px 14px rgba(18,105,243,.35);
+    }
+    .hs-btn:hover { background: #0d55cc; box-shadow: 0 6px 20px rgba(18,105,243,.45); }
+
     /* ── STATS CARD ── */
-    .stats-card-wrap { padding: 0 16px; margin-top: -20px; position: relative; z-index: 10; }
+    .stats-card-wrap { padding: 0 16px; margin-top: 20px; position: relative; z-index: 10; }
     .stats-card {
       display: grid; grid-template-columns: repeat(4, 1fr);
       background: #fff; border-radius: 20px;
@@ -1032,6 +1165,19 @@ function avatarColor(name: string): string {
       h1 { font-size: clamp(34px, 9.5vw, 48px); letter-spacing: -.5px; }
       .hero-sub { font-size: 13px; }
       .trust-block { top: 12px; right: 12px; }
+
+      /* Search bar stacks vertically on mobile */
+      .hs-bar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px 16px;
+        gap: 12px;
+        border-radius: 16px;
+      }
+      .hs-field { padding: 0; }
+      .hs-sep { display: none; }
+      .hs-btn { width: 100%; justify-content: center; height: 46px; border-radius: 12px; }
+
       .stats-card { grid-template-columns: repeat(2, 1fr); }
       .stat-item:nth-child(2) { border-right: none; }
       .stat-item:nth-child(3), .stat-item:nth-child(4) { border-top: 1px solid #f0f0f0; }
@@ -1062,12 +1208,25 @@ function avatarColor(name: string): string {
   `]
 })
 export class LandingPageComponent {
-  private readonly api = inject(ApiService);
+  private readonly api    = inject(ApiService);
+  private readonly router = inject(Router);
 
   readonly landing      = signal<LandingData | null>(null);
   readonly heroImg      = HERO_IMAGE;
   readonly trustAvts    = TRUST_AVTS;
   readonly openFaq      = signal<number | null>(null);
+
+  searchDest   = '';
+  searchVibe   = '';
+  searchBudget = '';
+
+  findTrips(): void {
+    const params: Record<string, string> = {};
+    if (this.searchDest.trim())  params['q']      = this.searchDest.trim();
+    if (this.searchVibe)         params['vibe']   = this.searchVibe;
+    if (this.searchBudget)       params['budget'] = this.searchBudget;
+    this.router.navigate(['/discover'], { queryParams: params });
+  }
 
   readonly destinations = computed(() =>
     (this.landing()?.destinations ?? []).map(d => ({

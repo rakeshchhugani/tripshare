@@ -869,8 +869,10 @@ export class DiscoverPageComponent {
         error: () => {}
       });
     }
-    const q = this.route.snapshot.queryParamMap.get('q');
-    if (q) this.query.set(q);
+    const p = this.route.snapshot.queryParamMap;
+    const q = p.get('q');       if (q) this.query.set(q);
+    const v = p.get('vibe');    if (v) this.vibe.set(v);
+    const b = p.get('budget');  if (b) { const n = Number(b); if (n) this.maxBudget.set(n); }
   }
 
   toggleSave(tripId: number, event: Event): void {
