@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
@@ -176,35 +176,57 @@ function avatarColor(name: string): string {
         <div class="hs-sep"></div>
 
         <!-- Budget -->
-        <div class="hs-field">
+        <div class="hs-field hs-dropdown-field" (click)="toggleDrop('budget')" #budgetField>
           <label class="hs-label">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
             Budget
           </label>
-          <select class="hs-select" [(ngModel)]="searchBudget">
-            <option value="">Any budget</option>
-            <option value="1000">Under ₹1,000</option>
-            <option value="2000">₹1,000 – ₹2,000</option>
-            <option value="5000">₹2,000 – ₹5,000</option>
-          </select>
+          <div class="hs-drop-val">
+            <span [class.hs-drop-placeholder]="!searchBudget">{{ searchBudget ? budgetLabel(searchBudget) : 'Any budget' }}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" [style.transform]="dropOpen==='budget' ? 'rotate(180deg)' : ''" style="transition:transform .2s;color:#999"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <div class="hs-drop-panel" *ngIf="dropOpen==='budget'" (click)="$event.stopPropagation()">
+            <button class="hs-drop-opt" [class.hs-drop-active]="searchBudget===''" (click)="pickBudget('')">
+              <span>Any budget</span>
+              <svg *ngIf="searchBudget===''" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+            <button class="hs-drop-opt" [class.hs-drop-active]="searchBudget==='1000'" (click)="pickBudget('1000')">
+              <span>Under ₹1,000</span>
+              <svg *ngIf="searchBudget==='1000'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+            <button class="hs-drop-opt" [class.hs-drop-active]="searchBudget==='2000'" (click)="pickBudget('2000')">
+              <span>₹1,000 – ₹2,000</span>
+              <svg *ngIf="searchBudget==='2000'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+            <button class="hs-drop-opt" [class.hs-drop-active]="searchBudget==='5000'" (click)="pickBudget('5000')">
+              <span>₹2,000 – ₹5,000</span>
+              <svg *ngIf="searchBudget==='5000'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+          </div>
         </div>
 
         <div class="hs-sep"></div>
 
         <!-- Travel vibe -->
-        <div class="hs-field">
+        <div class="hs-field hs-dropdown-field" (click)="toggleDrop('vibe')" #vibeField>
           <label class="hs-label">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             Travel vibe
           </label>
-          <select class="hs-select" [(ngModel)]="searchVibe">
-            <option value="">Any vibe</option>
-            <option value="Chill">Chill</option>
-            <option value="Scenic">Scenic</option>
-            <option value="Adventure">Adventure</option>
-            <option value="Flexible">Flexible</option>
-            <option value="Fast">Fast</option>
-          </select>
+          <div class="hs-drop-val">
+            <span [class.hs-drop-placeholder]="!searchVibe">{{ searchVibe || 'Any vibe' }}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" [style.transform]="dropOpen==='vibe' ? 'rotate(180deg)' : ''" style="transition:transform .2s;color:#999"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <div class="hs-drop-panel" *ngIf="dropOpen==='vibe'" (click)="$event.stopPropagation()">
+            <button class="hs-drop-opt" [class.hs-drop-active]="searchVibe===''" (click)="pickVibe('')">
+              <span>Any vibe</span>
+              <svg *ngIf="searchVibe===''" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+            <button *ngFor="let v of vibeOptions" class="hs-drop-opt" [class.hs-drop-active]="searchVibe===v" (click)="pickVibe(v)">
+              <span>{{ v }}</span>
+              <svg *ngIf="searchVibe===v" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+          </div>
         </div>
 
         <!-- Find Trips button -->
@@ -737,8 +759,6 @@ function avatarColor(name: string): string {
     }
     .hs-input::placeholder { color: #aaa; }
     .hs-input:focus, .hs-input:not(:placeholder-shown) { color: #111; font-weight: 600; }
-    .hs-select { appearance: none; -webkit-appearance: none; }
-    .hs-select:focus { color: #111; font-weight: 600; }
     .hs-sep {
       width: 1px;
       height: 44px;
@@ -765,6 +785,45 @@ function avatarColor(name: string): string {
       box-shadow: 0 4px 16px rgba(18,105,243,.4);
     }
     .hs-btn:hover { background: #0d55cc; box-shadow: 0 6px 22px rgba(18,105,243,.5); }
+
+    .hs-dropdown-field { position: relative; cursor: pointer; user-select: none; }
+    .hs-drop-val {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 13.5px; font-weight: 500; color: #888; line-height: 1.3;
+    }
+    .hs-drop-placeholder { color: #aaa; }
+    .hs-drop-val span:not(.hs-drop-placeholder) { color: #111; font-weight: 600; }
+
+    .hs-drop-panel {
+      position: absolute;
+      top: calc(100% + 12px);
+      left: 0;
+      min-width: 200px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.06);
+      z-index: 100;
+      overflow: hidden;
+      padding: 6px;
+      animation: drop-in .15s ease;
+    }
+    @keyframes drop-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .hs-drop-opt {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 10px 12px; gap: 12px;
+      background: none; border: none; border-radius: 9px;
+      font-size: 14px; font-weight: 500; color: #333;
+      cursor: pointer; text-align: left;
+      transition: background .12s;
+    }
+    .hs-drop-opt:hover { background: #f1f5f9; }
+    .hs-drop-opt.hs-drop-active { color: #1269f3; font-weight: 700; background: #eff6ff; }
+    .hs-drop-opt.hs-drop-active svg { color: #1269f3; }
 
     /* ── STATS CARD ── */
     .stats-card-wrap { padding: 0 16px; margin-top: 20px; position: relative; z-index: 10; }
@@ -1202,6 +1261,28 @@ export class LandingPageComponent {
   searchDest   = '';
   searchVibe   = '';
   searchBudget = '';
+  dropOpen: 'budget' | 'vibe' | null = null;
+
+  readonly vibeOptions = ['Chill', 'Scenic', 'Adventure', 'Flexible', 'Fast'];
+  readonly budgetLabels: Record<string, string> = {
+    '1000': 'Under ₹1,000',
+    '2000': '₹1,000 – ₹2,000',
+    '5000': '₹2,000 – ₹5,000',
+  };
+
+  budgetLabel(val: string): string { return this.budgetLabels[val] ?? 'Any budget'; }
+
+  toggleDrop(which: 'budget' | 'vibe'): void {
+    this.dropOpen = this.dropOpen === which ? null : which;
+  }
+
+  pickBudget(val: string): void { this.searchBudget = val; this.dropOpen = null; }
+  pickVibe(val: string):   void { this.searchVibe   = val; this.dropOpen = null; }
+
+  @HostListener('document:click', ['$event'])
+  onDocClick(e: Event): void {
+    if (!(e.target as Element).closest('.hs-dropdown-field')) this.dropOpen = null;
+  }
 
   findTrips(): void {
     const params: Record<string, string> = {};
