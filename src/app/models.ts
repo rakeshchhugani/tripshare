@@ -43,6 +43,8 @@ export interface Trip {
   destination: string;
   departureDate: string;
   departureTime: string;
+  endDate?: string | null;
+  tripType?: string;
   seatsTotal: number;
   seatsLeft: number;
   estimatedSplit: number;

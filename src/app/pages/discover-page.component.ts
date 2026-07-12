@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -24,7 +24,7 @@ function travelPhoto(destination: string, title = '', params = 'w=800&h=500', ca
   if (/goa|beach|coastal|alibaug|gokarna|varkala|tarkarli/.test(t))
     return `https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&${params}&q=80`;
   if (/manali|spiti|kullu|kasol|kufri|shimla|dharamshala|mcleod/.test(t))
-    return `https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&${params}&q=80`;
+    return `https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&${params}&q=80`;
   if (/leh|ladakh|pangong|nubra/.test(t))
     return `https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&${params}&q=80`;
   if (/rishikesh|haridwar|uttarakhand|kedarnath|badrinath|mussoorie|nainital/.test(t))
@@ -242,6 +242,7 @@ const BUDGET_PRESETS = [
               <p class="tc-meta">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.45;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 {{ t.departureDate | date:'EEE, MMM d, y' }}
+                <span [class]="tripBadgeClass(t.endDate, t.tripType)">{{ tripBadge(t.departureDate, t.endDate, t.tripType) }}</span>
               </p>
               <div class="tc-tags">
                 <span class="tc-tag">{{ t.travelMode }}</span>
@@ -319,6 +320,15 @@ const BUDGET_PRESETS = [
     <label class="fl">Vibe</label>
     <div class="pill-row">
       <button *ngFor="let v of vibes" class="pill" [class.active]="vibe() === v" (click)="vibe.set(vibe() === v ? '' : v)">{{ v }}</button>
+    </div>
+  </div>
+  <!-- Trip type -->
+  <div class="fg">
+    <label class="fl">Trip type</label>
+    <div class="pill-row">
+      <button class="pill" [class.active]="tripTypeFilter() === 'day_trip'" (click)="tripTypeFilter.set(tripTypeFilter() === 'day_trip' ? '' : 'day_trip')">Day trip</button>
+      <button class="pill" [class.active]="tripTypeFilter() === 'one_way'" (click)="tripTypeFilter.set(tripTypeFilter() === 'one_way' ? '' : 'one_way')">One-way</button>
+      <button class="pill" [class.active]="tripTypeFilter() === 'multi_day'" (click)="tripTypeFilter.set(tripTypeFilter() === 'multi_day' ? '' : 'multi_day')">Multi-day</button>
     </div>
   </div>
   <!-- Travel mode -->
@@ -544,6 +554,11 @@ const BUDGET_PRESETS = [
     .tc-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
     .tc-tag { font-size: .7rem; font-weight: 600; padding: 2px 8px; border-radius: 50px; background: #f0f4ff; color: #1269f3; }
     .tc-tag-g { background: #fce7f3; color: #be185d; }
+    .dur-chip { font-size:10.5px; font-weight:800; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+    .dur-duration { background:#f0fdf4; color:#15803d; }
+    .dur-day      { background:#eff6ff; color:#1d4ed8; }
+    .dur-oneway   { background:#f5f3ff; color:#7c3aed; }
+    .dur-multi    { background:#f0fdf4; color:#15803d; }
 
     .tc-foot {
       display: flex; justify-content: space-between; align-items: center;
@@ -758,6 +773,7 @@ export class DiscoverPageComponent {
   readonly activeCategory = signal('all');
   readonly showFilters   = signal(false);
   readonly viewMode      = signal<'grid' | 'list'>('grid');
+  readonly tripTypeFilter = signal('');
 
   readonly filterCount = computed(() => [
     this.query(),
@@ -769,6 +785,7 @@ export class DiscoverPageComponent {
     this.maxBudget() > 0,
     !this.openOnly(),
     this.verifiedOnly(),
+    this.tripTypeFilter(),
   ].filter(Boolean).length);
 
   readonly hasActiveFilters = computed(() =>
@@ -816,6 +833,7 @@ export class DiscoverPageComponent {
       if (this.fromDate() && trip.departureDate.slice(0, 10) < this.fromDate()) return false;
       if (this.toDate()   && trip.departureDate.slice(0, 10) > this.toDate())   return false;
       if (this.maxBudget() > 0 && trip.estimatedSplit > this.maxBudget()) return false;
+      if (this.tripTypeFilter() && trip.tripType !== this.tripTypeFilter()) return false;
 
       const cat = this.activeCategory();
       if (cat !== 'all' && trip.category !== cat) return false;
@@ -933,6 +951,22 @@ export class DiscoverPageComponent {
     return null;
   }
 
+  tripBadge(departureDate: string, endDate?: string | null, tripType?: string): string {
+    if (endDate) {
+      const nights = Math.round((new Date(endDate).getTime() - new Date(departureDate).getTime()) / 86400000);
+      if (nights > 0) return `${nights + 1}D · ${nights}N`;
+    }
+    const labels: Record<string, string> = { day_trip: 'Day trip', one_way: 'One-way', multi_day: 'Multi-day' };
+    return labels[tripType || 'day_trip'] || 'Day trip';
+  }
+
+  tripBadgeClass(endDate?: string | null, tripType?: string): string {
+    if (endDate) return 'dur-chip dur-duration';
+    if (tripType === 'one_way') return 'dur-chip dur-oneway';
+    if (tripType === 'multi_day') return 'dur-chip dur-multi';
+    return 'dur-chip dur-day';
+  }
+
   urgencyLabel(t: Trip): string {
     const tier = this.urgencyTier(t);
     const days = Math.ceil((new Date(t.departureDate).getTime() - Date.now()) / 86400000);
@@ -967,6 +1001,7 @@ export class DiscoverPageComponent {
     this.query.set(''); this.vibe.set(''); this.gender.set(''); this.mode.set('');
     this.fromDate.set(''); this.toDate.set(''); this.maxBudget.set(0);
     this.openOnly.set(true); this.verifiedOnly.set(false);
+    this.tripTypeFilter.set('');
     this.activeCategory.set('all'); this.showFilters.set(false);
   }
 

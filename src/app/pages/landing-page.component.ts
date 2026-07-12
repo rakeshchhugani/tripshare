@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { Component, computed, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -16,7 +16,7 @@ const DEST_IMAGES: Record<string, string> = {
   rishikesh:      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80',
   coorg:          'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80',
   goa:            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
-  manali:         'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=400&q=80',
+  manali:         'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=400&q=80',
   spiti:          'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80',
   rajasthan:      'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=400&q=80',
   jaisalmer:      'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=400&q=80',
@@ -92,7 +92,7 @@ function getTripImage(trip: Trip): string {
   if (/goa|beach|coastal|alibaug|gokarna/.test(t))
     return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
   if (/manali|spiti|kullu|kasol|kufri/.test(t))
-    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=600&q=80';
+    return 'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=600&q=80';
   if (/leh|ladakh/.test(t))
     return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80';
   if (/rishikesh|haridwar|uttarakhand|camp/.test(t))
@@ -339,7 +339,9 @@ function avatarColor(name: string): string {
             <h3 class="tc-name">{{ trip.title }}</h3>
             <p class="tc-info">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              {{ trip.departureDate | date:'MMM d' }} – {{ trip.departureDate | date:'MMM d, yyyy' }}
+              <ng-container *ngIf="trip.endDate; else singleDate">{{ trip.departureDate | date:'MMM d' }} – {{ trip.endDate | date:'MMM d, yyyy' }}</ng-container>
+              <ng-template #singleDate>{{ trip.departureDate | date:'MMM d, yyyy' }}</ng-template>
+              <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
             </p>
             <p class="tc-info">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -995,6 +997,11 @@ function avatarColor(name: string): string {
     .tc-info svg { flex-shrink: 0; color: #999; }
     .tc-price { margin: 4px 0 0; color: #111; font-size: 14px; font-weight: 900; }
     .tc-price em { font-style: normal; font-size: 11px; color: #888; font-weight: 500; }
+    .dur-chip { font-size:10.5px; font-weight:800; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+    .dur-duration { background:#f0fdf4; color:#15803d; }
+    .dur-day      { background:#eff6ff; color:#1d4ed8; }
+    .dur-oneway   { background:#f5f3ff; color:#7c3aed; }
+    .dur-multi    { background:#f0fdf4; color:#15803d; }
 
     .trip-card-sk {
       min-width: 240px; width: 240px; height: 300px; border-radius: 16px; flex-shrink: 0;
@@ -1459,6 +1466,22 @@ export class LandingPageComponent {
   }
 
   readonly hiwTrip = computed(() => this.openTrips()[0] ?? null);
+
+  tripBadge(departureDate: string, endDate?: string | null, tripType?: string): string {
+    if (endDate) {
+      const nights = Math.round((new Date(endDate).getTime() - new Date(departureDate).getTime()) / 86400000);
+      if (nights > 0) return `${nights + 1}D · ${nights}N`;
+    }
+    const labels: Record<string, string> = { day_trip: 'Day trip', one_way: 'One-way', multi_day: 'Multi-day' };
+    return labels[tripType || 'day_trip'] || 'Day trip';
+  }
+
+  tripBadgeClass(endDate?: string | null, tripType?: string): string {
+    if (endDate) return 'dur-chip dur-duration';
+    if (tripType === 'one_way') return 'dur-chip dur-oneway';
+    if (tripType === 'multi_day') return 'dur-chip dur-multi';
+    return 'dur-chip dur-day';
+  }
 
   readonly stats = computed(() => this.landing()?.stats ?? null);
 

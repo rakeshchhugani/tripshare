@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -12,7 +12,7 @@ function travelPhoto(destination: string, title = '', category?: string | null):
   if (/goa|beach|coastal|alibaug|gokarna|varkala|tarkarli/.test(t))
     return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80';
   if (/manali|spiti|kullu|kasol|kufri|shimla|dharamshala|mcleod/.test(t))
-    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=400&q=80';
+    return 'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=400&q=80';
   if (/leh|ladakh|pangong|nubra/.test(t))
     return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80';
   if (/rishikesh|haridwar|uttarakhand|kedarnath|badrinath|mussoorie|nainital/.test(t))
@@ -127,6 +127,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <div class="chips-row">
                       <span class="vibe-chip">{{ trip.vibe }}</span>
                       <span *ngIf="trip.category" class="cat-chip cat-{{ trip.category }}">{{ categoryLabel(trip.category) }}</span>
+                      <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
                       <span *ngIf="trip.requestStatus === 'approved' && daysUntil(trip.departureDate) !== null"
                             class="days-chip" [class.days-soon]="daysUntil(trip.departureDate)! <= 3">
                         {{ daysUntilLabel(trip.departureDate) }}
@@ -212,6 +213,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <div class="chips-row">
                       <span class="vibe-chip">{{ trip.vibe }}</span>
                       <span *ngIf="trip.category" class="cat-chip cat-{{ trip.category }}">{{ categoryLabel(trip.category) }}</span>
+                      <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
                       <span *ngIf="pendingCount(trip) > 0" class="pending-badge">
                         {{ pendingCount(trip) }} pending request{{ pendingCount(trip) !== 1 ? 's' : '' }}
                       </span>
@@ -243,6 +245,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                       <h3>{{ trip.title }}</h3>
                       <div class="trip-metas">
                         <span class="tmeta" [innerHTML]="calSvg + ' ' + (trip.departureDate | date:'EEE, MMM d, y')"></span>
+                        <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
                       </div>
                     </div>
                     <div class="trip-actions">
@@ -285,6 +288,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <div class="chips-row">
                       <span class="vibe-chip">{{ entry.trip.vibe }}</span>
                       <span *ngIf="entry.trip.category" class="cat-chip cat-{{ entry.trip.category }}">{{ categoryLabel(entry.trip.category) }}</span>
+                      <span [class]="tripBadgeClass(entry.trip.endDate, entry.trip.tripType)">{{ tripBadge(entry.trip.departureDate, entry.trip.endDate, entry.trip.tripType) }}</span>
                     </div>
                   </div>
                   <div class="trip-actions">
@@ -324,6 +328,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <div class="chips-row">
                       <span class="vibe-chip">{{ trip.vibe }}</span>
                       <span *ngIf="trip.category" class="cat-chip cat-{{ trip.category }}">{{ categoryLabel(trip.category) }}</span>
+                      <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
                     </div>
                   </div>
                   <div class="trip-actions">
@@ -436,6 +441,11 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .cat-workation { background:#e8eaf6; color:#1a237e; }
     .days-chip { padding:4px 11px; border-radius:999px; font-size:11.5px; font-weight:700; background:#e8f0ff; color:#1269f3; }
     .days-chip.days-soon { background:#fff8e1; color:#a07800; }
+    .dur-chip { font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+    .dur-duration { background:#f0fdf4; color:#15803d; }
+    .dur-day      { background:#eff6ff; color:#1d4ed8; }
+    .dur-oneway   { background:#f5f3ff; color:#7c3aed; }
+    .dur-multi    { background:#f0fdf4; color:#15803d; }
     .pending-badge { padding:4px 11px; border-radius:999px; font-size:11.5px; font-weight:700; background:#fff8e1; color:#a07800; }
 
     /* Pending hint */
@@ -453,7 +463,11 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .btn-spinner { display:inline-block; width:13px; height:13px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:5px; }
 
     @media (max-width:760px) {
-      .tabs { overflow-x:auto; }
+      .tabs { overflow-x:auto; scrollbar-width:none; border-bottom:none; position:relative; }
+      .tabs::after { content:''; position:absolute; bottom:0; left:0; right:0; height:2px; background:var(--line); }
+      .tabs::-webkit-scrollbar { display:none; }
+      .tab { margin-bottom:0; border-bottom:none; position:relative; }
+      .tab.active::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:var(--blue); border-radius:2px 2px 0 0; z-index:1; }
       .tab { padding:10px 14px; font-size:13px; }
       .trip-card { flex-direction:column; }
       .trip-img-col { width:100%; height:160px; }
@@ -544,6 +558,22 @@ export class MyTripsPageComponent {
     dep.setHours(0, 0, 0, 0);
     const diff = Math.round((dep.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
     return diff >= 0 ? diff : null;
+  }
+
+  tripBadge(departureDate: string, endDate?: string | null, tripType?: string): string {
+    if (endDate) {
+      const nights = Math.round((new Date(endDate).getTime() - new Date(departureDate).getTime()) / 86400000);
+      if (nights > 0) return `${nights + 1}D · ${nights}N`;
+    }
+    const labels: Record<string, string> = { day_trip: 'Day trip', one_way: 'One-way', multi_day: 'Multi-day' };
+    return labels[tripType || 'day_trip'] || 'Day trip';
+  }
+
+  tripBadgeClass(endDate?: string | null, tripType?: string): string {
+    if (endDate) return 'dur-chip dur-duration';
+    if (tripType === 'one_way') return 'dur-chip dur-oneway';
+    if (tripType === 'multi_day') return 'dur-chip dur-multi';
+    return 'dur-chip dur-day';
   }
 
   daysUntilLabel(departureDate: string): string {

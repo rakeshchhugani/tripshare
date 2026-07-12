@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { Component, inject, signal, effect, OnDestroy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -15,7 +15,7 @@ function getTripImage(trip: { destination: string; title?: string }): string {
   if (/goa|beach|coastal|alibaug|gokarna/.test(t))
     return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
   if (/manali|spiti|kullu|kasol|kufri/.test(t))
-    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=600&q=80';
+    return 'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=600&q=80';
   if (/leh|ladakh/.test(t))
     return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80';
   if (/rishikesh|haridwar|uttarakhand|camp/.test(t))
@@ -222,6 +222,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
                   <span class="tmeta">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                     {{ trip.departureDate | date:'EEE, MMM d, y' }} · {{ trip.departureTime | readableTime }}
+                    <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
                   </span>
                   <span class="tmeta">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="11" height="11"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
@@ -304,6 +305,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
                     <span class="tmeta">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                       {{ trip.departureDate | date:'EEE, MMM d, y' }}
+                      <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
                     </span>
                   </div>
                 </div>
@@ -432,6 +434,11 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
     .tmeta { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--body); }
     .trip-route { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--body); margin: 6px 0 12px; }
     .gender-chip { padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; }
+    .dur-chip { font-size:10.5px; font-weight:800; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+    .dur-duration { background:#f0fdf4; color:#15803d; }
+    .dur-day      { background:#eff6ff; color:#1d4ed8; }
+    .dur-oneway   { background:#f5f3ff; color:#7c3aed; }
+    .dur-multi    { background:#f0fdf4; color:#15803d; }
     .gender-women_only { background: #fdf0f8; color: #b0388a; }
     .gender-men_only   { background: #eef3ff; color: #2a5bd7; }
 
@@ -581,6 +588,22 @@ export class HostDashboardPageComponent implements OnDestroy {
   ngOnDestroy(): void {
     if (this.flashEl) { this.flashEl.remove(); this.flashEl = null; }
     if (this.flashTimer) clearTimeout(this.flashTimer);
+  }
+
+  tripBadge(departureDate: string, endDate?: string | null, tripType?: string): string {
+    if (endDate) {
+      const nights = Math.round((new Date(endDate).getTime() - new Date(departureDate).getTime()) / 86400000);
+      if (nights > 0) return `${nights + 1}D · ${nights}N`;
+    }
+    const labels: Record<string, string> = { day_trip: 'Day trip', one_way: 'One-way', multi_day: 'Multi-day' };
+    return labels[tripType || 'day_trip'] || 'Day trip';
+  }
+
+  tripBadgeClass(endDate?: string | null, tripType?: string): string {
+    if (endDate) return 'dur-chip dur-duration';
+    if (tripType === 'one_way') return 'dur-chip dur-oneway';
+    if (tripType === 'multi_day') return 'dur-chip dur-multi';
+    return 'dur-chip dur-day';
   }
 
   drafts(trips: any[]): any[]           { return (trips || []).filter(t => t.status === 'draft'); }

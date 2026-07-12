@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { Component, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
@@ -18,7 +18,7 @@ function tripImage(trip: { destination: string; title?: string; category?: strin
   if (/goa|beach|coastal|alibaug|gokarna|varkala|tarkarli/.test(t))
     return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
   if (/manali|spiti|kullu|kasol|kufri|shimla|dharamshala|mcleod/.test(t))
-    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=600&q=80';
+    return 'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=600&q=80';
   if (/leh|ladakh|pangong|nubra/.test(t))
     return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80';
   if (/rishikesh|haridwar|uttarakhand|kedarnath|badrinath|mussoorie|nainital/.test(t))
@@ -152,6 +152,7 @@ const STATUS_LABEL: Record<string, string> = {
                 <p class="tc-date">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.45;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                   {{ t.departureDate | date:'EEE, MMM d, y' }}
+                  <span [class]="tripBadgeClass(t.endDate, t.tripType)">{{ tripBadge(t.departureDate, t.endDate, t.tripType) }}</span>
                 </p>
                 <div class="tc-foot">
                   <span class="tc-price">₹{{ t.estimatedSplit | number }}<span class="tc-pp">/pp</span></span>
@@ -293,6 +294,11 @@ const STATUS_LABEL: Record<string, string> = {
     .tc-price { font-size: .88rem; font-weight: 800; color: var(--ink); }
     .tc-pp { font-size: .72rem; color: #888; font-weight: 400; margin-left: 2px; }
     .tc-seats { font-size: .72rem; color: var(--body); }
+    .dur-chip { font-size:10px; font-weight:800; padding:1px 6px; border-radius:999px; white-space:nowrap; }
+    .dur-duration { background:#f0fdf4; color:#15803d; }
+    .dur-day      { background:#eff6ff; color:#1d4ed8; }
+    .dur-oneway   { background:#f5f3ff; color:#7c3aed; }
+    .dur-multi    { background:#f0fdf4; color:#15803d; }
 
     /* ── TRAVELED BLURB ── */
     .traveled-blurb {
@@ -390,6 +396,22 @@ export class UserProfilePageComponent {
   }
 
   avatarBg(name: string): string { return avatarColor(name); }
+
+  tripBadge(departureDate: string, endDate?: string | null, tripType?: string): string {
+    if (endDate) {
+      const nights = Math.round((new Date(endDate).getTime() - new Date(departureDate).getTime()) / 86400000);
+      if (nights > 0) return `${nights + 1}D · ${nights}N`;
+    }
+    const labels: Record<string, string> = { day_trip: 'Day trip', one_way: 'One-way', multi_day: 'Multi-day' };
+    return labels[tripType || 'day_trip'] || 'Day trip';
+  }
+
+  tripBadgeClass(endDate?: string | null, tripType?: string): string {
+    if (endDate) return 'dur-chip dur-duration';
+    if (tripType === 'one_way') return 'dur-chip dur-oneway';
+    if (tripType === 'multi_day') return 'dur-chip dur-multi';
+    return 'dur-chip dur-day';
+  }
 
   coverGradient(name: string): string {
     const clr = avatarColor(name);

@@ -102,7 +102,15 @@
   color: var(--blue);
 }
 
-/* ── Right side actions ── */
+/* ── Right side wrapper (notif bell + desktop actions) ── */
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ── Desktop-only actions ── */
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -483,10 +491,17 @@
     gap: 12px;
   }
 
-  /* Hide top nav links and action buttons — bottom nav takes over */
+  /* Hide top nav links and desktop action buttons — bottom nav takes over */
   .nav-links,
   .topbar-actions {
     display: none;
+  }
+
+  /* Notification panel must not overflow the viewport on mobile */
+  .notif-panel {
+    right: 0;
+    left: auto;
+    max-width: calc(100vw - 16px);
   }
 
   /* Pad page body so content clears the bottom nav */

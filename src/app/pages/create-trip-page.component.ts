@@ -50,7 +50,8 @@ import { AuthService } from '../services/auth.service';
           <label>
             <span>Departure date</span>
             <span class="field-error" *ngIf="depDate.touched && depDate.errors?.['required']">Departure date is required.</span>
-            <input [(ngModel)]="form.departureDate" name="departureDate" type="date" required
+            <span class="field-error" *ngIf="depDate.touched && depDate.errors?.['min']">Departure date cannot be in the past.</span>
+            <input [(ngModel)]="form.departureDate" name="departureDate" type="date" required [min]="today"
                    #depDate="ngModel" [class.input-error]="depDate.invalid && depDate.touched" />
           </label>
 
@@ -59,6 +60,25 @@ import { AuthService } from '../services/auth.service';
             <span class="field-error" *ngIf="depTime.touched && depTime.errors?.['required']">Departure time is required.</span>
             <input [(ngModel)]="form.departureTime" name="departureTime" type="time" required
                    #depTime="ngModel" [class.input-error]="depTime.invalid && depTime.touched" />
+          </label>
+
+          <div class="field-group">
+            <span class="field-label">Trip type</span>
+            <div class="type-options">
+              <span class="type-opt" [class.selected]="form.tripType === 'day_trip'" (click)="setTripType('day_trip')">Day trip</span>
+              <span class="type-opt" [class.selected]="form.tripType === 'one_way'" (click)="setTripType('one_way')">One-way</span>
+              <span class="type-opt" [class.selected]="form.tripType === 'multi_day'" (click)="setTripType('multi_day')">Multi-day</span>
+            </div>
+          </div>
+
+          <label *ngIf="form.tripType === 'multi_day'">
+            <span>Return / end date</span>
+            <span class="field-error" *ngIf="endDate.touched && endDate.errors?.['required']">Return date is required for multi-day trips.</span>
+            <span class="field-error" *ngIf="endDate.touched && endDate.errors?.['min']">End date must be at least one day after departure.</span>
+            <input [(ngModel)]="form.endDate" name="endDate" type="date"
+                   [min]="minEndDate"
+                   required
+                   #endDate="ngModel" />
           </label>
 
           <label>
@@ -175,18 +195,24 @@ import { AuthService } from '../services/auth.service';
         <div class="optional-section">
           <div class="optional-head">
             <span class="section-label">Trip plan <em>(optional)</em></span>
-            <span class="section-hint">Key stops along the route with time and place</span>
+            <span class="section-hint" *ngIf="form.tripType === 'day_trip'">Key stops along the route with time and place</span>
+            <span class="section-hint" *ngIf="form.tripType !== 'day_trip'">Plan your days — add stops per day with time and place</span>
           </div>
           <div class="itinerary-list" *ngIf="form.itinerary.length > 0">
-            <div class="itinerary-row" *ngFor="let stop of form.itinerary; let i = index">
+            <div class="itinerary-row" [class.itinerary-row-md]="form.tripType !== 'day_trip'"
+                 *ngFor="let stop of form.itinerary; let i = index">
+              <div class="stop-day" *ngIf="form.tripType !== 'day_trip'">
+                <span class="day-label">Day</span>
+                <input [(ngModel)]="stop.day" [name]="'stopDay' + i" type="number" min="1" [max]="maxTripDays" />
+              </div>
               <div class="stop-field">
-                <input [(ngModel)]="stop.label" [name]="'stopLabel' + i" placeholder="Label (e.g. Departure)"
+                <input [(ngModel)]="stop.label" [name]="'stopLabel' + i" placeholder="Activity / label"
                        [class.input-error]="itineraryTouched() && !stop.label.trim()" />
                 <span class="field-error" *ngIf="itineraryTouched() && !stop.label.trim()">Required</span>
               </div>
               <input [(ngModel)]="stop.time" [name]="'stopTime' + i" type="time" />
               <div class="stop-field">
-                <input [(ngModel)]="stop.place" [name]="'stopPlace' + i" placeholder="Place (e.g. Hebbal flyover)"
+                <input [(ngModel)]="stop.place" [name]="'stopPlace' + i" placeholder="Place"
                        [class.input-error]="itineraryTouched() && !stop.place.trim()" />
                 <span class="field-error" *ngIf="itineraryTouched() && !stop.place.trim()">Required</span>
               </div>
@@ -218,6 +244,11 @@ import { AuthService } from '../services/auth.service';
     .cols-2 { grid-template-columns:repeat(2,1fr); }
     label { display:grid; gap:6px; }
     label span { color:var(--body); font-size:12px; font-weight:800; }
+    .opt-label { font-style:normal; font-weight:600; color:#aab2be; }
+    .field-hint { font-size:11.5px; color:#aab2be; font-weight:500; }
+    .type-options { display:flex; gap:8px; flex-wrap:wrap; }
+    .type-opt { padding:8px 18px; border:2px solid var(--line); border-radius:999px; font-size:13px; font-weight:700; cursor:pointer; transition:border-color .15s, background .15s; background:#fff; color:var(--ink); user-select:none; }
+    .type-opt.selected { border-color:var(--blue); background:#f0f5ff; color:var(--blue); }
     input, select, textarea { width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:#fff; font-size:14px; font-family:inherit; transition:border-color .15s; }
     input { height:48px; }
     input:focus, select:focus, textarea:focus { outline:none; border-color:var(--blue); }
@@ -244,8 +275,12 @@ import { AuthService } from '../services/auth.service';
     .add-row input { height:42px; }
     .itinerary-list { display:grid; gap:10px; }
     .itinerary-row { display:grid; grid-template-columns:1fr 120px 1fr auto; gap:8px; align-items:start; }
+    .itinerary-row-md { grid-template-columns:80px 1fr 110px 1fr auto; align-items:end; }
     .itinerary-row input { height:42px; }
     .stop-field { display:grid; gap:3px; }
+    .stop-day { display:grid; gap:3px; }
+    .stop-day input { height:42px; text-align:center; }
+    .day-label { font-size:11px; font-weight:800; color:var(--body); }
     .sm { height:42px; padding:0 16px; font-size:13px; white-space:nowrap; }
     .actions { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
     @keyframes spin { to { transform:rotate(360deg); } }
@@ -274,12 +309,16 @@ export class CreateTripPageComponent {
   readonly error = signal('');
   readonly itineraryTouched = signal(false);
 
+  readonly today = new Date().toISOString().split('T')[0];
+
   form = {
     title: '',
     origin: '',
     destination: '',
     departureDate: '',
     departureTime: '',
+    endDate: '',
+    tripType: 'day_trip',
     seatsTotal: null as number | null,
     estimatedSplit: null as number | null,
     travelMode: 'Car',
@@ -290,10 +329,16 @@ export class CreateTripPageComponent {
     description: '',
     tags: [] as string[],
     rules: [] as string[],
-    itinerary: [] as { label: string; time: string; place: string }[]
+    itinerary: [] as { label: string; time: string; place: string; day: number }[]
   };
 
   newRule = '';
+
+  setTripType(type: string): void {
+    this.form.tripType = type;
+    if (type !== 'multi_day') this.form.endDate = '';
+    if (type === 'day_trip') this.form.itinerary.forEach(s => s.day = 1);
+  }
 
   addRule(): void {
     const r = this.newRule.trim();
@@ -302,7 +347,26 @@ export class CreateTripPageComponent {
 
   removeRule(i: number): void { this.form.rules.splice(i, 1); }
 
-  addStop(): void { this.form.itinerary.push({ label: '', time: '', place: '' }); }
+  get minEndDate(): string {
+    if (!this.form.departureDate) return this.today;
+    const d = new Date(this.form.departureDate);
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T')[0];
+  }
+
+  get maxTripDays(): number {
+    if (this.form.departureDate && this.form.endDate) {
+      const n = Math.round((new Date(this.form.endDate).getTime() - new Date(this.form.departureDate).getTime()) / 86400000);
+      return Math.max(1, n + 1);
+    }
+    return 30;
+  }
+
+  addStop(): void {
+    const last = this.form.itinerary[this.form.itinerary.length - 1];
+    const day = (this.form.tripType !== 'day_trip' && last) ? (last.day || 1) : 1;
+    this.form.itinerary.push({ label: '', time: '', place: '', day });
+  }
 
   removeStop(i: number): void {
     this.form.itinerary.splice(i, 1);

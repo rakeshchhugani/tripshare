@@ -17,7 +17,7 @@ function travelPhoto(destination: string, title = '', category?: string | null):
   if (/goa|beach|coastal|alibaug|gokarna|varkala|tarkarli/.test(t))
     return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80';
   if (/manali|spiti|kullu|kasol|kufri|shimla|dharamshala|mcleod/.test(t))
-    return 'https://images.unsplash.com/photo-1574164575467-59272dd5cf04?auto=format&fit=crop&w=1200&q=80';
+    return 'https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=1200&q=80';
   if (/leh|ladakh|pangong|nubra/.test(t))
     return 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80';
   if (/rishikesh|haridwar|uttarakhand|kedarnath|badrinath|mussoorie|nainital/.test(t))
@@ -103,7 +103,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           </div>
           <div class="date-line">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <span>{{ trip()!.departureDate | date:'MMM d, y' }}</span>
+            <span *ngIf="!trip()!.endDate">{{ trip()!.departureDate | date:'MMM d, y' }}</span>
+            <span *ngIf="trip()!.endDate">{{ trip()!.departureDate | date:'MMM d' }} – {{ trip()!.endDate | date:'MMM d, y' }}</span>
           </div>
 
           <!-- Mobile: compact host row -->
@@ -119,12 +120,12 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           <!-- Mobile: 4-stat strip -->
           <div class="mob-stats">
             <div class="mob-stat">
-              <strong>{{ tripDuration(trip()!) }}</strong>
+              <strong>{{ tripBadge(trip()!) }}</strong>
               <span>Duration</span>
             </div>
             <div class="mob-stat-div"></div>
             <div class="mob-stat">
-              <strong>₹{{ trip()!.estimatedSplit }}</strong>
+              <strong>₹{{ trip()!.estimatedSplit | number:'1.0-0' }}</strong>
               <span>Est. split</span>
             </div>
             <div class="mob-stat-div"></div>
@@ -148,8 +149,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
           <div class="hero-meta">
             <div><span>Departure</span><strong>{{ trip()!.departureDate | date:'EEE, MMM d, y' }} at {{ trip()!.departureTime | readableTime }}</strong></div>
-            <div><span>Meeting point</span><strong>{{ trip()!.meetingPoint }}</strong></div>
-            <div><span>Estimated split</span><strong>Rs {{ trip()!.estimatedSplit }}</strong></div>
+            <div *ngIf="trip()!.endDate"><span>Returns</span><strong>{{ trip()!.endDate | date:'EEE, MMM d, y' }}</strong></div>
+            <div><span>Trip type</span><strong>{{ { day_trip: 'Day trip', one_way: 'One-way', multi_day: 'Multi-day' }[trip()!.tripType || 'day_trip'] }}</strong></div>
+            <div *ngIf="trip()!.meetingPoint"><span>Meeting point</span><strong>{{ trip()!.meetingPoint }}</strong></div>
+            <div><span>Estimated split</span><strong>₹{{ trip()!.estimatedSplit | number:'1.0-0' }} per person</strong></div>
             <div><span>Open to</span><strong [class]="'gender-text gender-' + trip()!.genderPreference">{{ genderLabel(trip()!.genderPreference) }}</strong></div>
             <div><span>Seats available</span><strong>{{ trip()!.seatsLeft }} of {{ trip()!.seatsTotal }} remaining</strong></div>
             <div><span>Vehicle</span><strong>{{ trip()!.travelMode }}</strong></div>
@@ -319,7 +322,32 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
       <div class="detail-grid" *ngIf="(trip()!.itinerary || []).length > 0 || (trip()!.rules || []).length > 0">
         <article class="card" *ngIf="(trip()!.itinerary || []).length > 0">
           <h3>Itinerary</h3>
-          <div class="timeline">
+
+          <!-- Grouped by day (multi-day trips with day numbers) -->
+          <ng-container *ngIf="itineraryGroups() as groups">
+            <ng-container *ngFor="let group of groups; let lastGroup = last">
+              <div class="tl-day-hd">
+                <span class="tl-day-num">Day {{ group.day }}</span>
+                <span class="tl-day-date" *ngIf="dayDate(group.day)">— {{ dayDate(group.day) | date:'EEE, MMM d' }}</span>
+              </div>
+              <div class="timeline">
+                <div class="timeline-item" *ngFor="let item of group.stops; let last = last">
+                  <span class="tl-time">{{ item.time }}</span>
+                  <div class="tl-spine">
+                    <div class="tl-dot"></div>
+                    <div class="tl-line" *ngIf="!last"></div>
+                  </div>
+                  <div class="tl-body">
+                    <strong>{{ item.label }}</strong>
+                    <span *ngIf="item.place">{{ item.place }}</span>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+          </ng-container>
+
+          <!-- Flat list (day trip / one-way / no day numbers) -->
+          <div class="timeline" *ngIf="!itineraryGroups()">
             <div class="timeline-item" *ngFor="let item of (trip()!.itinerary || []); let last = last">
               <span class="tl-time">{{ item.time }}</span>
               <div class="tl-spine">
@@ -336,10 +364,16 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
         <article class="card" *ngIf="(trip()!.rules || []).length > 0">
           <h3>Trip rules</h3>
-          <ul>
-            <li *ngFor="let rule of (trip()!.rules || [])">{{ rule }}</li>
+          <ul class="rules-list">
+            <li *ngFor="let rule of (trip()!.rules || [])">
+              <span class="rule-icon">{{ ruleIcon(rule) }}</span>{{ rule }}
+            </li>
           </ul>
         </article>
+      </div>
+
+      <div class="tags-row" *ngIf="(trip()!.tags || []).length > 0">
+        <span class="tag-chip" *ngFor="let tag of (trip()!.tags || [])">{{ tag }}</span>
       </div>
 
       <article class="card members-card">
@@ -351,7 +385,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
         </div>
         <div class="members-list">
           <div class="member-row">
-            <div class="avatar">{{ trip()!.host.name | slice:0:1 }}</div>
+            <img class="avatar" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
             <div class="member-info">
               <strong><a class="member-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a></strong>
               <span class="member-sub">Rating {{ trip()!.host.rating }}{{ trip()!.host.verified ? ' · Verified' : '' }}</span>
@@ -360,7 +394,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           </div>
           <ng-container *ngFor="let member of approvedMembers()">
             <div class="member-row">
-              <div class="avatar traveler-avatar">{{ member.travelerName | slice:0:1 }}</div>
+              <img class="avatar" [src]="member.travelerName | dicebear" [alt]="member.travelerName" />
               <div class="member-info">
                 <strong><a class="member-link" [routerLink]="['/users', member.travelerId]">{{ member.travelerName }}</a></strong>
                 <span class="member-sub">{{ member.pickupPreference }}</span>
@@ -419,21 +453,21 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             </div>
             <div class="split-row">
               <span>Split among {{ seatsFilledCount() }} {{ seatsFilledCount() === 1 ? 'person' : 'people' }} (host + travelers)</span>
-              <strong class="per-person">Rs {{ perPersonShare() | number:'1.0-2' }} each</strong>
+              <strong class="per-person">₹{{ perPersonShare() | number:'1.0-2' }} each</strong>
             </div>
           </div>
 
           <div class="member-splits">
             <h4>Who owes what</h4>
             <div class="split-member-row">
-              <div class="avatar avatar-sm">{{ trip()!.host.name | slice:0:1 }}</div>
+              <img class="avatar avatar-sm" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
               <span class="split-name">{{ trip()!.host.name }} <em>(Host)</em></span>
-              <span class="split-amount">Rs {{ perPersonShare() | number:'1.0-2' }}</span>
+              <span class="split-amount">₹{{ perPersonShare() | number:'1.0-2' }}</span>
             </div>
             <div class="split-member-row" *ngFor="let member of approvedMembers()">
-              <div class="avatar avatar-sm traveler-avatar">{{ member.travelerName | slice:0:1 }}</div>
+              <img class="avatar avatar-sm" [src]="member.travelerName | dicebear" [alt]="member.travelerName" />
               <span class="split-name">{{ member.travelerName }}</span>
-              <span class="split-amount">Rs {{ perPersonShare() | number:'1.0-2' }}</span>
+              <span class="split-amount">₹{{ perPersonShare() | number:'1.0-2' }}</span>
             </div>
           </div>
         </div>
@@ -464,7 +498,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
         </div>
         <div class="reviews-list" *ngIf="reviews().length > 0">
           <div class="review-row" *ngFor="let r of reviews()">
-            <div class="avatar" [class.traveler-avatar]="r.reviewerUserId !== trip()!.host.id">{{ r.reviewerName | slice:0:1 }}</div>
+            <img class="avatar" [src]="r.reviewerName | dicebear" [alt]="r.reviewerName" />
             <div class="review-body">
               <div class="review-top">
                 <strong><a class="member-link" [routerLink]="['/users', r.reviewerUserId]">{{ r.reviewerName }}</a></strong>
@@ -672,6 +706,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .tl-body strong { display:block; font-size:14px; font-weight:700; color:var(--ink); line-height:1.3; }
     .tl-body span { display:block; font-size:13px; color:var(--body); margin-top:2px; }
     .timeline-item:last-child .tl-body { padding-bottom:0; }
+    .tl-day-hd { display:flex; align-items:baseline; gap:8px; margin:20px 0 4px; }
+    .tl-day-hd:first-of-type { margin-top:16px; }
+    .tl-day-num { font-size:13px; font-weight:700; color:#16a34a; text-transform:uppercase; letter-spacing:.04em; }
+    .tl-day-date { font-size:12px; color:var(--body); }
     li { color:var(--body); }
     ul { padding-left:20px; line-height:1.8; }
     .members-card { margin-top:20px; }
@@ -681,9 +719,13 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .seats-badge-full { background:#fff8e1; color:#a07800; border-color:#f0c550; }
     .members-list { display:grid; gap:12px; }
     .member-row { display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:16px; background:var(--soft); }
-    .avatar { width:42px; height:42px; border-radius:50%; background:#1269f3; color:#fff; font-weight:800; font-size:18px; display:flex; align-items:center; justify-content:center; flex-shrink:0; text-transform:uppercase; }
-    .avatar-sm { width:32px; height:32px; font-size:13px; }
-    .traveler-avatar { background:#11b68c; }
+    .avatar { width:42px; height:42px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+    .avatar-sm { width:32px; height:32px; }
+    .rules-list { list-style:none; padding:0; margin:12px 0 0; display:flex; flex-direction:column; gap:10px; }
+    .rules-list li { display:flex; align-items:center; gap:8px; font-size:14px; line-height:1.5; }
+    .rule-icon { font-size:16px; flex-shrink:0; line-height:1; }
+    .tags-row { display:flex; flex-wrap:wrap; gap:8px; padding:0 0 20px; }
+    .tag-chip { padding:5px 12px; border-radius:999px; background:#e8f0fe; color:#1269f3; font-size:12px; font-weight:700; }
     .member-info { flex:1; min-width:0; }
     .member-info strong { display:block; font-size:15px; }
     .host-link, .member-link { color:inherit; text-decoration:none; }
@@ -873,6 +915,28 @@ export class TripDetailPageComponent implements OnDestroy {
     const d = this.trip()?.departureDate;
     return d ? new Date(d) > new Date() : false;
   });
+
+  readonly itineraryGroups = computed(() => {
+    const items = (this.trip()?.itinerary ?? []) as any[];
+    if (!items.some(i => i.day)) return null;
+    const byDay = new Map<number, any[]>();
+    for (const item of items) {
+      const d = item.day || 1;
+      if (!byDay.has(d)) byDay.set(d, []);
+      byDay.get(d)!.push(item);
+    }
+    return [...byDay.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([day, stops]) => ({ day, stops }));
+  });
+
+  dayDate(dayNum: number): Date | null {
+    const dep = this.trip()?.departureDate;
+    if (!dep) return null;
+    const d = new Date(dep);
+    d.setDate(d.getDate() + dayNum - 1);
+    return d;
+  }
 
   intro = '';
   pickupPreference = '';
@@ -1298,15 +1362,35 @@ export class TripDetailPageComponent implements OnDestroy {
     return map[cat] ?? cat;
   }
 
-  tripDuration(trip: Trip): string {
-    const itinerary = trip.itinerary ?? [];
-    if (itinerary.length > 0) {
-      // Rough heuristic: unique "day" labels or just count stops / 4 as nights
-      const nights = Math.max(0, Math.floor(itinerary.length / 3));
-      const days = nights + 1;
-      return nights > 0 ? `${days}D/${nights}N` : '1D';
+  ruleIcon(rule: string): string {
+    const r = rule.toLowerCase();
+    if (/smok/.test(r)) return '🚭';
+    if (/alcohol|drink|beer|wine|liquor/.test(r)) return '🍺';
+    if (/time|punctual|late|on time/.test(r)) return '⏰';
+    if (/pet|dog|cat/.test(r)) return '🐾';
+    if (/music|noise|loud/.test(r)) return '🎵';
+    if (/respect|behavior|rude/.test(r)) return '🤝';
+    if (/id|identif|passport|document|aadhaar/.test(r)) return '🪪';
+    if (/pay|payment|fee|cost|money|refund/.test(r)) return '💰';
+    if (/cancel|cancellation/.test(r)) return '❌';
+    if (/photo|camera|picture|selfie/.test(r)) return '📸';
+    if (/clean|litter|garbage|trash|waste/.test(r)) return '🧹';
+    if (/food|eat|meal|veg|non-veg/.test(r)) return '🍽️';
+    if (/mask|covid|health|sanitiz/.test(r)) return '😷';
+    if (/seat|seating/.test(r)) return '💺';
+    if (/luggage|bag|baggage/.test(r)) return '🧳';
+    if (/phone|call|silent/.test(r)) return '📵';
+    if (/child|kid|minor/.test(r)) return '👶';
+    return '📌';
+  }
+
+  tripBadge(trip: Trip): string {
+    if (trip.endDate) {
+      const nights = Math.round((new Date(trip.endDate).getTime() - new Date(trip.departureDate).getTime()) / 86400000);
+      if (nights > 0) return `${nights + 1}D · ${nights}N`;
     }
-    return '1D';
+    const labels: Record<string, string> = { day_trip: 'Day trip', one_way: 'One-way', multi_day: 'Multi-day' };
+    return labels[trip.tripType || 'day_trip'] || 'Day trip';
   }
 
   genderBlockedMessage(): string {

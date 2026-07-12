@@ -47,17 +47,8 @@
       <a routerLink="/auth" routerLinkActive="active" *ngIf="auth.isAuthenticated()" (click)="closeDropdown()">Profile</a>
     </nav>
 
-    <!-- Right side actions -->
-    <div class="topbar-actions">
-
-      <!-- Host a Trip CTA button (shown to all, guests encouraged to sign up) -->
-      <a *ngIf="auth.isHost()" routerLink="/host/create" class="btn-host-trip">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        Host a Trip
-      </a>
-
-      <!-- Sign in (guests) -->
-      <a *ngIf="!auth.isAuthenticated()" routerLink="/auth" class="btn-signin">Sign in</a>
+    <!-- Right side: notif bell always visible; rest hidden on mobile -->
+    <div class="topbar-right">
 
       <!-- Notification bell + panel -->
       <div class="notif-wrap" *ngIf="auth.isAuthenticated()">
@@ -100,29 +91,42 @@
         </div>
       </div>
 
-      <!-- Profile avatar + dropdown -->
-      <div class="profile-menu" *ngIf="auth.user() as user">
-        <button class="avatar-btn" type="button" (click)="toggleDropdown()">
-          <span class="avatar-circle">{{ user.name[0] | uppercase }}</span>
-        </button>
-        <div class="profile-dropdown" *ngIf="dropdownOpen()">
-          <div class="dropdown-header">
-            <strong>{{ user.name }}</strong>
-            <span>{{ user.email }}</span>
-          </div>
-          <div class="dropdown-divider"></div>
-          <a routerLink="/auth" class="dropdown-item" (click)="closeDropdown()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            Profile
-          </a>
-          <div class="dropdown-divider"></div>
-          <button class="dropdown-item dropdown-signout" type="button" (click)="logout()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            Sign out
-          </button>
-        </div>
-      </div>
+      <!-- Desktop-only actions -->
+      <div class="topbar-actions">
 
+        <!-- Host a Trip CTA button -->
+        <a *ngIf="auth.isHost()" routerLink="/host/create" class="btn-host-trip">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Host a Trip
+        </a>
+
+        <!-- Sign in (guests) -->
+        <a *ngIf="!auth.isAuthenticated()" routerLink="/auth" class="btn-signin">Sign in</a>
+
+        <!-- Profile avatar + dropdown -->
+        <div class="profile-menu" *ngIf="auth.user() as user">
+          <button class="avatar-btn" type="button" (click)="toggleDropdown()">
+            <span class="avatar-circle">{{ user.name[0] | uppercase }}</span>
+          </button>
+          <div class="profile-dropdown" *ngIf="dropdownOpen()">
+            <div class="dropdown-header">
+              <strong>{{ user.name }}</strong>
+              <span>{{ user.email }}</span>
+            </div>
+            <div class="dropdown-divider"></div>
+            <a routerLink="/auth" class="dropdown-item" (click)="closeDropdown()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Profile
+            </a>
+            <div class="dropdown-divider"></div>
+            <button class="dropdown-item dropdown-signout" type="button" (click)="logout()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              Sign out
+            </button>
+          </div>
+        </div>
+
+      </div>
     </div>
   </header>
 
