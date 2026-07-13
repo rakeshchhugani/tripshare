@@ -21,6 +21,9 @@ const ALLOWED_ORIGINS = [
   'https://coroute.in',
   'https://www.coroute.in',
   'http://localhost:4200',
+  'http://localhost',      // Capacitor Android (androidScheme: http)
+  'https://localhost',     // Capacitor Android (androidScheme: https)
+  'capacitor://localhost', // Capacitor iOS / older Android
 ];
 app.use(cors({
   origin: (origin, cb) => cb(null, !origin || ALLOWED_ORIGINS.includes(origin)),
