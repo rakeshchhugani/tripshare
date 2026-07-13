@@ -52,7 +52,8 @@ import { AuthService } from '../services/auth.service';
             <span class="field-error" *ngIf="depDate.touched && depDate.errors?.['required']">Departure date is required.</span>
             <span class="field-error" *ngIf="depDate.touched && depDate.errors?.['min']">Departure date cannot be in the past.</span>
             <input [(ngModel)]="form.departureDate" name="departureDate" type="date" required [min]="today"
-                   #depDate="ngModel" [class.input-error]="depDate.invalid && depDate.touched" />
+                   #depDate="ngModel" [class.input-error]="depDate.invalid && depDate.touched"
+                   (ngModelChange)="onDepartureDateChange()" />
           </label>
 
           <label>
@@ -177,6 +178,18 @@ import { AuthService } from '../services/auth.service';
 
         <div class="optional-section">
           <div class="optional-head">
+            <span class="section-label">Amenities &amp; features <em>(optional)</em></span>
+            <span class="section-hint">Let travelers know what to expect on this trip</span>
+          </div>
+          <div class="amenity-grid">
+            <span class="amenity-opt" *ngFor="let a of amenityOptions"
+                  [class.selected]="form.tags.includes(a.value)"
+                  (click)="toggleTag(a.value)">{{ a.label }}</span>
+          </div>
+        </div>
+
+        <div class="optional-section">
+          <div class="optional-head">
             <span class="section-label">Trip rules <em>(optional)</em></span>
             <span class="section-hint">Ground rules for travelers — e.g. "No smoking", "Be on time"</span>
           </div>
@@ -192,19 +205,14 @@ import { AuthService } from '../services/auth.service';
           </div>
         </div>
 
-        <div class="optional-section">
+        <!-- Day-trip: flat stops editor -->
+        <div class="optional-section" *ngIf="!useJourneyStops">
           <div class="optional-head">
             <span class="section-label">Trip plan <em>(optional)</em></span>
-            <span class="section-hint" *ngIf="form.tripType === 'day_trip'">Key stops along the route with time and place</span>
-            <span class="section-hint" *ngIf="form.tripType !== 'day_trip'">Plan your days — add stops per day with time and place</span>
+            <span class="section-hint">Key stops along the route with time and place</span>
           </div>
           <div class="itinerary-list" *ngIf="form.itinerary.length > 0">
-            <div class="itinerary-row" [class.itinerary-row-md]="form.tripType !== 'day_trip'"
-                 *ngFor="let stop of form.itinerary; let i = index">
-              <div class="stop-day" *ngIf="form.tripType !== 'day_trip'">
-                <span class="day-label">Day</span>
-                <input [(ngModel)]="stop.day" [name]="'stopDay' + i" type="number" min="1" [max]="maxTripDays" />
-              </div>
+            <div class="itinerary-row" *ngFor="let stop of form.itinerary; let i = index">
               <div class="stop-field">
                 <input [(ngModel)]="stop.label" [name]="'stopLabel' + i" placeholder="Activity / label"
                        [class.input-error]="itineraryTouched() && !stop.label.trim()" />
@@ -220,6 +228,48 @@ import { AuthService } from '../services/auth.service';
             </div>
           </div>
           <button type="button" class="button secondary sm" (click)="addStop()">+ Add stop</button>
+        </div>
+
+        <!-- Multi-day / One-way: Journey Stops editor -->
+        <div class="optional-section" *ngIf="useJourneyStops">
+          <div class="optional-head">
+            <span class="section-label">Journey Stops <em>(optional)</em></span>
+            <span class="section-hint">Add milestone cities with day ranges and activities</span>
+          </div>
+          <div class="js-stops-list" *ngIf="form.journeyStops.length > 0">
+            <div class="js-stop-card" *ngFor="let stop of form.journeyStops; let si = index">
+              <div class="js-stop-head">
+                <div class="js-stop-fields">
+                  <div class="stop-field">
+                    <span class="day-label">City / Stop</span>
+                    <input [(ngModel)]="stop.stopName" [name]="'jsCity' + si" placeholder="e.g. Goa"
+                           [class.input-error]="itineraryTouched() && !stop.stopName.trim()" />
+                    <span class="field-error" *ngIf="itineraryTouched() && !stop.stopName.trim()">Required</span>
+                  </div>
+                  <div class="js-day-range">
+                    <div class="stop-day">
+                      <span class="day-label">From Day</span>
+                      <input [(ngModel)]="stop.startDay" [name]="'jsStart' + si" type="number" min="1" />
+                    </div>
+                    <div class="stop-day">
+                      <span class="day-label">To Day</span>
+                      <input [(ngModel)]="stop.endDay" [name]="'jsEnd' + si" type="number" [min]="stop.startDay" />
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="remove-btn" (click)="removeJourneyStop(si)" title="Remove stop">×</button>
+              </div>
+              <div class="js-acts-list" *ngIf="stop.activities.length > 0">
+                <div class="js-act-row" *ngFor="let act of stop.activities; let ai = index">
+                  <input [(ngModel)]="act.time" [name]="'jsActTime' + si + '_' + ai" type="time" />
+                  <input [(ngModel)]="act.label" [name]="'jsActLabel' + si + '_' + ai" placeholder="Activity label" />
+                  <button type="button" class="remove-btn" (click)="removeActivity(si, ai)">×</button>
+                </div>
+              </div>
+              <button type="button" class="button secondary sm js-add-act-btn" (click)="addActivity(si)">+ Activity</button>
+            </div>
+          </div>
+          <button type="button" class="button secondary sm" (click)="addJourneyStop()">+ Add stop</button>
         </div>
 
         <div class="actions">
@@ -267,6 +317,9 @@ import { AuthService } from '../services/auth.service';
     .section-label { font-size:12px; font-weight:800; color:var(--body); }
     .section-label em { font-style:normal; font-weight:600; color:#aab2be; }
     .section-hint { font-size:12px; color:#aab2be; }
+    .amenity-grid { display:flex; flex-wrap:wrap; gap:8px; }
+    .amenity-opt { padding:7px 14px; border:2px solid var(--line); border-radius:999px; font-size:13px; font-weight:600; cursor:pointer; background:#fff; color:var(--body); user-select:none; transition:border-color .15s, background .15s, color .15s; }
+    .amenity-opt.selected { border-color:var(--blue); background:#f0f5ff; color:var(--blue); }
     .rules-list { display:flex; flex-wrap:wrap; gap:8px; }
     .rule-chip { display:flex; align-items:center; gap:6px; padding:6px 10px 6px 12px; border-radius:999px; background:#fff; border:1px solid var(--line); font-size:13px; }
     .remove-btn { background:none; border:none; cursor:pointer; font-size:16px; line-height:1; color:#aab2be; padding:0; width:auto; height:auto; }
@@ -275,12 +328,21 @@ import { AuthService } from '../services/auth.service';
     .add-row input { height:42px; }
     .itinerary-list { display:grid; gap:10px; }
     .itinerary-row { display:grid; grid-template-columns:1fr 120px 1fr auto; gap:8px; align-items:start; }
-    .itinerary-row-md { grid-template-columns:80px 1fr 110px 1fr auto; align-items:end; }
     .itinerary-row input { height:42px; }
     .stop-field { display:grid; gap:3px; }
     .stop-day { display:grid; gap:3px; }
-    .stop-day input { height:42px; text-align:center; }
+    .stop-day input { height:42px; text-align:center; width:80px; }
     .day-label { font-size:11px; font-weight:800; color:var(--body); }
+    .js-stops-list { display:grid; gap:12px; margin-bottom:10px; }
+    .js-stop-card { border:1px solid var(--line); border-radius:14px; padding:14px; background:#fff; display:grid; gap:10px; }
+    .js-stop-head { display:flex; gap:8px; align-items:flex-start; }
+    .js-stop-fields { flex:1; display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+    .js-stop-fields .stop-field { flex:1; min-width:120px; }
+    .js-day-range { display:flex; gap:8px; }
+    .js-acts-list { display:grid; gap:8px; padding:8px 0 0; border-top:1px solid var(--line); }
+    .js-act-row { display:grid; grid-template-columns:120px 1fr auto; gap:8px; align-items:center; }
+    .js-act-row input { height:42px; }
+    .js-add-act-btn { justify-self:start; }
     .sm { height:42px; padding:0 16px; font-size:13px; white-space:nowrap; }
     .actions { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
     @keyframes spin { to { transform:rotate(360deg); } }
@@ -329,15 +391,38 @@ export class CreateTripPageComponent {
     description: '',
     tags: [] as string[],
     rules: [] as string[],
-    itinerary: [] as { label: string; time: string; place: string; day: number }[]
+    itinerary: [] as { label: string; time: string; place: string; day: number }[],
+    journeyStops: [] as { stopName: string; startDay: number; endDay: number; activities: { time: string; label: string }[] }[]
   };
 
   newRule = '';
 
+  get useJourneyStops(): boolean { return this.form.tripType !== 'day_trip'; }
+
+  readonly amenityOptions = [
+    { value: 'No smoking',      label: '🚭 No Smoking' },
+    { value: 'Music allowed',   label: '🎵 Music Allowed' },
+    { value: 'First aid kit',   label: '🏥 First Aid Kit' },
+    { value: 'Women friendly',  label: '♀ Women Friendly' },
+    { value: 'Men friendly',    label: '♂ Men Friendly' },
+    { value: 'ID verified',     label: '🪪 ID Verified' },
+    { value: 'Pet friendly',    label: '🐾 Pet Friendly' },
+    { value: 'Family friendly', label: '👨‍👩‍👧 Family Friendly' },
+  ];
+
+  toggleTag(value: string): void {
+    const idx = this.form.tags.indexOf(value);
+    if (idx > -1) this.form.tags.splice(idx, 1);
+    else this.form.tags.push(value);
+  }
+
   setTripType(type: string): void {
     this.form.tripType = type;
     if (type !== 'multi_day') this.form.endDate = '';
-    if (type === 'day_trip') this.form.itinerary.forEach(s => s.day = 1);
+    if (type === 'day_trip') {
+      this.form.itinerary.forEach(s => s.day = 1);
+      this.form.journeyStops = [];
+    }
   }
 
   addRule(): void {
@@ -352,6 +437,24 @@ export class CreateTripPageComponent {
     const d = new Date(this.form.departureDate);
     d.setDate(d.getDate() + 1);
     return d.toISOString().split('T')[0];
+  }
+
+  onDepartureDateChange(): void {
+    if (this.form.endDate && this.form.departureDate) {
+      if (new Date(this.form.endDate) <= new Date(this.form.departureDate)) {
+        this.form.endDate = '';
+      }
+    }
+  }
+
+  private validateDates(): string | null {
+    if (!this.form.departureDate) return null;
+    if (this.form.departureDate < this.today) return 'Departure date cannot be in the past.';
+    if (this.form.tripType === 'multi_day') {
+      if (!this.form.endDate) return 'Return date is required for multi-day trips.';
+      if (this.form.endDate <= this.form.departureDate) return 'Return date must be after the departure date.';
+    }
+    return null;
   }
 
   get maxTripDays(): number {
@@ -373,14 +476,49 @@ export class CreateTripPageComponent {
     if (this.form.itinerary.length === 0) this.itineraryTouched.set(false);
   }
 
+  addJourneyStop(): void {
+    const last = this.form.journeyStops[this.form.journeyStops.length - 1];
+    const startDay = last ? last.endDay + 1 : 1;
+    this.form.journeyStops.push({ stopName: '', startDay, endDay: startDay, activities: [] });
+  }
+
+  removeJourneyStop(i: number): void { this.form.journeyStops.splice(i, 1); }
+
+  addActivity(stopIdx: number): void {
+    this.form.journeyStops[stopIdx].activities.push({ time: '', label: '' });
+  }
+
+  removeActivity(stopIdx: number, actIdx: number): void {
+    this.form.journeyStops[stopIdx].activities.splice(actIdx, 1);
+  }
+
   private cleanItinerary(): void {
-    this.form.itinerary = this.form.itinerary.filter(
-      s => s.label.trim() || s.time || s.place.trim()
-    );
+    if (this.useJourneyStops) {
+      this.form.journeyStops = this.form.journeyStops.filter(s => s.stopName.trim());
+      this.form.journeyStops.forEach(s => {
+        s.activities = s.activities.filter(a => a.label.trim());
+      });
+    } else {
+      this.form.itinerary = this.form.itinerary.filter(
+        s => s.label.trim() || s.time || s.place.trim()
+      );
+    }
   }
 
   private hasInvalidStops(): boolean {
+    if (this.useJourneyStops) {
+      return this.form.journeyStops.some(s => !s.stopName.trim());
+    }
     return this.form.itinerary.some(s => !s.label.trim() || !s.place.trim());
+  }
+
+  private _buildPayload(status: string): Record<string, unknown> {
+    const { journeyStops, itinerary, ...rest } = this.form;
+    return {
+      ...rest,
+      status,
+      itinerary: this.useJourneyStops ? journeyStops : itinerary
+    };
   }
 
   saveDraft(tripForm: NgForm): void {
@@ -390,9 +528,12 @@ export class CreateTripPageComponent {
       return;
     }
     this.cleanItinerary();
+    const dateErr = this.validateDates();
+    if (dateErr) { this.error.set(dateErr); return; }
     this.error.set('');
     this.saving.set(true);
-    this.api.createTrip({ ...this.form, status: 'draft' }).subscribe({
+    const draftPayload = this._buildPayload('draft');
+    this.api.createTrip(draftPayload).subscribe({
       next: () => { this.saving.set(false); this.router.navigate(['/host/dashboard']); },
       error: () => { this.saving.set(false); this.error.set('Failed to save draft. Please try again.'); }
     });
@@ -408,6 +549,8 @@ export class CreateTripPageComponent {
     }
 
     this.cleanItinerary();
+    const dateErr = this.validateDates();
+    if (dateErr) { this.error.set(dateErr); return; }
     if (this.hasInvalidStops()) {
       this.itineraryTouched.set(true);
       this.error.set('Each itinerary stop needs a label and a place before publishing.');
@@ -417,7 +560,8 @@ export class CreateTripPageComponent {
 
     this.error.set('');
     this.publishing.set(true);
-    this.api.createTrip({ ...this.form, status: 'open' }).subscribe({
+    const payload = this._buildPayload('open');
+    this.api.createTrip(payload).subscribe({
       next: (trip) => {
         this.publishing.set(false);
         this.router.navigate(['/trips', trip.id]);

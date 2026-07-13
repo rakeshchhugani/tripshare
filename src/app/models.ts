@@ -35,6 +35,18 @@ export interface AuthResponse {
 
 export type GenderPreference = 'mix' | 'women_only' | 'men_only';
 
+export interface ItineraryActivity {
+  time: string;
+  label: string;
+}
+
+export interface ItineraryStop {
+  stopName: string;
+  startDay: number;
+  endDay: number;
+  activities: ItineraryActivity[];
+}
+
 export interface Trip {
   id: number;
   hostId?: number;
@@ -58,7 +70,7 @@ export interface Trip {
   meetingPoint: string;
   rules?: string[];
   host: Host;
-  itinerary?: { label: string; time: string; place: string }[];
+  itinerary?: any[];
   requests?: JoinRequest[];
   messages?: ChatMessage[];
 }
