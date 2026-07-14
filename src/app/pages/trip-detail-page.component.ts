@@ -421,8 +421,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 </div>
               </div>
               <p class="cost-note" *ngIf="expenses().length > 0">Note: Expenses are estimates and may vary.</p>
-              <p class="no-members" *ngIf="expenses().length === 0 && currentUserRole() !== 'host'">No expenses logged yet. The host will add costs once the trip gets going.</p>
-              <form class="add-expense-form" *ngIf="currentUserRole() === 'host'" (ngSubmit)="submitExpense()">
+              <p class="no-members" *ngIf="expenses().length === 0 && !(currentUserRole() === 'host' && trip()!.status === 'in_progress')">No expenses logged yet. The host will add costs once the trip gets going.</p>
+              <form class="add-expense-form" *ngIf="currentUserRole() === 'host' && trip()!.status === 'in_progress'" (ngSubmit)="submitExpense()">
                 <h4>Add expense</h4>
                 <div class="expense-form-grid">
                   <select [(ngModel)]="newExpenseType" name="expenseType"><option value="" disabled>Type</option><option *ngFor="let t of expenseTypes" [value]="t">{{ t }}</option></select>
@@ -433,26 +433,32 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               </form>
             </div>
 
-            <!-- ── Reviews: plain section ── -->
+            <!-- ── Reviews ── -->
             <div class="mp-section reviews-card">
-              <div class="members-header">
-                <h3>Reviews</h3>
-                <span class="seats-badge" *ngIf="reviews().length > 0">{{ reviews().length }} review{{ reviews().length !== 1 ? 's' : '' }}</span>
+              <div class="rv-header">
+                <div class="rv-title-row">
+                  <h3>Reviews</h3>
+                  <span class="rv-count-badge" *ngIf="hostReviews().length > 0">{{ hostReviews().length }} Reviews</span>
+                </div>
+                <a class="rv-view-all" *ngIf="hostReviews().length > 0" [routerLink]="['/trips', trip()!.id, 'reviews']">View all</a>
               </div>
-              <div class="reviews-list" *ngIf="reviews().length > 0">
-                <div class="review-row" *ngFor="let r of reviews()">
-                  <img class="avatar" [src]="r.reviewerName | dicebear" [alt]="r.reviewerName" />
-                  <div class="review-body">
-                    <div class="review-top">
-                      <strong><a class="member-link" [routerLink]="['/users', r.reviewerUserId]">{{ r.reviewerName }}</a></strong>
-                      <span class="stars-display">{{ starDisplay(r.rating) }}</span>
+              <div class="rv-list" *ngIf="hostReviews().length > 0">
+                <div class="rv-row" *ngFor="let r of hostReviews()">
+                  <div class="rv-left">
+                    <img class="rv-avatar" [src]="r.reviewerName | dicebear" [alt]="r.reviewerName" />
+                    <div class="rv-person">
+                      <a class="rv-name member-link" [routerLink]="['/users', r.reviewerUserId]">{{ r.reviewerName }}</a>
+                      <span class="rv-trips-with" *ngIf="r.tripsWithHost">{{ r.tripsWithHost }} trip{{ r.tripsWithHost !== 1 ? 's' : '' }} with {{ trip()!.host.name.split(' ')[0] }}</span>
+                      <span class="rv-stars">{{ starDisplay(r.rating) }}</span>
                     </div>
-                    <span class="review-sub">reviewed <a class="member-link" [routerLink]="['/users', r.revieweeUserId]">{{ r.revieweeName }}</a></span>
-                    <p *ngIf="r.comment" class="review-comment">{{ r.comment }}</p>
+                  </div>
+                  <div class="rv-right">
+                    <span class="rv-date">{{ r.createdAt | date:'d MMM yyyy' }}</span>
+                    <p class="rv-comment" *ngIf="r.comment">{{ r.comment }}</p>
                   </div>
                 </div>
               </div>
-              <p class="no-members" *ngIf="reviews().length === 0">
+              <p class="no-members" *ngIf="hostReviews().length === 0">
                 {{ trip()!.status === 'completed' ? 'No reviews submitted yet.' : 'Reviews will appear here after the trip is completed.' }}
               </p>
             </div>
@@ -678,13 +684,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               <img class="hc-avatar" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
               <div class="hc-info">
                 <h3 class="hc-name"><a class="host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a></h3>
-                <div class="hc-badges">
-                  <span *ngIf="trip()!.host.verified" class="hc-verified">
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                    Verified Host
-                  </span>
-                  <span *ngIf="trip()!.host.role" class="hc-role">{{ hostRoleLabel(trip()!.host.role!) }}</span>
-                </div>
+                <span *ngIf="trip()!.host.verified" class="hc-verified">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                  Verified Host
+                </span>
                 <div class="hc-rating" *ngIf="(trip()!.host.reviewCount ?? 0) > 0">
                   <span class="hc-stars">★ {{ trip()!.host.rating }}</span>
                   <span class="hc-review-count">({{ trip()!.host.reviewCount }} reviews)</span>
@@ -697,22 +700,80 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <strong>{{ trip()!.host.tripsCompleted ?? 0 }}</strong>
                 <span>Trips Completed</span>
               </div>
-              <div class="hc-stat" *ngIf="(trip()!.host.reviewCount ?? 0) > 0">
+              <div class="hc-stat" *ngIf="trip()!.host.responseRate != null">
+                <strong>{{ trip()!.host.responseRate }}%</strong>
+                <span>Response Rate</span>
+              </div>
+              <div class="hc-stat" *ngIf="trip()!.host.responseTime">
+                <strong>{{ trip()!.host.responseTime }}</strong>
+                <span>Response Time</span>
+              </div>
+              <div class="hc-stat" *ngIf="trip()!.host.responseRate == null && (trip()!.host.reviewCount ?? 0) > 0">
                 <strong>★ {{ trip()!.host.rating }}</strong>
                 <span>{{ trip()!.host.reviewCount }} Reviews</span>
-              </div>
-              <div class="hc-stat" *ngIf="trip()!.host.city">
-                <strong>{{ trip()!.host.city }}</strong>
-                <span>City</span>
               </div>
             </div>
 
             <p *ngIf="trip()!.host.bio" class="hc-bio">{{ trip()!.host.bio }}</p>
 
+            <div class="hc-section" *ngIf="(trip()!.host.languages ?? []).length > 0">
+              <span class="hc-section-label">Languages</span>
+              <div class="hc-tags">
+                <span class="hc-tag" *ngFor="let lang of trip()!.host.languages">{{ lang }}</span>
+              </div>
+            </div>
+
+            <div class="hc-section" *ngIf="(trip()!.host.interests ?? []).length > 0">
+              <span class="hc-section-label">Loves</span>
+              <div class="hc-tags">
+                <span class="hc-tag" *ngFor="let interest of trip()!.host.interests">{{ interest }}</span>
+              </div>
+            </div>
+
             <a class="hc-profile-btn" [routerLink]="['/users', trip()!.host.id]">
               View Host Profile
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </a>
+          </div>
+
+          <!-- Why travel with us -->
+          <div class="card wtw-card">
+            <h3 class="wtw-heading">Why travel with us?</h3>
+            <ul class="wtw-list">
+              <li class="wtw-item">
+                <svg class="wtw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11.35C16.5 22.15 20 17.25 20 12V6L12 2z"/><path d="M9 12l2 2 4-4"/></svg>
+                <span>Verified &amp; trusted members</span>
+              </li>
+              <li class="wtw-item">
+                <svg class="wtw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11.35C16.5 22.15 20 17.25 20 12V6L12 2z"/></svg>
+                <span>Safe &amp; secure travel</span>
+              </li>
+              <li class="wtw-item">
+                <svg class="wtw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12a8 8 0 0 1 8-8"/><path d="M20 12a8 8 0 0 1-8 8"/><polyline points="1 4 4 4 4 7"/><polyline points="23 20 20 20 20 17"/></svg>
+                <span>Flexible plans</span>
+              </li>
+              <li class="wtw-item">
+                <svg class="wtw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span>24/7 support</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- You may also like -->
+          <div class="card similar-card" *ngIf="relatedTrips().length > 0">
+            <h3>You may also like</h3>
+            <div class="similar-list">
+              <a class="similar-item" *ngFor="let t of relatedTrips()" [routerLink]="['/trips', t.id]">
+                <img class="similar-img" [src]="tripImage(t)" [alt]="t.title" />
+                <div class="similar-info">
+                  <span class="similar-title" [title]="t.title">{{ t.title }}</span>
+                  <span class="similar-dates">{{ t.departureDate | date:'d' }}<ng-container *ngIf="t.endDate"> - {{ t.endDate | date:'d' }}</ng-container> {{ t.departureDate | date:'MMM' }}</span>
+                  <span class="similar-price">₹{{ t.estimatedSplit | number:'1.0-0' }} / person</span>
+                  <span class="similar-seats">{{ t.seatsLeft }} seat{{ t.seatsLeft !== 1 ? 's' : '' }} left</span>
+                </div>
+              </a>
+            </div>
+            <a class="similar-explore" routerLink="/discover">Explore more trips →</a>
           </div>
 
         </div><!-- /col-side -->
@@ -784,7 +845,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hi-cancelled { background:rgba(178,67,49,.35); color:#fff; border:1px solid rgba(178,67,49,.55); }
 
     /* ── Page body ── */
-    .page-body { display:grid; grid-template-columns:1fr 360px; gap:28px; align-items:start; padding-top:24px; padding-bottom:60px; }
+    .page-body { display:grid; grid-template-columns:1fr 300px; gap:24px; align-items:start; padding-top:24px; padding-bottom:60px; }
 
     /* ── Main panel container ── */
     .main-panel { background:#fff; border-radius:20px; overflow:hidden; border:1px solid var(--line); box-shadow:0 4px 20px rgba(20,69,128,.08); }
@@ -792,7 +853,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
     /* ── Section layout inside main-panel ── */
     .mp-section { padding:22px 24px; }
-    .mp-divider { border-top:1px solid var(--line); }
+    .mp-divider { border-top:none; position:relative; }
+    .mp-divider::before { content:''; display:block; position:absolute; top:0; left:24px; right:24px; height:1px; background:var(--line); }
     .mp-tags { display:flex; flex-wrap:wrap; gap:8px; padding:0 24px 18px; }
 
     /* ── Sub-box: bordered box for Timeline, Expenses ── */
@@ -946,14 +1008,24 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .member-link:hover, .host-link:hover { color:var(--blue); text-decoration:underline; }
 
     /* ── Reviews ── */
-    .reviews-list { display:grid; gap:12px; }
-    .review-row { display:flex; gap:12px; align-items:flex-start; padding:14px; border-radius:14px; background:var(--soft); }
-    .review-body { flex:1; }
-    .review-top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:4px; }
-    .review-top strong { font-size:14px; font-weight:800; }
-    .stars-display { color:#f5a623; letter-spacing:1px; font-size:15px; }
-    .review-sub { font-size:11px; color:var(--body); font-weight:600; display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:.06em; }
-    .review-comment { margin:0; font-size:14px; color:var(--body); line-height:1.65; }
+    .rv-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+    .rv-title-row { display:flex; align-items:center; gap:8px; }
+    .rv-title-row h3 { margin:0; }
+    .rv-count-badge { background:#eef2ff; color:var(--blue); font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px; }
+    .rv-view-all { font-size:13px; font-weight:700; color:var(--blue); text-decoration:none; }
+    .rv-view-all:hover { text-decoration:underline; }
+    .rv-list { display:flex; flex-direction:column; gap:12px; }
+    .rv-row { display:flex; gap:14px; padding:16px; border:1px solid var(--line); border-radius:14px; align-items:flex-start; }
+    .rv-left { display:flex; flex-direction:row; align-items:flex-start; gap:10px; width:150px; flex-shrink:0; }
+    .rv-avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+    .rv-person { display:flex; flex-direction:column; gap:3px; }
+    .rv-name { font-size:13px; font-weight:800; color:var(--ink); text-decoration:none; line-height:1.3; }
+    .rv-name:hover { text-decoration:underline; }
+    .rv-trips-with { font-size:11px; color:var(--body); line-height:1.3; }
+    .rv-stars { font-size:13px; color:#f5a623; letter-spacing:1px; }
+    .rv-right { flex:1; min-width:0; }
+    .rv-date { display:block; font-size:11px; color:#6b9bd2; font-weight:500; text-align:right; margin-bottom:6px; }
+    .rv-comment { margin:0; font-size:13px; color:var(--body); line-height:1.65; }
 
     /* ── Expenses redesigned ── */
     .cost-per-person { font-size:13px; font-weight:500; color:var(--body); }
@@ -977,27 +1049,27 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     @media (min-width:981px) {
       .col-side { position:sticky; top:90px; align-self:start; }
     }
-    .col-side { display:grid; gap:16px; }
+    .col-side { display:grid; gap:12px; }
 
     /* ── Booking card ── */
     .booking-card { padding:0 !important; overflow:hidden; }
-    .bk-head { padding:20px 20px 16px; }
-    .bk-price-row { display:flex; align-items:baseline; gap:6px; margin-bottom:8px; }
-    .bk-big-price { font-size:32px; font-weight:900; color:var(--ink); line-height:1; font-family:var(--font-display); letter-spacing:-.02em; }
-    .bk-per-person { font-size:13px; color:var(--body); font-weight:500; }
-    .bk-seats-left { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:#16a34a; }
+    .bk-head { padding:16px 16px 14px; }
+    .bk-price-row { display:flex; align-items:baseline; gap:5px; margin-bottom:6px; }
+    .bk-big-price { font-size:26px; font-weight:900; color:var(--ink); line-height:1; font-family:var(--font-display); letter-spacing:-.02em; }
+    .bk-per-person { font-size:12px; color:var(--body); font-weight:500; }
+    .bk-seats-left { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:#16a34a; }
     .bk-seats-crit { color:#e11d48 !important; }
     .bk-seats-high { color:#ea580c !important; }
 
     .bk-sep { height:1px; background:var(--line); }
 
-    .bk-info-section { padding:16px 20px; display:grid; gap:14px; }
-    .bk-info-item { display:flex; flex-direction:column; gap:3px; }
-    .bk-info-label { font-size:10px; font-weight:700; color:var(--body); text-transform:uppercase; letter-spacing:.08em; }
-    .bk-info-val { font-size:15px; font-weight:800; color:var(--ink); line-height:1.3; font-family:var(--font-display); }
-    .bk-info-sub { font-size:12px; color:var(--body); font-weight:500; }
+    .bk-info-section { padding:12px 16px; display:grid; gap:10px; }
+    .bk-info-item { display:flex; flex-direction:column; gap:2px; }
+    .bk-info-label { font-size:9px; font-weight:700; color:var(--body); text-transform:uppercase; letter-spacing:.08em; }
+    .bk-info-val { font-size:13px; font-weight:800; color:var(--ink); line-height:1.3; font-family:var(--font-display); }
+    .bk-info-sub { font-size:11px; color:var(--body); font-weight:500; }
 
-    .bk-cta-section { padding:16px 20px; display:grid; gap:12px; }
+    .bk-cta-section { padding:12px 16px; display:grid; gap:10px; }
 
     /* Urgency chip */
     .bk-urgency { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; padding:6px 12px; border-radius:10px; width:fit-content; }
@@ -1009,19 +1081,19 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     @keyframes surg-pulse { 0%,100% { transform:scale(1); opacity:1; } 50% { transform:scale(1.5); opacity:.4; } }
 
     /* Big green CTA button */
-    .bk-join-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:14px 20px; background:#16a34a; color:#fff !important; border:none; border-radius:14px; font-size:15px; font-weight:800; cursor:pointer; text-decoration:none; transition:background .15s; box-sizing:border-box; }
+    .bk-join-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:12px 16px; background:#16a34a; color:#fff !important; border:none; border-radius:12px; font-size:14px; font-weight:800; cursor:pointer; text-decoration:none; transition:background .15s; box-sizing:border-box; }
     .bk-join-btn:hover:not(:disabled) { background:#15803d; }
     .bk-join-btn:disabled { opacity:.7; cursor:not-allowed; }
 
     /* Status confirmation line */
-    .bk-status-line { display:flex; align-items:center; justify-content:center; gap:5px; font-size:13px; font-weight:600; color:#16a34a; margin:0; }
+    .bk-status-line { display:flex; align-items:center; justify-content:center; gap:5px; font-size:12px; font-weight:600; color:#16a34a; margin:0; }
 
-    .bk-join-heading { margin:0; font-size:15px; font-weight:800; color:var(--ink); }
+    .bk-join-heading { margin:0; font-size:13px; font-weight:800; color:var(--ink); }
 
     /* Notice blocks inside booking card */
-    .bk-notice { padding:14px; border-radius:14px; background:#fff5ec; display:grid; gap:10px; }
-    .bk-notice strong { font-size:15px; font-weight:700; display:block; }
-    .bk-notice p { margin:0; font-size:13px; color:var(--body); line-height:1.5; }
+    .bk-notice { padding:12px; border-radius:12px; background:#fff5ec; display:grid; gap:8px; }
+    .bk-notice strong { font-size:13px; font-weight:700; display:block; }
+    .bk-notice p { margin:0; font-size:12px; color:var(--body); line-height:1.5; }
     .bk-notice.signin-prompt { background:#f0f3ff; border:1px solid #c4cfff; }
     .bk-notice.signin-prompt strong { color:#4456d4; }
     .bk-notice.pending-state { background:#fff8e1; border:1px solid #f0c550; }
@@ -1062,16 +1134,16 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-join-form p { margin:0; font-size:15px; font-weight:800; color:var(--ink); }
 
     /* Chat row */
-    .bk-chat-row { padding:14px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .bk-chat-row { padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
     .bk-chat-info { display:flex; flex-direction:column; gap:2px; }
-    .bk-chat-label { font-size:12px; color:var(--body); }
-    .bk-chat-title { font-size:15px; font-weight:800; color:var(--ink); }
-    .bk-chat-btn { width:40px; height:40px; flex-shrink:0; border-radius:50%; background:#16a34a; color:#fff; display:flex; align-items:center; justify-content:center; text-decoration:none; transition:background .15s; }
+    .bk-chat-label { font-size:11px; color:var(--body); }
+    .bk-chat-title { font-size:13px; font-weight:800; color:var(--ink); }
+    .bk-chat-btn { width:36px; height:36px; flex-shrink:0; border-radius:50%; background:#16a34a; color:#fff; display:flex; align-items:center; justify-content:center; text-decoration:none; transition:background .15s; }
     .bk-chat-btn:hover { background:#15803d; }
 
     /* Save + Share row */
-    .bk-actions-row { padding:12px 20px; display:flex; align-items:center; }
-    .bk-action-btn { flex:1; display:flex; align-items:center; justify-content:center; gap:7px; background:none; border:none; font-size:13px; font-weight:700; color:var(--body); cursor:pointer; padding:8px; transition:color .15s; }
+    .bk-actions-row { padding:10px 16px; display:flex; align-items:center; }
+    .bk-action-btn { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; background:none; border:none; font-size:12px; font-weight:700; color:var(--body); cursor:pointer; padding:6px; transition:color .15s; }
     .bk-action-btn:hover { color:var(--ink); }
     .bk-action-sep { width:1px; height:22px; background:var(--line); flex-shrink:0; }
 
@@ -1081,23 +1153,25 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .gender-mix { color:var(--ink); }
 
     /* ── Host card ── */
-    .hc-label { margin:0 0 14px; font-size:10px; font-weight:800; color:var(--body); text-transform:uppercase; letter-spacing:.1em; }
-    .hc-top { display:flex; align-items:flex-start; gap:14px; margin-bottom:16px; }
-    .hc-avatar { width:58px; height:58px; border-radius:50%; object-fit:cover; flex-shrink:0; border:2px solid var(--line); }
+    .hc-label { margin:0 0 12px; font-size:9px; font-weight:800; color:var(--body); text-transform:uppercase; letter-spacing:.1em; }
+    .hc-top { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
+    .hc-avatar { width:48px; height:48px; border-radius:50%; object-fit:cover; flex-shrink:0; border:2px solid var(--line); }
     .hc-info { flex:1; min-width:0; }
-    .hc-name { margin:0 0 6px; font-size:17px; font-weight:800; line-height:1.2; font-family:var(--font-display); }
-    .hc-badges { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:5px; }
-    .hc-verified { display:inline-flex; align-items:center; gap:3px; font-size:12px; font-weight:700; color:#16a34a; }
-    .hc-role { padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#e8f0ff; color:#1269f3; }
-    .hc-rating { display:flex; align-items:center; gap:5px; }
-    .hc-stars { font-size:13px; font-weight:800; color:#f5a623; }
-    .hc-review-count { font-size:12px; color:var(--body); }
-    .hc-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:14px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-bottom:14px; }
-    .hc-stat { display:flex; flex-direction:column; align-items:center; gap:3px; text-align:center; padding:4px 2px; }
-    .hc-stat strong { font-size:14px; font-weight:800; color:var(--ink); line-height:1.2; }
-    .hc-stat span { font-size:10px; color:var(--body); line-height:1.35; }
-    .hc-bio { margin:0 0 16px; font-size:13px; color:var(--body); line-height:1.6; }
-    .hc-profile-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:11px 16px; border:1.5px solid var(--blue); border-radius:12px; color:var(--blue); font-size:14px; font-weight:700; text-decoration:none; transition:background .15s; box-sizing:border-box; }
+    .hc-name { margin:0 0 4px; font-size:14px; font-weight:800; line-height:1.2; font-family:var(--font-display); }
+    .hc-verified { display:inline-flex; align-items:center; gap:3px; font-size:11px; font-weight:700; color:#16a34a; margin-bottom:4px; }
+    .hc-rating { display:flex; align-items:center; gap:4px; }
+    .hc-stars { font-size:12px; font-weight:800; color:#f5a623; }
+    .hc-review-count { font-size:11px; color:var(--body); }
+    .hc-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:12px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-bottom:12px; }
+    .hc-stat { display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; padding:4px 2px; }
+    .hc-stat strong { font-size:12px; font-weight:800; color:var(--ink); line-height:1.2; }
+    .hc-stat span { font-size:9px; color:var(--body); line-height:1.35; }
+    .hc-bio { margin:0 0 12px; font-size:12px; color:var(--body); line-height:1.6; }
+    .hc-section { margin-bottom:12px; }
+    .hc-section-label { display:block; font-size:9px; font-weight:800; color:var(--body); text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; }
+    .hc-tags { display:flex; flex-wrap:wrap; gap:6px; }
+    .hc-tag { padding:3px 10px; border-radius:999px; background:var(--soft); color:var(--ink); font-size:11px; font-weight:600; }
+    .hc-profile-btn { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; padding:10px 14px; border:1.5px solid var(--blue); border-radius:10px; color:var(--blue); font-size:13px; font-weight:700; text-decoration:none; transition:background .15s; box-sizing:border-box; }
     .hc-profile-btn:hover { background:#f0f5ff; }
 
     /* ── Form elements ── */
@@ -1124,6 +1198,28 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .loading-card > div { padding:40px 32px; }
     .loading-card h1 { font-family:var(--font-display); font-size:clamp(28px,4vw,48px); margin-bottom:12px; color:var(--ink); }
     .state-actions { display:flex; gap:12px; margin-top:20px; flex-wrap:wrap; }
+
+    /* ── Why travel with us ── */
+    .wtw-card { padding:16px !important; }
+    .wtw-heading { margin:0 0 14px; font-size:14px; font-weight:800; color:var(--ink); }
+    .wtw-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:12px; }
+    .wtw-item { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--ink); font-weight:500; }
+    .wtw-icon { width:20px; height:20px; flex-shrink:0; color:#6b7280; stroke-width:1.8; }
+
+    /* ── You may also like ── */
+    .similar-card { padding:16px !important; }
+    .similar-card h3 { margin-bottom:14px; font-size:14px; }
+    .similar-list { display:flex; flex-direction:column; gap:12px; }
+    .similar-item { display:flex; gap:10px; text-decoration:none; align-items:flex-start; transition:opacity .15s; }
+    .similar-item:hover { opacity:.82; }
+    .similar-img { width:60px; height:48px; border-radius:8px; object-fit:cover; flex-shrink:0; }
+    .similar-info { display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
+    .similar-title { font-size:12px; font-weight:700; color:var(--ink); line-height:1.3; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:underline dotted; text-decoration-color:var(--line); text-underline-offset:3px; }
+    .similar-dates { font-size:11px; color:var(--body); font-weight:500; }
+    .similar-price { font-size:12px; font-weight:600; color:var(--ink); }
+    .similar-seats { font-size:11px; font-weight:700; color:#16a34a; }
+    .similar-explore { display:block; margin-top:14px; font-size:13px; font-weight:700; color:var(--blue); text-decoration:none; text-align:center; }
+    .similar-explore:hover { text-decoration:underline; }
 
     /* ── jp-node-text: transparent on desktop, stacking column on mobile ── */
     .jp-node-text { display:contents; }
@@ -1228,6 +1324,7 @@ export class TripDetailPageComponent implements OnDestroy {
   readonly error = signal('');
   readonly expenses = signal<TripExpense[]>([]);
   readonly reviews = signal<Review[]>([]);
+  readonly relatedTrips = signal<Trip[]>([]);
   readonly submittingRequest = signal(false);
   readonly requestError = signal('');
   readonly submittingReview = signal(false);
@@ -1466,6 +1563,12 @@ export class TripDetailPageComponent implements OnDestroy {
     this.expenses().length > 0 ? this.perPersonShare() : (this.trip()?.estimatedSplit ?? 0)
   );
 
+  readonly hostReviews = computed(() => {
+    const trip = this.trip();
+    if (!trip) return [];
+    return this.reviews().filter(r => r.revieweeUserId === trip.host.id);
+  });
+
   readonly hasReviewedHost = computed(() => {
     const user = this.auth.user();
     const trip = this.trip();
@@ -1511,6 +1614,13 @@ export class TripDetailPageComponent implements OnDestroy {
           if (this.auth.isAuthenticated()) {
             this.api.isTripSaved(trip.id).subscribe(r => this.isSaved.set(r.saved));
           }
+          this.api.getTrips().pipe(catchError(() => of<Trip[]>([]))).subscribe(all => {
+            const related = all
+              .filter(t => t.id !== trip.id && t.status === 'open' && t.seatsLeft > 0)
+              .sort((a, b) => (b.category === trip.category ? 1 : 0) - (a.category === trip.category ? 1 : 0))
+              .slice(0, 3);
+            this.relatedTrips.set(related);
+          });
         },
         error: () => {
           this.trip.set(null);

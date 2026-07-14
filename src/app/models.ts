@@ -9,6 +9,10 @@ export interface Host {
   role?: string | null;
   bio?: string | null;
   tripsCompleted?: number;
+  responseRate?: number | null;
+  responseTime?: string | null;
+  languages?: string[] | null;
+  interests?: string[] | null;
 }
 
 export type UserRole = 'host' | 'traveler' | 'both';
@@ -167,6 +171,7 @@ export interface Review {
   rating: number;
   comment?: string;
   createdAt: string;
+  tripsWithHost?: number;
 }
 
 export interface PublicUser {
