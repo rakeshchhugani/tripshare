@@ -13,6 +13,7 @@ export interface Host {
   responseTime?: string | null;
   languages?: string[] | null;
   interests?: string[] | null;
+  memberSince?: string | null;
 }
 
 export type UserRole = 'host' | 'traveler' | 'both';
@@ -157,6 +158,29 @@ export interface AppNotification {
   title: string;
   body: string | null;
   tripId: number | null;
+  conversationId: number | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface Conversation {
+  id: number;
+  otherUserId: number;
+  otherUserName: string;
+  otherUserRole: UserRole;
+  tripId: number | null;
+  tripTitle: string | null;
+  lastMessage: string | null;
+  lastMessageAt: string;
+  unreadCount: number;
+}
+
+export interface DirectMessage {
+  id: number;
+  conversationId: number;
+  senderId: number;
+  senderName: string;
+  message: string;
   readAt: string | null;
   createdAt: string;
 }

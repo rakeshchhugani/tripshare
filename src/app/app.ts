@@ -71,6 +71,10 @@ export class App {
   tapToast(): void {
     const t = this.notifications.toast();
     this.notifications.toast.set(null);
+    if (t?.page === 'dm' && t.conversationId) {
+      this.router.navigate(['/messages', t.conversationId]);
+      return;
+    }
     if (!t?.tripId) return;
     this.notifications.tapRefreshId.set(t.tripId);
     if (t.page === 'chat') {
@@ -83,7 +87,7 @@ export class App {
   notifIcon(type: string): string {
     const map: Record<string, string> = {
       new_request: '👋', request_approved: '🎉', request_rejected: '😔',
-      request_withdrawn: '↩️', new_message: '💬', trip_started: '🚗',
+      request_withdrawn: '↩️', new_message: '💬', direct_message: '✉️', trip_started: '🚗',
       trip_completed: '✅', trip_cancelled: '❌', trip_updated: '⚠️',
     };
     return map[type] ?? '🔔';

@@ -115,7 +115,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
                     {{ trip()!.seatsLeft }} Seats Left
                   </span>
-                  <span class="hi-badge hi-price" *ngIf="effectiveSplitCost()">₹{{ effectiveSplitCost() | number:'1.0-0' }} / person</span>
+                  <span class="hi-badge hi-price" *ngIf="effectiveSplitCost() && trip()!.status === 'open'">₹{{ effectiveSplitCost() | number:'1.0-0' }} / person</span>
                   <span class="hi-badge hi-status hi-{{ displayStatus(trip()!.status, trip()!.seatsLeft) }}">{{ statusLabel(trip()!.status, trip()!.seatsLeft) }}</span>
                 </div>
               </div>
@@ -335,7 +335,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               <div class="members-header">
                 <h3>Trip Members</h3>
                 <span class="seats-badge" [class.seats-badge-full]="isFull()">
-                  {{ approvedMembers().length + 1 }} / {{ trip()!.seatsTotal + 1 }} seats taken
+                  <ng-container *ngIf="trip()!.status === 'completed' || trip()!.status === 'in_progress'">{{ approvedMembers().length + 1 }} traveler{{ approvedMembers().length + 1 !== 1 ? 's' : '' }}</ng-container>
+                  <ng-container *ngIf="trip()!.status !== 'completed' && trip()!.status !== 'in_progress'">{{ approvedMembers().length + 1 }} / {{ trip()!.seatsTotal + 1 }} seats taken</ng-container>
                 </span>
               </div>
               <div class="members-row">
@@ -364,7 +365,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                     </div>
                     <div class="member-details">
                       <a class="member-name" [routerLink]="['/users', member.travelerId]">{{ member.travelerName }}</a>
-                      <span class="member-role-lbl">Joined</span>
+                      <span class="member-role-lbl">Traveler</span>
                       <ng-container *ngIf="trip()!.status === 'completed' && currentUserRole() === 'host'">
                         <button *ngIf="!hasRatedTraveler(member.travelerId) && ratingForTraveler() !== member.travelerId" class="button outline small rate-btn" type="button" (click)="ratingForTraveler.set(member.travelerId); travelerRating = 0; travelerComment = '';">Rate</button>
                         <span *ngIf="hasRatedTraveler(member.travelerId)" class="rated-badge">Rated ✓</span>
@@ -385,7 +386,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                   </div>
                 </ng-container>
                 <!-- Empty seats -->
-                <div class="empty-seats-group" *ngIf="trip()!.seatsLeft > 0">
+                <div class="empty-seats-group" *ngIf="trip()!.seatsLeft > 0 && trip()!.status !== 'completed' && trip()!.status !== 'in_progress'">
                   <div class="empty-circles">
                     <div class="member-avatar-empty" *ngFor="let _ of emptySeats()"></div>
                   </div>
@@ -421,7 +422,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 </div>
               </div>
               <p class="cost-note" *ngIf="expenses().length > 0">Note: Expenses are estimates and may vary.</p>
-              <p class="no-members" *ngIf="expenses().length === 0 && !(currentUserRole() === 'host' && trip()!.status === 'in_progress')">No expenses logged yet. The host will add costs once the trip gets going.</p>
+              <p class="no-members" *ngIf="expenses().length === 0 && !(currentUserRole() === 'host' && trip()!.status === 'in_progress')">
+                <ng-container *ngIf="trip()!.status === 'completed'">No expenses were logged for this trip.</ng-container>
+                <ng-container *ngIf="trip()!.status !== 'completed'">No expenses logged yet. The host will add costs once the trip gets going.</ng-container>
+              </p>
               <form class="add-expense-form" *ngIf="currentUserRole() === 'host' && trip()!.status === 'in_progress'" (ngSubmit)="submitExpense()">
                 <h4>Add expense</h4>
                 <div class="expense-form-grid">
@@ -474,7 +478,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
             <!-- Price + Seats -->
             <div class="bk-head">
-              <div class="bk-price-row">
+              <div class="bk-price-row" *ngIf="trip()!.status === 'open' || trip()!.status === 'in_progress'">
                 <span class="bk-big-price">₹{{ effectiveSplitCost() | number:'1.0-0' }}</span>
                 <span class="bk-per-person">/ person</span>
               </div>
@@ -513,10 +517,29 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <span class="urg-dot"></span>{{ urgencyLabel() }}
               </div>
 
+              <!-- Host overdue banner -->
+              <div class="bk-overdue-banner" *ngIf="isDepartureOverdue() && currentUserRole() === 'host'">
+                <div class="bk-overdue-icon">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                </div>
+                <div class="bk-overdue-body">
+                  <strong>Departure date passed</strong>
+                  <p>Your trip is still listed as open. Please update the status so travelers know what's happening.</p>
+                  <div class="bk-overdue-actions">
+                    <button class="bk-overdue-btn bk-overdue-start" (click)="updateTripStatus('in_progress')">Mark as Started</button>
+                    <button class="bk-overdue-btn bk-overdue-cancel" (click)="updateTripStatus('cancelled')">Cancel Trip</button>
+                  </div>
+                </div>
+              </div>
+
               <!-- Status notices (sold out, in progress, completed, cancelled) -->
               <div *ngIf="noticeForStatus(trip()!.status, trip()!.seatsLeft) as notice" class="bk-notice" [ngClass]="notice.cls">
                 <strong>{{ notice.title }}</strong>
                 <p>{{ notice.body }}</p>
+                <a class="bk-browse-link" routerLink="/discover"
+                   *ngIf="trip()!.status === 'in_progress' || trip()!.status === 'completed' || trip()!.status === 'cancelled'">
+                  Browse similar trips →
+                </a>
               </div>
 
               <!-- Not logged in -->
@@ -619,8 +642,9 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
                   Your trip
                 </p>
-                <a *ngIf="trip()!.status !== 'cancelled' && trip()!.status !== 'completed'" class="button outline full" [routerLink]="['/trips', trip()!.id, 'edit']">Edit trip details</a>
-                <a class="button secondary full" [routerLink]="['/host/dashboard']">View dashboard</a>
+                <a *ngIf="trip()!.status !== 'cancelled' && trip()!.status !== 'completed'" class="button outline small full" [routerLink]="['/trips', trip()!.id, 'edit']">Edit trip details</a>
+                <button *ngIf="trip()!.status === 'in_progress'" class="button primary small full" (click)="updateTripStatus('completed')">Mark as Completed</button>
+                <a class="button secondary small full" [routerLink]="['/host/dashboard']">View dashboard</a>
               </ng-container>
 
               <!-- Review prompt (member, completed) -->
@@ -676,64 +700,95 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
           </div><!-- /booking-card -->
 
-          <!-- Host card -->
-          <div class="card host-card">
-            <p class="hc-label">Hosted by</p>
+          <!-- Host card — Social Profile Card (Type 2) -->
+          <div class="card hc2-card">
 
-            <div class="hc-top">
-              <img class="hc-avatar" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
-              <div class="hc-info">
-                <h3 class="hc-name"><a class="host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a></h3>
-                <span *ngIf="trip()!.host.verified" class="hc-verified">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                  Verified Host
-                </span>
-                <div class="hc-rating" *ngIf="(trip()!.host.reviewCount ?? 0) > 0">
-                  <span class="hc-stars">★ {{ trip()!.host.rating }}</span>
-                  <span class="hc-review-count">({{ trip()!.host.reviewCount }} reviews)</span>
+            <!-- Cover + avatar -->
+            <div class="hc2-cover">
+              <img class="hc2-cover-img" [src]="tripImage(trip()!)" alt="cover" />
+              <div class="hc2-cover-overlay"></div>
+              <span class="hc2-hosted-badge">
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+                Hosted by
+              </span>
+            </div>
+            <div class="hc2-avatar-wrap">
+              <img class="hc2-avatar" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
+              <span class="hc2-verified-dot" *ngIf="trip()!.host.verified">
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+              </span>
+            </div>
+
+            <!-- Body -->
+            <div class="hc2-body">
+              <a class="hc2-name host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a>
+              <div class="hc2-role-row">
+                <span class="hc2-role" *ngIf="trip()!.host.role">{{ hostRoleLabel(trip()!.host.role!) }}</span>
+                <span class="hc2-gender-dot" *ngIf="trip()!.host.gender && trip()!.host.gender !== 'prefer_not_to_say'">·</span>
+                <span class="hc2-gender" *ngIf="trip()!.host.gender && trip()!.host.gender !== 'prefer_not_to_say'">{{ hostGenderLabel(trip()!.host.gender!) }}</span>
+              </div>
+              <p class="hc2-bio" *ngIf="trip()!.host.bio">{{ trip()!.host.bio }}</p>
+
+              <!-- Stats -->
+              <div class="hc2-stats">
+                <div class="hc2-stat">
+                  <strong>{{ trip()!.host.tripsCompleted ?? 0 }}</strong>
+                  <span>Trips</span>
+                </div>
+                <div class="hc2-stat">
+                  <strong>★ {{ trip()!.host.rating }}</strong>
+                  <span>Rating</span>
+                </div>
+                <div class="hc2-stat">
+                  <strong>{{ trip()!.host.reviewCount ?? 0 }}</strong>
+                  <span>Reviews</span>
                 </div>
               </div>
+
+              <!-- Interests -->
+              <div class="hc2-tags" *ngIf="(trip()!.host.interests ?? []).length > 0">
+                <span class="hc2-tag" *ngFor="let i of (trip()!.host.interests ?? []).slice(0,4)">{{ i }}</span>
+              </div>
+
+              <!-- City · Languages · Member since -->
+              <div class="hc2-meta">
+                <span class="hc2-meta-item" *ngIf="trip()!.host.city">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                  {{ trip()!.host.city }}
+                </span>
+                <span class="hc2-meta-item" *ngIf="(trip()!.host.languages ?? []).length > 0">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>
+                  {{ (trip()!.host.languages ?? []).join(', ') }}
+                </span>
+                <span class="hc2-meta-item" *ngIf="trip()!.host.memberSince">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></svg>
+                  Joined {{ trip()!.host.memberSince | date:'MMM yyyy' }}
+                </span>
+              </div>
+
+              <!-- Response info -->
+              <div class="hc2-response" *ngIf="trip()!.host.responseRate || trip()!.host.responseTime">
+                <span class="hc2-response-dot"></span>
+                <span class="hc2-response-text">
+                  <ng-container *ngIf="trip()!.host.responseRate">{{ trip()!.host.responseRate }}% response rate</ng-container>
+                  <ng-container *ngIf="trip()!.host.responseRate && trip()!.host.responseTime"> · </ng-container>
+                  <ng-container *ngIf="trip()!.host.responseTime">{{ trip()!.host.responseTime }}</ng-container>
+                </span>
+              </div>
+
+              <!-- Actions -->
+              <div class="hc2-actions">
+                <a class="hc2-btn-primary" [routerLink]="['/users', trip()!.host.id]">View Profile</a>
+                <a class="hc2-btn-secondary" *ngIf="currentUserRole() === 'member' || currentUserRole() === 'host'" [routerLink]="['/trips', trip()!.id, 'chat']">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                  Group chat
+                </a>
+                <button type="button" class="hc2-btn-secondary" *ngIf="currentUserRole() !== 'member' && currentUserRole() !== 'host'" [disabled]="messagingHost()" (click)="messageHost()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                  {{ messagingHost() ? 'Opening…' : 'Message host' }}
+                </button>
+              </div>
             </div>
-
-            <div class="hc-stats">
-              <div class="hc-stat">
-                <strong>{{ trip()!.host.tripsCompleted ?? 0 }}</strong>
-                <span>Trips Completed</span>
-              </div>
-              <div class="hc-stat" *ngIf="trip()!.host.responseRate != null">
-                <strong>{{ trip()!.host.responseRate }}%</strong>
-                <span>Response Rate</span>
-              </div>
-              <div class="hc-stat" *ngIf="trip()!.host.responseTime">
-                <strong>{{ trip()!.host.responseTime }}</strong>
-                <span>Response Time</span>
-              </div>
-              <div class="hc-stat" *ngIf="trip()!.host.responseRate == null && (trip()!.host.reviewCount ?? 0) > 0">
-                <strong>★ {{ trip()!.host.rating }}</strong>
-                <span>{{ trip()!.host.reviewCount }} Reviews</span>
-              </div>
-            </div>
-
-            <p *ngIf="trip()!.host.bio" class="hc-bio">{{ trip()!.host.bio }}</p>
-
-            <div class="hc-section" *ngIf="(trip()!.host.languages ?? []).length > 0">
-              <span class="hc-section-label">Languages</span>
-              <div class="hc-tags">
-                <span class="hc-tag" *ngFor="let lang of trip()!.host.languages">{{ lang }}</span>
-              </div>
-            </div>
-
-            <div class="hc-section" *ngIf="(trip()!.host.interests ?? []).length > 0">
-              <span class="hc-section-label">Loves</span>
-              <div class="hc-tags">
-                <span class="hc-tag" *ngFor="let interest of trip()!.host.interests">{{ interest }}</span>
-              </div>
-            </div>
-
-            <a class="hc-profile-btn" [routerLink]="['/users', trip()!.host.id]">
-              View Host Profile
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-            </a>
           </div>
 
           <!-- Why travel with us -->
@@ -1091,6 +1146,17 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-join-heading { margin:0; font-size:13px; font-weight:800; color:var(--ink); }
 
     /* Notice blocks inside booking card */
+    .bk-overdue-banner { display:flex; gap:10px; padding:12px; border-radius:12px; background:#fff8e1; border:1.5px solid #f0c550; }
+    .bk-overdue-icon { flex-shrink:0; width:18px; height:18px; color:#a07800; margin-top:1px; }
+    .bk-overdue-icon svg { fill:currentColor; }
+    .bk-overdue-body { flex:1; min-width:0; }
+    .bk-overdue-body strong { font-size:13px; font-weight:700; color:#a07800; display:block; margin-bottom:3px; }
+    .bk-overdue-body p { margin:0 0 10px; font-size:12px; color:var(--body); line-height:1.5; }
+    .bk-overdue-actions { display:flex; gap:7px; }
+    .bk-overdue-btn { flex:1; padding:7px 8px; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer; border:none; transition:opacity .15s; }
+    .bk-overdue-start { background:var(--blue); color:#fff; }
+    .bk-overdue-cancel { background:#fff0ee; color:#b24331; border:1.5px solid #f5c5be; }
+    .bk-overdue-btn:hover { opacity:.85; }
     .bk-notice { padding:12px; border-radius:12px; background:#fff5ec; display:grid; gap:8px; }
     .bk-notice strong { font-size:13px; font-weight:700; display:block; }
     .bk-notice p { margin:0; font-size:12px; color:var(--body); line-height:1.5; }
@@ -1122,12 +1188,17 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-notice.sold-out-notice strong { color:#a07800; }
     .bk-notice.progress-notice { background:#e8f0ff; border:1px solid #7b96ff; }
     .bk-notice.progress-notice strong { color:#1269f3; }
+    .bk-notice.progress-notice .bk-browse-link { color:#1269f3; }
     .bk-notice.completed-notice { background:#f3eeff; border:1px solid #c4aef5; }
     .bk-notice.completed-notice strong { color:#7c5cbf; }
+    .bk-notice.completed-notice .bk-browse-link { color:#7c5cbf; }
     .bk-notice.closed-notice { background:#fff8e1; border:1px solid #f0c550; }
     .bk-notice.closed-notice strong { color:#a07800; }
     .bk-notice.cancelled-notice { background:#fff0ee; border:1px solid #f5c5be; }
     .bk-notice.cancelled-notice strong { color:#b24331; }
+    .bk-notice.cancelled-notice .bk-browse-link { color:#b24331; }
+    .bk-browse-link { font-size:12px; font-weight:700; text-decoration:none; display:inline-block; }
+    .bk-browse-link:hover { text-decoration:underline; }
 
     /* Join form */
     .bk-join-form { display:grid; gap:12px; }
@@ -1152,27 +1223,42 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .gender-men_only { color:#2a5bd7; }
     .gender-mix { color:var(--ink); }
 
-    /* ── Host card ── */
-    .hc-label { margin:0 0 12px; font-size:9px; font-weight:800; color:var(--body); text-transform:uppercase; letter-spacing:.1em; }
-    .hc-top { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
-    .hc-avatar { width:48px; height:48px; border-radius:50%; object-fit:cover; flex-shrink:0; border:2px solid var(--line); }
-    .hc-info { flex:1; min-width:0; }
-    .hc-name { margin:0 0 4px; font-size:14px; font-weight:800; line-height:1.2; font-family:var(--font-display); }
-    .hc-verified { display:inline-flex; align-items:center; gap:3px; font-size:11px; font-weight:700; color:#16a34a; margin-bottom:4px; }
-    .hc-rating { display:flex; align-items:center; gap:4px; }
-    .hc-stars { font-size:12px; font-weight:800; color:#f5a623; }
-    .hc-review-count { font-size:11px; color:var(--body); }
-    .hc-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:12px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-bottom:12px; }
-    .hc-stat { display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; padding:4px 2px; }
-    .hc-stat strong { font-size:12px; font-weight:800; color:var(--ink); line-height:1.2; }
-    .hc-stat span { font-size:9px; color:var(--body); line-height:1.35; }
-    .hc-bio { margin:0 0 12px; font-size:12px; color:var(--body); line-height:1.6; }
-    .hc-section { margin-bottom:12px; }
-    .hc-section-label { display:block; font-size:9px; font-weight:800; color:var(--body); text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; }
-    .hc-tags { display:flex; flex-wrap:wrap; gap:6px; }
-    .hc-tag { padding:3px 10px; border-radius:999px; background:var(--soft); color:var(--ink); font-size:11px; font-weight:600; }
-    .hc-profile-btn { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; padding:10px 14px; border:1.5px solid var(--blue); border-radius:10px; color:var(--blue); font-size:13px; font-weight:700; text-decoration:none; transition:background .15s; box-sizing:border-box; }
-    .hc-profile-btn:hover { background:#f0f5ff; }
+    /* ── Host card — Social Profile Card (Type 2) ── */
+    .hc2-card { padding:0 !important; overflow:hidden; }
+    .hc2-cover { position:relative; height:100px; overflow:hidden; flex-shrink:0; }
+    .hc2-cover-img { width:100%; height:100%; object-fit:cover; display:block; }
+    .hc2-cover-overlay { position:absolute; inset:0; background:linear-gradient(to bottom, rgba(0,0,0,.25) 0%, rgba(0,0,0,.55) 100%); }
+    .hc2-hosted-badge { position:absolute; top:10px; left:12px; display:inline-flex; align-items:center; gap:4px; background:rgba(0,0,0,.48); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.18); color:#fff; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; padding:3px 9px 3px 7px; border-radius:999px; }
+    .hc2-hosted-badge svg { opacity:.85; }
+    .hc2-avatar-wrap { position:relative; width:68px; margin:-34px auto 0; z-index:1; }
+    .hc2-avatar { width:68px; height:68px; border-radius:50%; object-fit:cover; border:3px solid #fff; display:block; box-shadow:0 2px 10px rgba(0,0,0,.18); }
+    .hc2-verified-dot { position:absolute; bottom:2px; right:2px; width:19px; height:19px; border-radius:50%; background:#16a34a; border:2px solid #fff; display:flex; align-items:center; justify-content:center; }
+    .hc2-verified-dot svg { fill:#fff; }
+    .hc2-body { padding:10px 16px 16px; text-align:center; }
+    .hc2-name { display:block; font-size:16px; font-weight:800; color:var(--ink); text-decoration:none; font-family:var(--font-display); margin-bottom:3px; line-height:1.2; }
+    .hc2-name:hover { color:var(--blue); }
+    .hc2-role-row { display:flex; align-items:center; justify-content:center; gap:4px; margin-bottom:8px; }
+    .hc2-role { font-size:11.5px; color:var(--body); font-weight:500; }
+    .hc2-gender-dot { font-size:11.5px; color:var(--body); }
+    .hc2-gender { font-size:11.5px; color:var(--body); }
+    .hc2-bio { font-size:12px; color:var(--body); line-height:1.6; margin:0 0 12px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+    .hc2-stats { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-bottom:12px; }
+    .hc2-stat { padding:10px 4px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+    .hc2-stat:not(:last-child) { border-right:1px solid var(--line); }
+    .hc2-stat strong { font-size:14px; font-weight:800; color:var(--ink); line-height:1.2; }
+    .hc2-stat span { font-size:9px; color:var(--body); text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
+    .hc2-tags { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin-bottom:10px; }
+    .hc2-tag { padding:3px 10px; border-radius:999px; background:var(--soft); color:var(--ink); font-size:11px; font-weight:600; border:1px solid var(--line); }
+    .hc2-meta { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:10px; }
+    .hc2-meta-item { display:inline-flex; align-items:center; gap:3px; font-size:11px; color:var(--body); font-weight:500; }
+    .hc2-response { display:flex; align-items:center; justify-content:center; gap:5px; margin-bottom:14px; }
+    .hc2-response-dot { width:7px; height:7px; border-radius:50%; background:#16a34a; flex-shrink:0; }
+    .hc2-response-text { font-size:11px; color:var(--body); font-weight:500; }
+    .hc2-actions { display:flex; gap:8px; }
+    .hc2-btn-primary { flex:1; padding:9px 10px; border-radius:10px; background:var(--blue); color:#fff; font-size:12px; font-weight:700; text-align:center; text-decoration:none; transition:opacity .15s; }
+    .hc2-btn-primary:hover { opacity:.88; }
+    .hc2-btn-secondary { flex:1; padding:9px 10px; border-radius:10px; border:1.5px solid var(--line); color:var(--ink); font-size:12px; font-weight:700; text-align:center; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:5px; transition:border-color .15s; }
+    .hc2-btn-secondary:hover { border-color:var(--blue); color:var(--blue); }
 
     /* ── Form elements ── */
     textarea, input, select { width:100%; padding:11px 13px; border:1px solid var(--line); border-radius:12px; background:#fff; font-size:14px; }
@@ -1394,6 +1480,25 @@ export class TripDetailPageComponent implements OnDestroy {
       setTimeout(() => this.copyToast.set(false), 2500);
     }
   }
+
+  readonly messagingHost = signal(false);
+
+  messageHost(): void {
+    const trip = this.trip();
+    if (!trip) return;
+    if (!this.auth.isAuthenticated()) {
+      this.router.navigate(['/auth']);
+      return;
+    }
+    this.messagingHost.set(true);
+    this.api.startConversation(trip.host.id, trip.id).subscribe({
+      next: (conversation) => {
+        this.messagingHost.set(false);
+        this.router.navigate(['/messages', conversation.id]);
+      },
+      error: () => this.messagingHost.set(false)
+    });
+  }
   readonly isUpcomingTrip = computed(() => {
     const d = this.trip()?.departureDate;
     return d ? new Date(d) > new Date() : false;
@@ -1499,11 +1604,23 @@ export class TripDetailPageComponent implements OnDestroy {
     return Array(Math.max(0, Math.min(left, 8))).fill(0);
   });
 
+  readonly daysUntilDeparture = computed((): number => {
+    const t = this.trip();
+    if (!t?.departureDate) return 0;
+    return Math.ceil((new Date(t.departureDate).getTime() - Date.now()) / 86400000);
+  });
+
+  readonly isDepartureOverdue = computed((): boolean => {
+    const t = this.trip();
+    return !!t && t.status === 'open' && this.daysUntilDeparture() < 0;
+  });
+
   readonly urgencyTier = computed((): 'critical' | 'high' | 'medium' | null => {
     const t = this.trip();
     if (!t || t.status !== 'open' || t.seatsLeft <= 0) return null;
     const pct = t.seatsTotal > 0 ? (t.seatsTotal - t.seatsLeft) / t.seatsTotal : 0;
-    const days = Math.ceil((new Date(t.departureDate).getTime() - Date.now()) / 86400000);
+    const days = this.daysUntilDeparture();
+    if (days < 0) return 'critical';
     if (t.seatsLeft === 1) return 'critical';
     if (days <= 3 && t.seatsLeft <= 3) return 'critical';
     if (t.seatsLeft <= 3 || pct >= 0.6) return 'high';
@@ -1515,10 +1632,13 @@ export class TripDetailPageComponent implements OnDestroy {
     const t = this.trip();
     const tier = this.urgencyTier();
     if (!t || !tier) return '';
-    const days = Math.ceil((new Date(t.departureDate).getTime() - Date.now()) / 86400000);
+    const days = this.daysUntilDeparture();
     if (tier === 'critical') {
       if (t.seatsLeft === 1) return 'Last seat remaining!';
-      if (days <= 3) return `Leaves in ${days} day${days !== 1 ? 's' : ''}`;
+      if (days < 0) return 'Departure date passed';
+      if (days === 0) return 'Leaves today!';
+      if (days === 1) return 'Leaves tomorrow';
+      if (days <= 3) return `Leaves in ${days} days`;
       return `Almost full · ${t.seatsLeft} seats left`;
     }
     if (tier === 'high') return `Only ${t.seatsLeft} seats left`;
@@ -1617,7 +1737,11 @@ export class TripDetailPageComponent implements OnDestroy {
           this.api.getTrips().pipe(catchError(() => of<Trip[]>([]))).subscribe(all => {
             const related = all
               .filter(t => t.id !== trip.id && t.status === 'open' && t.seatsLeft > 0)
-              .sort((a, b) => (b.category === trip.category ? 1 : 0) - (a.category === trip.category ? 1 : 0))
+              .sort((a, b) => {
+                const sameCategory = (b.category === trip.category ? 1 : 0) - (a.category === trip.category ? 1 : 0);
+                const sameDest = (b.destination === trip.destination ? 1 : 0) - (a.destination === trip.destination ? 1 : 0);
+                return sameCategory || sameDest;
+              })
               .slice(0, 3);
             this.relatedTrips.set(related);
           });
@@ -1830,6 +1954,15 @@ export class TripDetailPageComponent implements OnDestroy {
       this.newExpenseType = '';
       this.newExpenseAmount = '';
       this.newExpenseNotes = '';
+    });
+  }
+
+  updateTripStatus(status: 'in_progress' | 'cancelled' | 'completed'): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.api.updateTripStatus(trip.id, status).subscribe({
+      next: updated => this.trip.set(updated),
+      error: () => {}
     });
   }
 

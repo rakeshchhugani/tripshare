@@ -1,11 +1,12 @@
 ﻿import { CommonModule } from '@angular/common';
 import { Component, inject, signal, computed } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PublicUser, UserReview, Trip } from '../models';
 import { ApiService } from '../services/api.service';
+import { AuthService } from '../services/auth.service';
 
 const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#047857'];
 
@@ -94,6 +95,10 @@ const STATUS_LABEL: Record<string, string> = {
               Verified
             </span>
           </div>
+          <button type="button" class="message-btn" *ngIf="canMessage()" [disabled]="messaging()" (click)="messageUser()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+            {{ messaging() ? 'Opening…' : 'Message' }}
+          </button>
         </div>
 
         <!-- ── STATS STRIP ── -->
@@ -233,6 +238,14 @@ const STATUS_LABEL: Record<string, string> = {
       padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
       background: #e8faf4; color: #0b5f4b;
     }
+    .message-btn {
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
+      padding: 9px 16px; border-radius: 999px; border: 1.5px solid var(--blue);
+      background: #fff; color: var(--blue); font-size: 13px; font-weight: 800; cursor: pointer;
+      transition: background .15s;
+    }
+    .message-btn:hover { background: #eef4ff; }
+    .message-btn:disabled { opacity: .6; cursor: not-allowed; }
 
     /* ── STATS STRIP ── */
     .stats-strip {
@@ -354,13 +367,39 @@ export class UserProfilePageComponent {
 
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
+  private readonly router = inject(Router);
   private readonly api = inject(ApiService);
+  readonly auth = inject(AuthService);
 
   readonly profile = signal<PublicUser | null>(null);
   readonly reviews = signal<UserReview[]>([]);
   readonly hostedTrips = signal<Trip[]>([]);
   readonly traveledCount = signal(0);
   readonly loading = signal(true);
+  readonly messaging = signal(false);
+
+  readonly canMessage = computed(() => {
+    const p = this.profile();
+    const me = this.auth.user();
+    return !!p && !!me && p.id !== me.id;
+  });
+
+  messageUser(): void {
+    const p = this.profile();
+    if (!p) return;
+    if (!this.auth.isAuthenticated()) {
+      this.router.navigate(['/auth']);
+      return;
+    }
+    this.messaging.set(true);
+    this.api.startConversation(p.id).subscribe({
+      next: (conversation) => {
+        this.messaging.set(false);
+        this.router.navigate(['/messages', conversation.id]);
+      },
+      error: () => this.messaging.set(false)
+    });
+  }
 
   constructor() {
     this.route.paramMap.subscribe((params) => {

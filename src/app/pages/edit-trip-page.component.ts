@@ -94,6 +94,7 @@ import { AuthService } from '../services/auth.service';
             <input [(ngModel)]="form.endDate" name="endDate" type="date"
                    [min]="minEndDate"
                    required
+                   (ngModelChange)="onEndDateChange()"
                    #endDateField="ngModel" />
           </label>
 
@@ -252,11 +253,11 @@ import { AuthService } from '../services/auth.service';
                   <div class="js-day-range">
                     <div class="stop-day">
                       <span class="day-label">From Day</span>
-                      <input [(ngModel)]="stop.startDay" [name]="'jsStart' + si" type="number" min="1" />
+                      <input [(ngModel)]="stop.startDay" [name]="'jsStart' + si" type="number" min="1" [max]="maxTripDay" />
                     </div>
                     <div class="stop-day">
                       <span class="day-label">To Day</span>
-                      <input [(ngModel)]="stop.endDay" [name]="'jsEnd' + si" type="number" [min]="stop.startDay" />
+                      <input [(ngModel)]="stop.endDay" [name]="'jsEnd' + si" type="number" [min]="stop.startDay" [max]="maxTripDay" />
                     </div>
                   </div>
                 </div>
@@ -500,11 +501,33 @@ export class EditTripPageComponent {
     return d.toISOString().split('T')[0];
   }
 
+  get maxTripDay(): number {
+    if (!this.form.departureDate || !this.form.endDate) return 1;
+    const dep = new Date(this.form.departureDate);
+    const end = new Date(this.form.endDate);
+    const diff = Math.round((end.getTime() - dep.getTime()) / 86400000);
+    return diff > 0 ? diff + 1 : 1;
+  }
+
   onDepartureDateChange(): void {
     if (this.form.endDate && this.form.departureDate) {
       if (new Date(this.form.endDate) <= new Date(this.form.departureDate)) {
         this.form.endDate = '';
       }
+    }
+    this._clampStopDays();
+  }
+
+  onEndDateChange(): void {
+    this._clampStopDays();
+  }
+
+  private _clampStopDays(): void {
+    const max = this.maxTripDay;
+    for (const stop of this.form.journeyStops) {
+      if (stop.startDay > max) stop.startDay = max;
+      if (stop.endDay > max) stop.endDay = max;
+      if (stop.endDay < stop.startDay) stop.endDay = stop.startDay;
     }
   }
 

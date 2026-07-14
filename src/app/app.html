@@ -42,6 +42,7 @@
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
       <a routerLink="/discover" routerLinkActive="active">Discover</a>
       <a routerLink="/my-trips" routerLinkActive="active" *ngIf="auth.isAuthenticated()">My Trips</a>
+      <a routerLink="/messages" routerLinkActive="active" *ngIf="auth.isAuthenticated()">Messages</a>
       <a routerLink="/host/create" routerLinkActive="active" *ngIf="auth.isHost()">Host a Trip</a>
       <a routerLink="/host/dashboard" routerLinkActive="active" *ngIf="auth.isHost()">Dashboard</a>
       <a routerLink="/auth" routerLinkActive="active" *ngIf="auth.isAuthenticated()" (click)="closeDropdown()">Profile</a>
@@ -78,7 +79,7 @@
           <div class="np-list" *ngIf="notifications.items().length > 0">
             <a class="np-item" *ngFor="let n of notifications.items()"
                [class.np-unread]="!n.readAt"
-               [routerLink]="n.tripId ? ['/trips', n.tripId] : null"
+               [routerLink]="n.conversationId ? ['/messages', n.conversationId] : (n.tripId ? ['/trips', n.tripId] : null)"
                (click)="notifications.closePanel()">
               <span class="np-icon" [class]="'np-ic-' + n.type">{{ notifIcon(n.type) }}</span>
               <div class="np-text">
@@ -117,6 +118,10 @@
             <a routerLink="/auth" class="dropdown-item" (click)="closeDropdown()">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               Profile
+            </a>
+            <a routerLink="/messages" class="dropdown-item" (click)="closeDropdown()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h16v14H7l-3 3V4z"/></svg>
+              Messages
             </a>
             <div class="dropdown-divider"></div>
             <button class="dropdown-item dropdown-signout" type="button" (click)="logout()">

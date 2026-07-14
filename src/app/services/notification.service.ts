@@ -10,6 +10,7 @@ export interface ToastNotification {
   title: string;
   body: string;
   tripId?: string;
+  conversationId?: string;
   page?: string;
 }
 
@@ -51,12 +52,16 @@ export class NotificationService {
     });
 
     PushNotifications.addListener('pushNotificationReceived', (notification) => {
-      const data = (notification.data ?? {}) as { tripId?: string; page?: string };
+      const data = (notification.data ?? {}) as { tripId?: string; conversationId?: string; page?: string };
       this.showToast({ title: notification.title ?? '', body: notification.body ?? '', ...data });
     });
 
     PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
-      const { tripId, page } = (notification.data ?? {}) as { tripId?: string; page?: string };
+      const { tripId, conversationId, page } = (notification.data ?? {}) as { tripId?: string; conversationId?: string; page?: string };
+      if (page === 'dm' && conversationId) {
+        this.router.navigate(['/messages', conversationId]);
+        return;
+      }
       if (!tripId) return;
       this.tapRefreshId.set(tripId);
       if (page === 'chat') {

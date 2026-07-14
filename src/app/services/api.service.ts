@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AppNotification, AuthResponse, ChatMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripExpense, User, UserReview } from '../models';
+import { AppNotification, AuthResponse, ChatMessage, Conversation, DirectMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripExpense, User, UserReview } from '../models';
 import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -167,5 +167,25 @@ export class ApiService {
 
   saveFcmToken(token: string): Observable<{ ok: boolean }> {
     return this.http.post<{ ok: boolean }>(`${this.baseUrl}/me/fcm-token`, { token });
+  }
+
+  getConversations(): Observable<Conversation[]> {
+    return this.http.get<Conversation[]>(`${this.baseUrl}/conversations`);
+  }
+
+  startConversation(otherUserId: number, tripId?: number | null): Observable<{ id: number; userOneId: number; userTwoId: number; tripId: number | null }> {
+    return this.http.post<{ id: number; userOneId: number; userTwoId: number; tripId: number | null }>(`${this.baseUrl}/conversations`, { otherUserId, tripId: tripId ?? null });
+  }
+
+  getConversationMessages(conversationId: number | string): Observable<DirectMessage[]> {
+    return this.http.get<DirectMessage[]>(`${this.baseUrl}/conversations/${conversationId}/messages`);
+  }
+
+  sendDirectMessage(conversationId: number | string, message: string): Observable<DirectMessage> {
+    return this.http.post<DirectMessage>(`${this.baseUrl}/conversations/${conversationId}/messages`, { message });
+  }
+
+  markConversationRead(conversationId: number | string): Observable<{ ok: boolean }> {
+    return this.http.patch<{ ok: boolean }>(`${this.baseUrl}/conversations/${conversationId}/read`, {});
   }
 }

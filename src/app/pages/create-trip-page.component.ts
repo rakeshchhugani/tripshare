@@ -249,11 +249,11 @@ import { AuthService } from '../services/auth.service';
                   <div class="js-day-range">
                     <div class="stop-day">
                       <span class="day-label">From Day</span>
-                      <input [(ngModel)]="stop.startDay" [name]="'jsStart' + si" type="number" min="1" />
+                      <input [(ngModel)]="stop.startDay" [name]="'jsStart' + si" type="number" min="1" [max]="maxTripDays" />
                     </div>
                     <div class="stop-day">
                       <span class="day-label">To Day</span>
-                      <input [(ngModel)]="stop.endDay" [name]="'jsEnd' + si" type="number" [min]="stop.startDay" />
+                      <input [(ngModel)]="stop.endDay" [name]="'jsEnd' + si" type="number" [min]="stop.startDay" [max]="maxTripDays" />
                     </div>
                   </div>
                 </div>

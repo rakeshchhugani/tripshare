@@ -708,9 +708,13 @@ const BUDGET_PRESETS = [
         border-right: 1px solid #eee;
         background: #fff;
         padding: 20px 20px 40px;
-        -ms-overflow-style: none; scrollbar-width: none;
+        scrollbar-width: thin;
+        scrollbar-color: #d6d9e0 transparent;
       }
-      .disc-sidebar::-webkit-scrollbar { display: none; }
+      .disc-sidebar::-webkit-scrollbar { width: 6px; }
+      .disc-sidebar::-webkit-scrollbar-track { background: transparent; }
+      .disc-sidebar::-webkit-scrollbar-thumb { background: #d6d9e0; border-radius: 3px; }
+      .disc-sidebar::-webkit-scrollbar-thumb:hover { background: #b9bdc7; }
 
       .sb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
       .sb-ttl { font-size: .95rem; font-weight: 700; color: #111; }
