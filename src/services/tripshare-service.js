@@ -174,8 +174,8 @@ export function createTripshareService(repository) {
       return repository.isTripSaved(userId, tripId);
     },
 
-    createNotification(userId, type, title, body, tripId = null) {
-      return repository.createNotification(userId, type, title, body, tripId);
+    createNotification(userId, type, title, body, tripId = null, conversationId = null) {
+      return repository.createNotification(userId, type, title, body, tripId, conversationId);
     },
 
     getNotifications(userId) {
@@ -188,6 +188,30 @@ export function createTripshareService(repository) {
 
     markAllNotificationsRead(userId) {
       return repository.markAllNotificationsRead(userId);
+    },
+
+    findOrCreateConversation(userAId, userBId, tripId) {
+      return repository.findOrCreateConversation(userAId, userBId, tripId);
+    },
+
+    getConversationById(conversationId) {
+      return repository.getConversationById(conversationId);
+    },
+
+    getUserConversations(userId) {
+      return repository.getUserConversations(userId);
+    },
+
+    getConversationMessages(conversationId) {
+      return repository.getConversationMessages(conversationId);
+    },
+
+    createDirectMessage(conversationId, senderId, message) {
+      return repository.createDirectMessage(conversationId, senderId, message);
+    },
+
+    markConversationRead(conversationId, userId) {
+      return repository.markConversationRead(conversationId, userId);
     },
   };
 }

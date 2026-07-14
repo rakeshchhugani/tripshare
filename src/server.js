@@ -36,4 +36,7 @@ app.use(errorHandler);
 app.listen(env.port, () => {
   console.log(`Tripshare API listening on http://localhost:${env.port}`);
   console.log(`Data source: ${env.useMockData ? 'mock store' : 'mysql'}`);
+  if (!env.firebaseServiceAccount) {
+    console.warn('[push] FIREBASE_SERVICE_ACCOUNT is not set — push notifications are disabled. Set it in .env to enable Android push.');
+  }
 });

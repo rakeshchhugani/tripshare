@@ -24,6 +24,8 @@ export function createApiRouter(service, sessions) {
 
   // SSE registry: tripId (string) → Set of active response objects
   const tripSseClients = new Map();
+  // SSE registry: conversationId (string) → Set of active response objects
+  const conversationSseClients = new Map();
 
   async function requireAuth(req, res, next) {
     try {
@@ -355,6 +357,114 @@ export function createApiRouter(service, sessions) {
           .catch((err) => console.error('[push] withdraw notify failed:', err?.message ?? err));
         service.createNotification(info.hostUserId, 'request_withdrawn', 'Traveler withdrew', `${info.travelerName} withdrew their request for "${info.tripTitle}"`, info.tripId).catch(() => {});
       }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ── Direct (1:1) messaging ──────────────────────────────────────────────
+  router.get('/conversations', requireAuth, async (req, res, next) => {
+    try {
+      res.json(await service.getUserConversations(req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/conversations', requireAuth, async (req, res, next) => {
+    try {
+      const otherUserId = Number(req.body.otherUserId);
+      if (!otherUserId || otherUserId === Number(req.auth.userId)) {
+        res.status(400).json({ message: 'A valid otherUserId is required.' });
+        return;
+      }
+      const conversation = await service.findOrCreateConversation(req.auth.userId, otherUserId, req.body.tripId || null);
+      res.status(201).json(conversation);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  async function requireConversationAccess(req, res, next) {
+    try {
+      const conversation = await service.getConversationById(req.params.conversationId);
+      if (!conversation) { res.status(404).json({ message: 'Conversation not found.' }); return; }
+      const uid = Number(req.auth.userId);
+      if (uid !== Number(conversation.userOneId) && uid !== Number(conversation.userTwoId)) {
+        res.status(403).json({ message: 'Not authorised.' }); return;
+      }
+      req.conversation = conversation;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  router.get('/conversations/:conversationId/messages', requireAuth, requireConversationAccess, async (req, res, next) => {
+    try {
+      res.json(await service.getConversationMessages(req.params.conversationId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/conversations/:conversationId/messages/stream', async (req, res, next) => {
+    try {
+      const token = req.query.token;
+      const session = await sessions.resolve(token);
+      if (!session) { res.status(401).end(); return; }
+      const conversation = await service.getConversationById(req.params.conversationId);
+      const uid = Number(session.userId);
+      if (!conversation || (uid !== Number(conversation.userOneId) && uid !== Number(conversation.userTwoId))) {
+        res.status(403).end(); return;
+      }
+      const { conversationId } = req.params;
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no'
+      });
+      res.flushHeaders();
+
+      if (!conversationSseClients.has(conversationId)) conversationSseClients.set(conversationId, new Set());
+      conversationSseClients.get(conversationId).add(res);
+
+      const heartbeat = setInterval(() => res.write(':heartbeat\n\n'), 25000);
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        conversationSseClients.get(conversationId)?.delete(res);
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/conversations/:conversationId/messages', requireAuth, requireConversationAccess, async (req, res, next) => {
+    try {
+      const text = (req.body.message || '').trim();
+      if (!text) { res.status(400).json({ message: 'message is required.' }); return; }
+      const message = await service.createDirectMessage(req.params.conversationId, req.auth.userId, text);
+      const clients = conversationSseClients.get(req.params.conversationId);
+      if (clients) {
+        const payload = `data: ${JSON.stringify(message)}\n\n`;
+        clients.forEach((client) => client.write(payload));
+      }
+      res.status(201).json(message);
+      const conversation = req.conversation;
+      const otherUserId = Number(conversation.userOneId) === Number(req.auth.userId) ? conversation.userTwoId : conversation.userOneId;
+      pushToUsers(service, [otherUserId], `New message from ${message.senderName}`, text.slice(0, 80), { conversationId: req.params.conversationId, page: 'dm' })
+        .catch((err) => console.error('[push] dm notify failed:', err?.message ?? err));
+      service.createNotification(otherUserId, 'direct_message', `New message from ${message.senderName}`, text.slice(0, 80), null, Number(req.params.conversationId)).catch(() => {});
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch('/conversations/:conversationId/read', requireAuth, requireConversationAccess, async (req, res, next) => {
+    try {
+      await service.markConversationRead(req.params.conversationId, req.auth.userId);
+      res.json({ ok: true });
     } catch (error) {
       next(error);
     }

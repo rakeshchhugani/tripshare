@@ -206,7 +206,7 @@ export const mockRepository = {
     const updatable = [
       'title', 'origin', 'destination', 'departureDate', 'departureTime',
       'seatsTotal', 'estimatedSplit', 'vibe', 'travelMode', 'description',
-      'meetingPoint', 'genderPreference', 'rules', 'itinerary'
+      'meetingPoint', 'genderPreference', 'tags', 'rules', 'itinerary'
     ];
     for (const key of updatable) {
       if (payload[key] !== undefined) trip[key] = payload[key];

@@ -71,6 +71,29 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE trips ADD COLUMN end_date DATE NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN trip_type VARCHAR(20) NOT NULL DEFAULT 'day_trip'`).catch(() => {});
 
+  pool.query(`CREATE TABLE IF NOT EXISTS conversations (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_one_id BIGINT NOT NULL,
+    user_two_id BIGINT NOT NULL,
+    trip_id BIGINT NULL,
+    last_message_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_conversation_pair (user_one_id, user_two_id),
+    INDEX idx_conv_user_two (user_two_id)
+  )`).catch(console.error);
+
+  pool.query(`CREATE TABLE IF NOT EXISTS direct_messages (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    conversation_id BIGINT NOT NULL,
+    sender_user_id BIGINT NOT NULL,
+    message TEXT NOT NULL,
+    read_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_dm_conversation (conversation_id, created_at)
+  )`).catch(console.error);
+
+  pool.query(`ALTER TABLE notifications ADD COLUMN conversation_id BIGINT NULL`).catch(() => {});
+
   // Seed sample reviews for the landing page if the table is empty
   pool.query(`
     INSERT IGNORE INTO reviews (trip_id, reviewer_user_id, reviewee_user_id, rating, comment)
@@ -276,6 +299,7 @@ export function createMysqlRepository(config) {
           u.interests AS hostInterests,
           u.response_rate AS hostResponseRate,
           u.response_time AS hostResponseTime,
+          u.created_at AS hostMemberSince,
           (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS hostReviewCount,
           (SELECT COUNT(*) FROM trips WHERE host_user_id = u.id AND status = 'completed') AS hostTripsCompleted
         FROM trips t
@@ -305,7 +329,8 @@ export function createMysqlRepository(config) {
           languages: typeof row.hostLanguages === 'string' ? JSON.parse(row.hostLanguages) : (row.hostLanguages || null),
           interests: typeof row.hostInterests === 'string' ? JSON.parse(row.hostInterests) : (row.hostInterests || null),
           responseRate: row.hostResponseRate != null ? Number(row.hostResponseRate) : null,
-          responseTime: row.hostResponseTime || null
+          responseTime: row.hostResponseTime || null,
+          memberSince: row.hostMemberSince ? (row.hostMemberSince instanceof Date ? row.hostMemberSince : new Date(row.hostMemberSince)).toISOString().slice(0, 10) : null
         }
       };
       [trip.requests, trip.messages] = await Promise.all([
@@ -1021,17 +1046,17 @@ export function createMysqlRepository(config) {
       return !!row;
     },
 
-    async createNotification(userId, type, title, body, tripId = null) {
+    async createNotification(userId, type, title, body, tripId = null, conversationId = null) {
       const [result] = await pool.execute(
-        `INSERT INTO notifications (user_id, type, title, body, trip_id) VALUES (?, ?, ?, ?, ?)`,
-        [userId, type, title, body || null, tripId || null]
+        `INSERT INTO notifications (user_id, type, title, body, trip_id, conversation_id) VALUES (?, ?, ?, ?, ?, ?)`,
+        [userId, type, title, body || null, tripId || null, conversationId || null]
       );
       return result.insertId;
     },
 
     async getNotifications(userId, limit = 20) {
       const [rows] = await pool.execute(
-        `SELECT id, type, title, body, trip_id AS tripId, read_at AS readAt, created_at AS createdAt
+        `SELECT id, type, title, body, trip_id AS tripId, conversation_id AS conversationId, read_at AS readAt, created_at AS createdAt
          FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`,
         [userId, limit]
       );
@@ -1050,6 +1075,100 @@ export function createMysqlRepository(config) {
       await pool.execute(
         `UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND read_at IS NULL`,
         [userId]
+      );
+    },
+
+    async findOrCreateConversation(userAId, userBId, tripId = null) {
+      const userOneId = Math.min(Number(userAId), Number(userBId));
+      const userTwoId = Math.max(Number(userAId), Number(userBId));
+      const [[existing]] = await pool.query(
+        `SELECT id, user_one_id AS userOneId, user_two_id AS userTwoId, trip_id AS tripId
+         FROM conversations WHERE user_one_id = ? AND user_two_id = ? LIMIT 1`,
+        [userOneId, userTwoId]
+      );
+      if (existing) return existing;
+      const [result] = await pool.query(
+        `INSERT INTO conversations (user_one_id, user_two_id, trip_id) VALUES (?, ?, ?)`,
+        [userOneId, userTwoId, tripId || null]
+      );
+      return { id: result.insertId, userOneId, userTwoId, tripId: tripId || null };
+    },
+
+    async getConversationById(conversationId) {
+      const [[row]] = await pool.query(
+        `SELECT id, user_one_id AS userOneId, user_two_id AS userTwoId, trip_id AS tripId
+         FROM conversations WHERE id = ? LIMIT 1`,
+        [conversationId]
+      );
+      return row || null;
+    },
+
+    async getUserConversations(userId) {
+      const uid = Number(userId);
+      const [rows] = await pool.query(
+        `SELECT
+          c.id,
+          CASE WHEN c.user_one_id = ? THEN c.user_two_id ELSE c.user_one_id END AS otherUserId,
+          ou.full_name AS otherUserName,
+          ou.role AS otherUserRole,
+          c.trip_id AS tripId,
+          t.title AS tripTitle,
+          c.last_message_at AS lastMessageAt,
+          (SELECT dm.message FROM direct_messages dm WHERE dm.conversation_id = c.id ORDER BY dm.created_at DESC LIMIT 1) AS lastMessage,
+          (SELECT COUNT(*) FROM direct_messages dm2 WHERE dm2.conversation_id = c.id AND dm2.sender_user_id != ? AND dm2.read_at IS NULL) AS unreadCount
+        FROM conversations c
+        INNER JOIN users ou ON ou.id = (CASE WHEN c.user_one_id = ? THEN c.user_two_id ELSE c.user_one_id END)
+        LEFT JOIN trips t ON t.id = c.trip_id
+        WHERE c.user_one_id = ? OR c.user_two_id = ?
+        ORDER BY c.last_message_at DESC`,
+        [uid, uid, uid, uid, uid]
+      );
+      return rows.map((r) => ({ ...r, unreadCount: Number(r.unreadCount) }));
+    },
+
+    async getConversationMessages(conversationId) {
+      const [rows] = await pool.query(
+        `SELECT
+          dm.id,
+          dm.conversation_id AS conversationId,
+          dm.sender_user_id AS senderId,
+          u.full_name AS senderName,
+          dm.message,
+          dm.read_at AS readAt,
+          dm.created_at AS createdAt
+        FROM direct_messages dm
+        INNER JOIN users u ON u.id = dm.sender_user_id
+        WHERE dm.conversation_id = ?
+        ORDER BY dm.created_at ASC`,
+        [conversationId]
+      );
+      return rows;
+    },
+
+    async createDirectMessage(conversationId, senderId, message) {
+      const [[senderRow], [insertResult]] = await Promise.all([
+        pool.query('SELECT full_name FROM users WHERE id = ? LIMIT 1', [senderId]),
+        pool.query(
+          'INSERT INTO direct_messages (conversation_id, sender_user_id, message) VALUES (?, ?, ?)',
+          [conversationId, senderId, message]
+        )
+      ]);
+      await pool.query('UPDATE conversations SET last_message_at = NOW() WHERE id = ?', [conversationId]);
+      return {
+        id: insertResult.insertId,
+        conversationId: Number(conversationId),
+        senderId: Number(senderId),
+        senderName: senderRow?.[0]?.full_name ?? '',
+        message,
+        readAt: null,
+        createdAt: new Date().toISOString()
+      };
+    },
+
+    async markConversationRead(conversationId, userId) {
+      await pool.execute(
+        `UPDATE direct_messages SET read_at = NOW() WHERE conversation_id = ? AND sender_user_id != ? AND read_at IS NULL`,
+        [conversationId, userId]
       );
     },
 
