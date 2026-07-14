@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS users (
   role ENUM('host', 'traveler', 'both') NOT NULL DEFAULT 'traveler',
   gender ENUM('female', 'male', 'prefer_not_to_say') DEFAULT NULL,
   bio TEXT,
+  languages JSON DEFAULT NULL,
+  interests JSON DEFAULT NULL,
+  response_rate TINYINT UNSIGNED DEFAULT NULL,
+  response_time VARCHAR(20) DEFAULT NULL,
   rating DECIMAL(3,2) NOT NULL DEFAULT 5.00,
   is_verified TINYINT(1) NOT NULL DEFAULT 0,
   email_verified TINYINT(1) NOT NULL DEFAULT 0,
@@ -38,6 +42,7 @@ CREATE TABLE IF NOT EXISTS trips (
   category VARCHAR(50) DEFAULT NULL,
   rules JSON DEFAULT NULL,
   itinerary JSON DEFAULT NULL,
+  tags JSON DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_trips_host FOREIGN KEY (host_user_id) REFERENCES users(id)

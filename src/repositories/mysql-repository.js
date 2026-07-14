@@ -68,6 +68,9 @@ export function createMysqlRepository(config) {
     INDEX idx_user_created (user_id, created_at)
   )`).catch(console.error);
 
+  pool.query(`ALTER TABLE trips ADD COLUMN end_date DATE NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN trip_type VARCHAR(20) NOT NULL DEFAULT 'day_trip'`).catch(() => {});
+
   // Seed sample reviews for the landing page if the table is empty
   pool.query(`
     INSERT IGNORE INTO reviews (trip_id, reviewer_user_id, reviewee_user_id, rating, comment)
@@ -162,6 +165,8 @@ export function createMysqlRepository(config) {
           t.destination,
           t.departure_date AS departureDate,
           t.departure_time AS departureTime,
+          t.end_date AS endDate,
+          t.trip_type AS tripType,
           t.seats_total AS seatsTotal,
           t.seats_left AS seatsLeft,
           t.estimated_split AS estimatedSplit,
@@ -202,6 +207,8 @@ export function createMysqlRepository(config) {
           t.destination,
           t.departure_date AS departureDate,
           t.departure_time AS departureTime,
+          t.end_date AS endDate,
+          t.trip_type AS tripType,
           t.seats_total AS seatsTotal,
           t.seats_left AS seatsLeft,
           t.estimated_split AS estimatedSplit,
@@ -243,6 +250,8 @@ export function createMysqlRepository(config) {
           t.destination,
           t.departure_date AS departureDate,
           t.departure_time AS departureTime,
+          t.end_date AS endDate,
+          t.trip_type AS tripType,
           t.seats_total AS seatsTotal,
           t.seats_left AS seatsLeft,
           t.estimated_split AS estimatedSplit,
@@ -255,6 +264,7 @@ export function createMysqlRepository(config) {
           t.meeting_point AS meetingPoint,
           t.rules,
           t.itinerary,
+          t.tags,
           u.full_name AS hostName,
           u.rating AS hostRating,
           u.is_verified AS hostVerified,
@@ -262,6 +272,10 @@ export function createMysqlRepository(config) {
           u.gender AS hostGender,
           u.role AS hostRole,
           u.bio AS hostBio,
+          u.languages AS hostLanguages,
+          u.interests AS hostInterests,
+          u.response_rate AS hostResponseRate,
+          u.response_time AS hostResponseTime,
           (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS hostReviewCount,
           (SELECT COUNT(*) FROM trips WHERE host_user_id = u.id AND status = 'completed') AS hostTripsCompleted
         FROM trips t
@@ -276,6 +290,7 @@ export function createMysqlRepository(config) {
         ...row,
         rules: typeof row.rules === 'string' ? JSON.parse(row.rules) : (row.rules || []),
         itinerary: typeof row.itinerary === 'string' ? JSON.parse(row.itinerary) : (row.itinerary || []),
+        tags: typeof row.tags === 'string' ? JSON.parse(row.tags) : (row.tags || []),
         host: {
           id: row.hostId,
           name: row.hostName,
@@ -286,7 +301,11 @@ export function createMysqlRepository(config) {
           gender: row.hostGender || null,
           role: row.hostRole || null,
           bio: row.hostBio || null,
-          tripsCompleted: Number(row.hostTripsCompleted)
+          tripsCompleted: Number(row.hostTripsCompleted),
+          languages: typeof row.hostLanguages === 'string' ? JSON.parse(row.hostLanguages) : (row.hostLanguages || null),
+          interests: typeof row.hostInterests === 'string' ? JSON.parse(row.hostInterests) : (row.hostInterests || null),
+          responseRate: row.hostResponseRate != null ? Number(row.hostResponseRate) : null,
+          responseTime: row.hostResponseTime || null
         }
       };
       [trip.requests, trip.messages] = await Promise.all([
@@ -299,8 +318,8 @@ export function createMysqlRepository(config) {
     async createTrip(payload) {
       const [result] = await pool.query(
         `INSERT INTO trips
-          (host_user_id, title, origin, destination, departure_date, departure_time, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, category, rules, itinerary, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (host_user_id, title, origin, destination, departure_date, departure_time, end_date, trip_type, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, category, rules, itinerary, tags, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           payload.hostUserId || 1,
           payload.title || `${payload.origin} to ${payload.destination} Shared Trip`,
@@ -308,6 +327,8 @@ export function createMysqlRepository(config) {
           payload.destination,
           payload.departureDate,
           payload.departureTime,
+          payload.endDate || null,
+          payload.tripType || 'day_trip',
           payload.seatsTotal,
           payload.seatsTotal,
           payload.estimatedSplit,
@@ -319,6 +340,7 @@ export function createMysqlRepository(config) {
           payload.category || null,
           JSON.stringify(payload.rules || []),
           JSON.stringify(payload.itinerary || []),
+          JSON.stringify(payload.tags || []),
           payload.status === 'draft' ? 'draft' : 'open'
         ]
       );
@@ -328,7 +350,7 @@ export function createMysqlRepository(config) {
     async getHostDashboard(hostId) {
       const [hostRows] = await pool.query(
         `SELECT t.id, t.title, t.origin, t.destination, t.departure_date AS departureDate, t.departure_time AS departureTime,
-          t.seats_total AS seatsTotal, t.seats_left AS seatsLeft, t.estimated_split AS estimatedSplit,
+          t.end_date AS endDate, t.trip_type AS tripType, t.seats_total AS seatsTotal, t.seats_left AS seatsLeft, t.estimated_split AS estimatedSplit,
           t.vibe, t.travel_mode AS travelMode, t.status, t.gender_preference AS genderPreference,
           t.category, t.description, t.meeting_point AS meetingPoint,
           u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified
@@ -504,6 +526,10 @@ export function createMysqlRepository(config) {
       if (payload.city !== undefined) { fields.push('city = ?'); values.push(payload.city); }
       if (payload.bio !== undefined) { fields.push('bio = ?'); values.push(payload.bio); }
       if (payload.role) { fields.push('role = ?'); values.push(payload.role); }
+      if (payload.languages !== undefined) { fields.push('languages = ?'); values.push(JSON.stringify(payload.languages)); }
+      if (payload.interests !== undefined) { fields.push('interests = ?'); values.push(JSON.stringify(payload.interests)); }
+      if (payload.responseRate !== undefined) { fields.push('response_rate = ?'); values.push(payload.responseRate); }
+      if (payload.responseTime !== undefined) { fields.push('response_time = ?'); values.push(payload.responseTime); }
       if (payload.gender !== undefined) {
         const [[cur]] = await pool.query('SELECT gender FROM users WHERE id = ? LIMIT 1', [userId]);
         if (!cur?.gender) { fields.push('gender = ?'); values.push(payload.gender || null); }
@@ -606,10 +632,20 @@ export function createMysqlRepository(config) {
 
     async getCurrentUser(userId) {
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified FROM users WHERE id = ? LIMIT 1`,
+        `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified,
+                languages, interests, response_rate AS responseRate, response_time AS responseTime
+         FROM users WHERE id = ? LIMIT 1`,
         [userId]
       );
-      return normalizeUser(rows[0] || null);
+      if (!rows[0]) return null;
+      const row = rows[0];
+      return normalizeUser({
+        ...row,
+        languages: typeof row.languages === 'string' ? JSON.parse(row.languages) : (row.languages || null),
+        interests: typeof row.interests === 'string' ? JSON.parse(row.interests) : (row.interests || null),
+        responseRate: row.responseRate != null ? Number(row.responseRate) : null,
+        responseTime: row.responseTime || null,
+      });
     },
 
     async updateTrip(tripId, payload) {
@@ -638,6 +674,8 @@ export function createMysqlRepository(config) {
       }
       if (payload.departureDate !== undefined) { fields.push('departure_date = ?'); values.push(payload.departureDate); }
       if (payload.departureTime !== undefined) { fields.push('departure_time = ?'); values.push(payload.departureTime); }
+      if (payload.endDate !== undefined) { fields.push('end_date = ?'); values.push(payload.endDate || null); }
+      if (payload.tripType !== undefined) { fields.push('trip_type = ?'); values.push(payload.tripType); }
       if (payload.seatsTotal !== undefined) { fields.push('seats_total = ?'); values.push(payload.seatsTotal); }
       if (payload.estimatedSplit !== undefined) { fields.push('estimated_split = ?'); values.push(payload.estimatedSplit); }
       if (payload.vibe !== undefined) { fields.push('vibe = ?'); values.push(payload.vibe); }
@@ -648,6 +686,7 @@ export function createMysqlRepository(config) {
       if (payload.category !== undefined) { fields.push('category = ?'); values.push(payload.category); }
       if (payload.rules !== undefined) { fields.push('rules = ?'); values.push(JSON.stringify(payload.rules)); }
       if (payload.itinerary !== undefined) { fields.push('itinerary = ?'); values.push(JSON.stringify(payload.itinerary)); }
+      if (payload.tags !== undefined) { fields.push('tags = ?'); values.push(JSON.stringify(payload.tags)); }
       if (!fields.length) return this.getTripById(tripId);
       values.push(tripId);
       await pool.query(`UPDATE trips SET ${fields.join(', ')} WHERE id = ?`, values);
@@ -717,7 +756,22 @@ export function createMysqlRepository(config) {
       const [rows] = await pool.query(
         `SELECT r.id, r.trip_id AS tripId, r.reviewer_user_id AS reviewerUserId,
           ru.full_name AS reviewerName, r.reviewee_user_id AS revieweeUserId,
-          re.full_name AS revieweeName, r.rating, r.comment, r.created_at AS createdAt
+          re.full_name AS revieweeName, r.rating, r.comment, r.created_at AS createdAt,
+          (
+            SELECT COUNT(DISTINCT t2.id)
+            FROM trips t2
+            WHERE (
+              (t2.host_user_id = r.reviewer_user_id AND EXISTS (
+                SELECT 1 FROM trip_requests tr2
+                WHERE tr2.trip_id = t2.id AND tr2.traveler_user_id = r.reviewee_user_id AND tr2.status = 'approved'
+              ))
+              OR
+              (t2.host_user_id = r.reviewee_user_id AND EXISTS (
+                SELECT 1 FROM trip_requests tr2
+                WHERE tr2.trip_id = t2.id AND tr2.traveler_user_id = r.reviewer_user_id AND tr2.status = 'approved'
+              ))
+            )
+          ) AS tripsWithHost
          FROM reviews r
          INNER JOIN users ru ON ru.id = r.reviewer_user_id
          INNER JOIN users re ON re.id = r.reviewee_user_id
@@ -725,7 +779,7 @@ export function createMysqlRepository(config) {
          ORDER BY r.created_at DESC`,
         [tripId]
       );
-      return rows;
+      return rows.map(r => ({ ...r, tripsWithHost: Number(r.tripsWithHost) }));
     },
 
     async submitReview(tripId, reviewerUserId, revieweeUserId, rating, comment) {
@@ -854,6 +908,8 @@ export function createMysqlRepository(config) {
           t.destination,
           t.departure_date AS departureDate,
           t.departure_time AS departureTime,
+          t.end_date AS endDate,
+          t.trip_type AS tripType,
           t.seats_total AS seatsTotal,
           t.seats_left AS seatsLeft,
           t.estimated_split AS estimatedSplit,
@@ -894,7 +950,7 @@ export function createMysqlRepository(config) {
     async getPublicUserTrips(userId) {
       const [hosted] = await pool.query(
         `SELECT t.id, t.title, t.origin, t.destination,
-           t.departure_date AS departureDate, t.departure_time AS departureTime,
+           t.departure_date AS departureDate, t.departure_time AS departureTime, t.end_date AS endDate, t.trip_type AS tripType,
            t.seats_total AS seatsTotal, t.seats_left AS seatsLeft,
            t.estimated_split AS estimatedSplit, t.vibe, t.travel_mode AS travelMode,
            t.status, t.category,
@@ -923,7 +979,7 @@ export function createMysqlRepository(config) {
       const [rows] = await pool.query(
         `SELECT
           t.id, t.title, t.origin, t.destination,
-          t.departure_date AS departureDate, t.departure_time AS departureTime,
+          t.departure_date AS departureDate, t.departure_time AS departureTime, t.end_date AS endDate, t.trip_type AS tripType,
           t.seats_total AS seatsTotal, t.seats_left AS seatsLeft,
           t.estimated_split AS estimatedSplit, t.vibe, t.travel_mode AS travelMode,
           t.status, t.gender_preference AS genderPreference, t.category,
