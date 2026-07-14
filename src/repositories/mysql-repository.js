@@ -70,6 +70,7 @@ export function createMysqlRepository(config) {
 
   pool.query(`ALTER TABLE trips ADD COLUMN end_date DATE NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN trip_type VARCHAR(20) NOT NULL DEFAULT 'day_trip'`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN tags JSON DEFAULT NULL`).catch(() => {});
 
   pool.query(`CREATE TABLE IF NOT EXISTS conversations (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
