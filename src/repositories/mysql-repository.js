@@ -1175,6 +1175,10 @@ export function createMysqlRepository(config) {
         `UPDATE direct_messages SET read_at = NOW() WHERE conversation_id = ? AND sender_user_id != ? AND read_at IS NULL`,
         [conversationId, userId]
       );
+      await pool.query(
+        `UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND conversation_id = ? AND read_at IS NULL`,
+        [userId, conversationId]
+      );
     },
 
     pool,
