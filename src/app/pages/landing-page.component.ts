@@ -311,8 +311,8 @@ function avatarColor(name: string): string {
 
             <!-- Top badges -->
             <div class="tc-top">
-              <span class="tc-badge" [class.tc-few]="trip.seatsLeft <= 2" [class.tc-almost]="trip.seatsLeft <= 1">
-                {{ trip.seatsLeft <= 1 ? 'Almost Full' : trip.seatsLeft + ' seats left' }}
+              <span class="tc-badge" [class.tc-few]="trip.seatsLeft <= 2 && trip.seatsLeft > 1" [class.tc-almost]="trip.seatsLeft === 1" [class.tc-full]="trip.seatsLeft <= 0">
+                {{ trip.seatsLeft <= 0 ? 'Sold Out' : (trip.seatsLeft === 1 ? 'Almost Full' : trip.seatsLeft + ' seats left') }}
               </span>
               <span class="tc-verified" *ngIf="trip.host.verified">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
@@ -961,6 +961,7 @@ function avatarColor(name: string): string {
     }
     .tc-few    { background: rgba(220,76,37,.92); }
     .tc-almost { background: rgba(109,40,217,.92); }
+    .tc-full   { background: rgba(75,85,99,.92); }
     .tc-verified {
       display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px;
       font-size: 11px; font-weight: 700; background: rgba(18,105,243,.88); color: #fff;
