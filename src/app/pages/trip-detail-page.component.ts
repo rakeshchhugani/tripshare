@@ -907,6 +907,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hi-in_progress { background:rgba(18,105,243,.35); color:#fff; border:1px solid rgba(18,105,243,.55); }
     .hi-completed { background:rgba(124,92,191,.35); color:#fff; border:1px solid rgba(124,92,191,.55); }
     .hi-cancelled { background:rgba(178,67,49,.35); color:#fff; border:1px solid rgba(178,67,49,.55); }
+    .hi-overdue { background:rgba(178,67,49,.4); color:#fff; border:1px solid rgba(178,67,49,.6); }
 
     /* ── Page body ── */
     .page-body { display:grid; grid-template-columns:1fr 300px; gap:24px; align-items:start; padding-top:24px; padding-bottom:60px; }
@@ -1173,6 +1174,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-notice.signin-prompt strong { color:#4456d4; }
     .bk-notice.pending-state { background:#fff8e1; border:1px solid #f0c550; }
     .bk-notice.pending-state strong { color:#f0ad4e; }
+    .bk-notice.overdue-notice { background:#fff8e1; border:1px solid #f0c550; }
+    .bk-notice.overdue-notice strong { color:#a06600; }
     .bk-notice.rejected-state { background:#fff0ee; border:1px solid #f5c5be; }
     .bk-notice.rejected-state strong { color:#b24331; }
     .bk-notice.withdrawn-state { background:#f3f4f6; border:1px solid #d1d5db; }
@@ -1993,6 +1996,7 @@ export class TripDetailPageComponent implements OnDestroy {
   }
 
   displayStatus(status: string, seatsLeft: number): string {
+    if (status === 'open' && this.isDepartureOverdue()) return 'overdue';
     if (status === 'open' && seatsLeft <= 0) return 'sold_out';
     return status;
   }
@@ -2002,6 +2006,7 @@ export class TripDetailPageComponent implements OnDestroy {
     const map: Record<string, string> = {
       open: 'Trip is Open',
       sold_out: 'Sold Out',
+      overdue: 'Departure Passed',
       in_progress: 'In Progress',
       completed: 'Completed',
       closed: 'Closed',
@@ -2013,6 +2018,7 @@ export class TripDetailPageComponent implements OnDestroy {
   noticeForStatus(status: string, seatsLeft: number): { title: string; body: string; cls: string } | null {
     const role = this.currentUserRole();
     if (role !== 'none' && role !== 'withdrawn') return null;
+    if (status === 'open' && this.isDepartureOverdue()) return { title: 'Departure time passed', body: 'This trip was scheduled to depart already, but the host hasn\'t updated its status yet. It may have started or been delayed.', cls: 'overdue-notice' };
     if (status === 'open' && (this.isFull() || seatsLeft <= 0)) return { title: 'Trip full', body: 'All traveler seats are filled. This trip is no longer accepting join requests.', cls: 'sold-out-notice' };
     if (status === 'in_progress') return { title: 'Trip in progress', body: 'This trip has already started and is no longer accepting new members.', cls: 'progress-notice' };
     if (status === 'completed') return { title: 'Trip completed', body: 'This trip has ended.', cls: 'completed-notice' };
