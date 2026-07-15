@@ -121,7 +121,13 @@ export class NotificationService {
 
     this.liveSource.addEventListener('message', (e: MessageEvent) => {
       const n: AppNotification = JSON.parse(e.data);
-      this.unreadCount.update((c) => c + 1);
+      if (this.panelOpen()) {
+        // Already looking at the panel — mark it read instead of bumping the badge
+        this.api.markAllNotificationsRead().subscribe({ error: () => {} });
+        n.readAt = new Date().toISOString();
+      } else {
+        this.unreadCount.update((c) => c + 1);
+      }
       this.items.update((list) => [n, ...list].slice(0, 20));
       this.showToast({
         title: n.title,
