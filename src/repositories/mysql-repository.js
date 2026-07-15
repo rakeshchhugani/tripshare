@@ -77,6 +77,8 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE users ADD COLUMN response_time VARCHAR(20) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE trip_requests MODIFY COLUMN status ENUM('pending','approved','rejected','withdrawn','removed') NOT NULL DEFAULT 'pending'`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN phone_verified TINYINT(1) NOT NULL DEFAULT 0`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN reminder_24h_sent_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN reminder_short_sent_at TIMESTAMP NULL`).catch(() => {});
 
   pool.query(`CREATE TABLE IF NOT EXISTS phone_verification_sessions (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -541,6 +543,51 @@ export function createMysqlRepository(config) {
       return [hostRow.host_user_id, ...travelerRows.map((r) => r.traveler_user_id)];
     },
 
+    async getTripParticipantContacts(tripId) {
+      const [rows] = await pool.query(
+        `SELECT u.id, u.email, u.full_name AS name
+         FROM trips t
+         INNER JOIN users u ON u.id = t.host_user_id
+         WHERE t.id = ?
+         UNION
+         SELECT u.id, u.email, u.full_name AS name
+         FROM trip_requests tr
+         INNER JOIN users u ON u.id = tr.traveler_user_id
+         WHERE tr.trip_id = ? AND tr.status = 'approved'`,
+        [tripId, tripId]
+      );
+      return rows;
+    },
+
+    async getTripsNeeding24hReminder() {
+      const [rows] = await pool.query(
+        `SELECT id, title, origin, destination, departure_date AS departureDate,
+          departure_time AS departureTime, meeting_point AS meetingPoint
+         FROM trips
+         WHERE status IN ('open', 'in_progress')
+           AND reminder_24h_sent_at IS NULL
+           AND TIMESTAMP(departure_date, departure_time) BETWEEN NOW() + INTERVAL 23 HOUR AND NOW() + INTERVAL 25 HOUR`
+      );
+      return rows;
+    },
+
+    async getTripsNeedingShortReminder() {
+      const [rows] = await pool.query(
+        `SELECT id, title, origin, destination, departure_date AS departureDate,
+          departure_time AS departureTime, meeting_point AS meetingPoint
+         FROM trips
+         WHERE status IN ('open', 'in_progress')
+           AND reminder_short_sent_at IS NULL
+           AND TIMESTAMP(departure_date, departure_time) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 3 HOUR`
+      );
+      return rows;
+    },
+
+    async markReminderSent(tripId, kind) {
+      const column = kind === 'short' ? 'reminder_short_sent_at' : 'reminder_24h_sent_at';
+      await pool.query(`UPDATE trips SET ${column} = NOW() WHERE id = ?`, [tripId]);
+    },
+
     async updateRequestStatus(requestId, status) {
       const [[req]] = await pool.query('SELECT trip_id FROM trip_requests WHERE id = ? LIMIT 1', [requestId]);
       if (!req) return null;
@@ -937,10 +984,11 @@ export function createMysqlRepository(config) {
         'SELECT id, user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ? LIMIT 1',
         [tokenHash]
       );
-      if (!row || row.used_at || new Date(row.expires_at) < new Date()) return false;
+      if (!row || row.used_at || new Date(row.expires_at) < new Date()) return null;
       await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [hashPassword(newPassword), row.user_id]);
       await pool.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE id = ?', [row.id]);
-      return true;
+      const [[user]] = await pool.query('SELECT email, full_name AS name FROM users WHERE id = ? LIMIT 1', [row.user_id]);
+      return user;
     },
 
     async getUserTrips(userId) {

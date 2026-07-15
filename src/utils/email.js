@@ -161,3 +161,135 @@ export async function sendPasswordResetEmail(toEmail, resetUrl) {
     `
   });
 }
+
+export async function sendWelcomeEmail(toEmail, name) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. Welcome email skipped for ${toEmail}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: 'Welcome to CoRoute! 🎉',
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">Welcome aboard, ${name}!</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Thanks for joining CoRoute. Browse open trips, request to join one, or host your own —
+          split costs, meet fellow travelers, and make the journey part of the trip.
+        </p>
+        <a href="${env.appBaseUrl}/discover"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          Browse Trips
+        </a>
+      </div>
+    `
+  });
+}
+
+export async function sendPasswordChangedEmail(toEmail, name) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. Password-changed notice skipped for ${toEmail}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: 'Your CoRoute password was changed',
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">Password changed</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Hi ${name}, this confirms your CoRoute password was just changed.
+          If this was you, no action is needed.
+        </p>
+        <p style="margin:0;color:#b24331;font-size:13px;line-height:1.6;">
+          If you didn't make this change, please reset your password immediately and contact support.
+        </p>
+      </div>
+    `
+  });
+}
+
+export async function sendTripUpdatedEmail(toEmail, name, tripTitle, changedFieldsText, tripUrl) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. Trip-updated notice skipped for ${toEmail}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: `"${tripTitle}" was updated`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">⚠️ Trip details updated</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Hi ${name}, the host updated <strong>${changedFieldsText}</strong> for
+          <strong>"${tripTitle}"</strong>. Please review the changes.
+        </p>
+        <a href="${tripUrl}"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          View Trip
+        </a>
+      </div>
+    `
+  });
+}
+
+export async function sendReviewRequestEmail(toEmail, name, tripTitle, tripUrl) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. Review-request notice skipped for ${toEmail}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: `How was "${tripTitle}"?`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">✅ Trip complete — leave a review</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Hi ${name}, hope <strong>"${tripTitle}"</strong> was a great trip!
+          Take a minute to rate your host and fellow travelers — it helps keep CoRoute trustworthy for everyone.
+        </p>
+        <a href="${tripUrl}"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          Leave a Review
+        </a>
+      </div>
+    `
+  });
+}
+
+export async function sendTripReminderEmail(toEmail, name, tripTitle, origin, destination, departureDateStr, departureTimeStr, meetingPoint, tripUrl) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. Reminder skipped for ${toEmail}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: `Reminder: "${tripTitle}" departs tomorrow`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">🚗 Your trip is tomorrow!</h2>
+        <p style="margin:0 0 16px;color:#475569;line-height:1.6;">
+          Hi ${name}, just a reminder that <strong>"${tripTitle}"</strong> (${origin} → ${destination})
+          departs <strong>${departureDateStr} at ${departureTimeStr}</strong>.
+        </p>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Meeting point: <strong>${meetingPoint || 'Check the trip page'}</strong>
+        </p>
+        <a href="${tripUrl}"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          View Trip Details
+        </a>
+      </div>
+    `
+  });
+}

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail } from '../utils/email.js';
+import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail, sendWelcomeEmail, sendPasswordChangedEmail, sendTripUpdatedEmail, sendReviewRequestEmail, sendTripReminderEmail } from '../utils/email.js';
 import { sendPushToTokens } from '../utils/push.js';
 import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
@@ -219,6 +219,14 @@ export function createApiRouter(service, sessions) {
             others.forEach(uid => notifyUser(uid, 'trip_updated', '⚠️ Trip details updated', `Host updated ${changedLabels.join(', ')} for "${trip.title}"`, parseInt(req.params.tripId)).catch(() => {}));
           }
         }).catch(() => {});
+        service.getTripCancelContacts(req.params.tripId).then((contacts) => {
+          const changedFieldsText = changedLabels.join(', ');
+          const tripUrl = `${env.appBaseUrl}/trips/${req.params.tripId}`;
+          for (const contact of contacts) {
+            sendTripUpdatedEmail(contact.email, contact.name, trip.title, changedFieldsText, tripUrl)
+              .catch((err) => console.error('[email] sendTripUpdatedEmail failed:', err?.message ?? err));
+          }
+        }).catch(() => {});
       }
     } catch (error) {
       next(error);
@@ -289,6 +297,14 @@ export function createApiRouter(service, sessions) {
             pushToUsers(service, others, 'Trip completed', `"${trip.title}" is complete. Leave a review!`, { tripId: req.params.tripId })
               .catch((err) => console.error('[push] trip complete notify failed:', err?.message ?? err));
             others.forEach(uid => notifyUser(uid, 'trip_completed', '✅ Trip complete!', `"${trip.title}" is complete. Leave a review for your crew!`, parseInt(req.params.tripId)).catch(() => {}));
+          }
+        }).catch(() => {});
+        service.getTripParticipantContacts(req.params.tripId).then((contacts) => {
+          const tripUrl = `${env.appBaseUrl}/trips/${req.params.tripId}`;
+          for (const contact of contacts) {
+            if (Number(contact.id) === Number(req.auth.userId)) continue;
+            sendReviewRequestEmail(contact.email, contact.name, trip.title, tripUrl)
+              .catch((err) => console.error('[email] sendReviewRequestEmail failed:', err?.message ?? err));
           }
         }).catch(() => {});
       }
@@ -528,6 +544,7 @@ export function createApiRouter(service, sessions) {
           });
         }
       }).catch((err) => console.error('[email] createEmailVerificationToken error:', err?.message ?? err));
+      sendWelcomeEmail(user.email, user.name).catch((err) => console.error('[email] sendWelcomeEmail failed:', err?.message ?? err));
       res.status(201).json({ token, user });
     } catch (error) {
       if (error.code === 'EMAIL_EXISTS' || error.errno === 1062) {
@@ -770,11 +787,12 @@ export function createApiRouter(service, sessions) {
         res.status(400).json({ message: 'A valid token and a password of at least 8 characters are required.' });
         return;
       }
-      const ok = await service.resetPasswordByToken(token, password);
-      if (!ok) {
+      const user = await service.resetPasswordByToken(token, password);
+      if (!user) {
         res.status(400).json({ message: 'This reset link is invalid or has expired. Please request a new one.' });
         return;
       }
+      sendPasswordChangedEmail(user.email, user.name).catch((err) => console.error('[email] sendPasswordChangedEmail failed:', err?.message ?? err));
       res.json({ message: 'Password updated successfully. You can now sign in.' });
     } catch (error) {
       next(error);
@@ -818,6 +836,50 @@ export function createApiRouter(service, sessions) {
       }
       await service.submitContactMessage({ name, email, subject, message });
       res.status(201).json({ message: 'Message received. We\'ll get back to you shortly.' });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/internal/send-reminders', async (req, res, next) => {
+    try {
+      if (!env.internalCronSecret || req.headers['x-internal-secret'] !== env.internalCronSecret) {
+        res.status(401).json({ message: 'Unauthorized' });
+        return;
+      }
+
+      const results = { sent24h: 0, sentShort: 0 };
+
+      const trips24h = await service.getTripsNeeding24hReminder();
+      for (const trip of trips24h) {
+        const contacts = await service.getTripParticipantContacts(trip.id);
+        const tripUrl = `${env.appBaseUrl}/trips/${trip.id}`;
+        const departureDateStr = new Date(trip.departureDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        const departureTimeStr = (trip.departureTime || '').slice(0, 5);
+        for (const contact of contacts) {
+          sendTripReminderEmail(contact.email, contact.name, trip.title, trip.origin, trip.destination, departureDateStr, departureTimeStr, trip.meetingPoint, tripUrl)
+            .catch((err) => console.error('[email] sendTripReminderEmail failed:', err?.message ?? err));
+        }
+        const ids = contacts.map((c) => c.id);
+        pushToUsers(service, ids, 'Trip tomorrow!', `"${trip.title}" departs tomorrow at ${departureTimeStr}.`, { tripId: trip.id })
+          .catch((err) => console.error('[push] 24h reminder failed:', err?.message ?? err));
+        ids.forEach((uid) => notifyUser(uid, 'trip_reminder_24h', '🚗 Trip tomorrow!', `"${trip.title}" departs tomorrow at ${departureTimeStr}.`, trip.id).catch(() => {}));
+        await service.markReminderSent(trip.id, '24h');
+        results.sent24h++;
+      }
+
+      const tripsShort = await service.getTripsNeedingShortReminder();
+      for (const trip of tripsShort) {
+        const departureTimeStr = (trip.departureTime || '').slice(0, 5);
+        const ids = await service.getTripParticipantUserIds(trip.id);
+        pushToUsers(service, ids, 'Trip starting soon!', `"${trip.title}" departs at ${departureTimeStr}. Get ready!`, { tripId: trip.id })
+          .catch((err) => console.error('[push] short reminder failed:', err?.message ?? err));
+        ids.forEach((uid) => notifyUser(uid, 'trip_reminder_short', '⏰ Trip starting soon!', `"${trip.title}" departs at ${departureTimeStr}. Get ready!`, trip.id).catch(() => {}));
+        await service.markReminderSent(trip.id, 'short');
+        results.sentShort++;
+      }
+
+      res.json(results);
     } catch (error) {
       next(error);
     }

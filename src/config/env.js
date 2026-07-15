@@ -24,6 +24,7 @@ export const env = {
   emailFrom: process.env.EMAIL_FROM || 'Tripshare <onboarding@resend.dev>',
   firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
   twoFactorApiKey: process.env.TWOFACTOR_API_KEY || '',
+  internalCronSecret: process.env.INTERNAL_CRON_SECRET || '',
   mysql: mysqlFromUrl || {
     host: process.env.MYSQL_HOST || process.env.MYSQLHOST || 'localhost',
     port: Number(process.env.MYSQL_PORT || process.env.MYSQLPORT || 3306),

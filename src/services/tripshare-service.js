@@ -138,6 +138,22 @@ export function createTripshareService(repository) {
       return repository.getTripParticipantUserIds(tripId);
     },
 
+    getTripParticipantContacts(tripId) {
+      return repository.getTripParticipantContacts(tripId);
+    },
+
+    getTripsNeeding24hReminder() {
+      return repository.getTripsNeeding24hReminder();
+    },
+
+    getTripsNeedingShortReminder() {
+      return repository.getTripsNeedingShortReminder();
+    },
+
+    markReminderSent(tripId, kind) {
+      return repository.markReminderSent(tripId, kind);
+    },
+
     createEmailVerificationToken(userId) {
       return repository.createEmailVerificationToken(userId);
     },
