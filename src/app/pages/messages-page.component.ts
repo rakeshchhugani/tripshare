@@ -219,8 +219,8 @@ export class MessagesPageComponent implements OnDestroy {
   }
 
   private markRead(id: number): void {
-    const conversation = this.conversations().find((c) => c.id === id);
-    if (!conversation || conversation.unreadCount === 0) return;
+    // Always call through (idempotent server-side) rather than gating on the
+    // local conversations() cache, which may not have loaded yet on direct navigation.
     this.api.markConversationRead(id).subscribe({
       next: () => {
         this.conversations.set(this.conversations().map((c) => (c.id === id ? { ...c, unreadCount: 0 } : c)));
