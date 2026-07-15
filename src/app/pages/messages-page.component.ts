@@ -68,10 +68,13 @@ import { environment } from '../../environments/environment';
             </div>
 
             <div class="message-list" #messageList>
-              <div class="bubble" [class.self]="message.senderId === auth.user()?.id" [class.pending]="message.id < 0" *ngFor="let message of messages">
-                <p>{{ message.message }}</p>
-                <span class="bubble-time">{{ message.createdAt | date:'h:mm a' }}</span>
-              </div>
+              <ng-container *ngFor="let message of messages; let i = index">
+                <div class="date-sep" *ngIf="showDateSeparator(i)">{{ dateSeparatorLabel(message.createdAt) }}</div>
+                <div class="bubble" [class.self]="message.senderId === auth.user()?.id" [class.pending]="message.id < 0">
+                  <p>{{ message.message }}</p>
+                  <span class="bubble-time">{{ message.createdAt | date:'h:mm a' }}</span>
+                </div>
+              </ng-container>
               <p class="no-messages" *ngIf="!loadingThread() && messages.length === 0">
                 No messages yet. Say hello!
               </p>
@@ -129,6 +132,7 @@ import { environment } from '../../environments/environment';
     .th-trip:hover { text-decoration:underline; }
 
     .message-list { flex:1; display:flex; flex-direction:column; gap:10px; padding:18px; overflow-y:auto; scroll-behavior:smooth; }
+    .date-sep { align-self:center; margin:6px 0; padding:4px 14px; border-radius:999px; background:#eef1f5; color:var(--body); font-size:11px; font-weight:700; }
     .bubble { max-width:70%; padding:11px 14px; border-radius:16px 16px 16px 5px; background:#f4f7fb; }
     .bubble.self { align-self:flex-end; color:#fff; background:var(--blue); border-radius:16px 16px 5px 16px; }
     .bubble.pending { opacity:.6; }
@@ -278,6 +282,26 @@ export class MessagesPageComponent implements OnDestroy {
     const days = Math.floor(hrs / 24);
     if (days < 7) return `${days}d`;
     return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  }
+
+  showDateSeparator(index: number): boolean {
+    if (index === 0) return true;
+    const prev = new Date(this.messages[index - 1].createdAt).toDateString();
+    const curr = new Date(this.messages[index].createdAt).toDateString();
+    return prev !== curr;
+  }
+
+  dateSeparatorLabel(iso: string): string {
+    const date = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) return 'Today';
+    if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return date.toLocaleDateString('en-IN', {
+      weekday: 'short', day: 'numeric', month: 'short',
+      year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
+    });
   }
 
   send(): void {
