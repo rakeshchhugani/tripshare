@@ -1626,7 +1626,12 @@ export class TripDetailPageComponent implements OnDestroy {
 
   readonly isDepartureOverdue = computed((): boolean => {
     const t = this.trip();
-    return !!t && t.status === 'open' && this.daysUntilDeparture() < 0;
+    if (!t || t.status !== 'open' || !t.departureDate) return false;
+    // Compare the full departure moment (date + time), not just the calendar date —
+    // daysUntilDeparture() is day-granularity and would miss a trip that departed
+    // earlier today (same calendar date, but the scheduled time has already passed).
+    const departureMoment = new Date(`${t.departureDate}T${t.departureTime || '00:00:00'}`).getTime();
+    return departureMoment < Date.now();
   });
 
   readonly urgencyTier = computed((): 'critical' | 'high' | 'medium' | null => {
