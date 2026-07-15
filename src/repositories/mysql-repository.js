@@ -563,7 +563,10 @@ export function createMysqlRepository(config) {
       const fields = [];
       const values = [];
       if (payload.name) { fields.push('full_name = ?'); values.push(payload.name); }
-      if (payload.phone !== undefined) { fields.push('phone = ?'); values.push(payload.phone); }
+      // Phone is intentionally NOT editable here — it can only be changed via the
+      // OTP verify flow (/me/phone/send-otp + /me/phone/verify-otp), which sets
+      // phone and phone_verified together atomically. Otherwise a user could edit
+      // to an arbitrary unverified number while the verified badge stays true.
       if (payload.city !== undefined) { fields.push('city = ?'); values.push(payload.city); }
       if (payload.bio !== undefined) { fields.push('bio = ?'); values.push(payload.bio); }
       if (payload.role) { fields.push('role = ?'); values.push(payload.role); }
