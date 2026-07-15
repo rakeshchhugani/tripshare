@@ -168,7 +168,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             </div>
 
             <!-- ── About: plain section ── -->
-            <div class="mp-section about-card">
+            <div class="mp-section mp-divider about-card">
               <h3>About this trip</h3>
               <p class="desc-text">{{ showFullDesc() ? trip()!.description : (trip()!.description.length > 280 ? (trip()!.description | slice:0:280) + '…' : trip()!.description) }}</p>
               <button class="read-more-btn" *ngIf="!showFullDesc() && trip()!.description.length > 280" (click)="showFullDesc.set(true)">Read more</button>
@@ -294,7 +294,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             </div>
 
             <!-- ── Timeline: legacy flat/day format ── -->
-            <div class="mp-section" *ngIf="(trip()!.itinerary || []).length > 0 && !journeyStops()">
+            <div class="mp-section mp-divider" *ngIf="(trip()!.itinerary || []).length > 0 && !journeyStops()">
               <h3>Trip Timeline</h3>
               <div class="sub-box">
                 <ng-container *ngIf="itineraryGroups() as groups">
@@ -323,7 +323,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             </div>
 
             <!-- ── Rules: plain section ── -->
-            <div class="mp-section" *ngIf="(trip()!.rules || []).length > 0">
+            <div class="mp-section mp-divider" *ngIf="(trip()!.rules || []).length > 0">
               <h3>Trip Rules</h3>
               <ul class="rules-list">
                 <li *ngFor="let rule of (trip()!.rules || [])"><span class="rule-icon">{{ ruleIcon(rule) }}</span>{{ rule }}</li>
@@ -331,7 +331,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             </div>
 
             <!-- ── Members: redesigned ── -->
-            <div class="mp-section members-card">
+            <div class="mp-section mp-divider members-card">
               <div class="members-header">
                 <h3>Trip Members</h3>
                 <span class="seats-badge" [class.seats-badge-full]="isFull()">
@@ -447,7 +447,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             </div>
 
             <!-- ── Reviews ── -->
-            <div class="mp-section reviews-card">
+            <div class="mp-section mp-divider reviews-card">
               <div class="rv-header">
                 <div class="rv-title-row">
                   <h3>Reviews</h3>
