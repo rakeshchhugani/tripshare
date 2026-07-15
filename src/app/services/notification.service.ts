@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { ApiService } from './api.service';
+import { AuthService } from './auth.service';
 import { AppNotification } from '../models';
 import { environment } from '../../environments/environment';
 
@@ -19,11 +20,13 @@ const POLL_INTERVAL_MS = 45_000;
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private initialized = false;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private webSources = new Map<string, EventSource>();
+  private liveSource: EventSource | null = null;
 
   readonly toast        = signal<ToastNotification | null>(null);
   readonly tapRefreshId = signal<string | null>(null);
@@ -101,10 +104,38 @@ export class NotificationService {
     this.fetchCount();
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.pollTimer = setInterval(() => this.fetchCount(), POLL_INTERVAL_MS);
+    this.connectLive();
   }
 
   stopPolling(): void {
     if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+    this.closeLive();
+  }
+
+  // ── Live notification bell (SSE, works for any notification type) ─────────
+  private connectLive(): void {
+    this.closeLive();
+    const token = this.auth.token();
+    if (!token) return;
+    this.liveSource = new EventSource(`${environment.apiUrl}/me/notifications/stream?token=${token}`);
+
+    this.liveSource.addEventListener('message', (e: MessageEvent) => {
+      const n: AppNotification = JSON.parse(e.data);
+      this.unreadCount.update((c) => c + 1);
+      this.items.update((list) => [n, ...list].slice(0, 20));
+      this.showToast({
+        title: n.title,
+        body: n.body ?? '',
+        tripId: n.tripId ? String(n.tripId) : undefined,
+        conversationId: n.conversationId ? String(n.conversationId) : undefined,
+        page: n.conversationId ? 'dm' : (n.type === 'new_message' ? 'chat' : undefined)
+      });
+    });
+  }
+
+  private closeLive(): void {
+    this.liveSource?.close();
+    this.liveSource = null;
   }
 
   fetchCount(): void {
