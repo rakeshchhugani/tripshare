@@ -339,8 +339,11 @@ export function createApiRouter(service, sessions) {
       if (isTraveler && status !== 'withdrawn') {
         res.status(403).json({ message: 'Travelers can only withdraw their own request.' }); return;
       }
-      if (isHost && !['approved', 'rejected'].includes(status)) {
+      if (isHost && !['approved', 'rejected', 'removed'].includes(status)) {
         res.status(400).json({ message: 'Invalid status.' }); return;
+      }
+      if (status === 'removed' && info.status !== 'approved') {
+        res.status(400).json({ message: 'Only an approved traveler can be removed.' }); return;
       }
       if (status === 'withdrawn' && new Date(info.departureDate) <= new Date()) {
         res.status(400).json({ message: 'Cannot withdraw after the trip departure date.' }); return;
@@ -367,6 +370,12 @@ export function createApiRouter(service, sessions) {
         pushToUsers(service, [info.hostUserId], 'Traveler withdrew', `${info.travelerName} withdrew their request for "${info.tripTitle}"`, { tripId: String(info.tripId) })
           .catch((err) => console.error('[push] withdraw notify failed:', err?.message ?? err));
         notifyUser(info.hostUserId, 'request_withdrawn', 'Traveler withdrew', `${info.travelerName} withdrew their request for "${info.tripTitle}"`, info.tripId).catch(() => {});
+      }
+      // Notify traveler when host removes them (non-blocking)
+      if (isHost && status === 'removed') {
+        pushToUsers(service, [info.travelerUserId], 'Removed from trip', `The host removed you from "${info.tripTitle}"`, { tripId: String(info.tripId) })
+          .catch((err) => console.error('[push] removal notify failed:', err?.message ?? err));
+        notifyUser(info.travelerUserId, 'request_removed', '🚫 Removed from trip', `The host removed you from "${info.tripTitle}"`, info.tripId).catch(() => {});
       }
     } catch (error) {
       next(error);
