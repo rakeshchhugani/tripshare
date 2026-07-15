@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { ItineraryStop, Review, Trip, TripExpense } from '../models';
+import { ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
@@ -369,6 +369,15 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                       <ng-container *ngIf="trip()!.status === 'completed' && currentUserRole() === 'host'">
                         <button *ngIf="!hasRatedTraveler(member.travelerId) && ratingForTraveler() !== member.travelerId" class="button outline small rate-btn" type="button" (click)="ratingForTraveler.set(member.travelerId); travelerRating = 0; travelerComment = '';">Rate</button>
                         <span *ngIf="hasRatedTraveler(member.travelerId)" class="rated-badge">Rated ✓</span>
+                      </ng-container>
+                      <ng-container *ngIf="(trip()!.status === 'open' || trip()!.status === 'in_progress') && currentUserRole() === 'host'">
+                        <button *ngIf="confirmRemoveId() !== member.travelerId" class="button danger-outline small rate-btn" type="button" (click)="confirmRemoveId.set(member.travelerId)">Remove</button>
+                        <ng-container *ngIf="confirmRemoveId() === member.travelerId">
+                          <button class="button danger small" type="button" [disabled]="removingTravelerId() === member.travelerId" (click)="removeTraveler(member)">
+                            {{ removingTravelerId() === member.travelerId ? 'Removing…' : 'Yes, remove' }}
+                          </button>
+                          <button class="button secondary small" type="button" (click)="confirmRemoveId.set(null)">Cancel</button>
+                        </ng-container>
                       </ng-container>
                     </div>
                   </div>
@@ -1445,6 +1454,8 @@ export class TripDetailPageComponent implements OnDestroy {
   readonly withdrawing = signal(false);
   readonly showRerequestForm = signal(false);
   readonly copyToast = signal(false);
+  readonly confirmRemoveId = signal<number | null>(null);
+  readonly removingTravelerId = signal<number | null>(null);
 
   readonly isSaved = signal(false);
   readonly heartAnimating = signal(false);
@@ -1853,6 +1864,21 @@ export class TripDetailPageComponent implements OnDestroy {
     this.api.getReviews(tripId).subscribe({
       next: (reviews) => this.reviews.set(reviews),
       error: () => {}
+    });
+  }
+
+  removeTraveler(member: JoinRequest): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.removingTravelerId.set(member.travelerId);
+    this.api.updateRequestStatus(member.id, 'removed').subscribe({
+      next: () => {
+        this.removingTravelerId.set(null);
+        this.confirmRemoveId.set(null);
+        // Reload trip to reflect the freed-up seat and updated member list
+        this.api.getTrip(String(trip.id)).subscribe(updated => this.trip.set(updated));
+      },
+      error: () => this.removingTravelerId.set(null)
     });
   }
 

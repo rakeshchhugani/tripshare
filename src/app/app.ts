@@ -87,7 +87,7 @@ export class App {
   notifIcon(type: string): string {
     const map: Record<string, string> = {
       new_request: '👋', request_approved: '🎉', request_rejected: '😔',
-      request_withdrawn: '↩️', new_message: '💬', direct_message: '✉️', trip_started: '🚗',
+      request_withdrawn: '↩️', request_removed: '🚫', new_message: '💬', direct_message: '✉️', trip_started: '🚗',
       trip_completed: '✅', trip_cancelled: '❌', trip_updated: '⚠️',
     };
     return map[type] ?? '🔔';

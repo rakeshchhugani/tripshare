@@ -177,6 +177,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                       <ng-container *ngSwitchCase="'approved'">✓ Approved {{ requestAge(trip.respondedAt) }}</ng-container>
                       <ng-container *ngSwitchCase="'rejected'">✗ Declined {{ requestAge(trip.respondedAt) }}</ng-container>
                       <ng-container *ngSwitchCase="'withdrawn'">Withdrawn {{ requestAge(trip.respondedAt) }}</ng-container>
+                      <ng-container *ngSwitchCase="'removed'">Removed by host {{ requestAge(trip.respondedAt) }}</ng-container>
                     </ng-container>
                   </span>
                 </div>
@@ -403,6 +404,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .req-pending   { background:#fff8e1; color:#a07800; }
     .req-rejected  { background:#fff0ee; color:#b24331; }
     .req-withdrawn { background:#f3f4f6; color:#6b7280; }
+    .req-removed   { background:#fff0ee; color:#b24331; }
     .status-open        { background:#e8faf4; color:#0b5f4b; }
     .status-sold_out    { background:#fff8e1; color:#a07800; }
     .status-in_progress { background:#e8f0ff; color:#1269f3; }
@@ -640,6 +642,7 @@ export class MyTripsPageComponent {
     if (status === 'pending')  return '⏳ Pending';
     if (status === 'rejected') return 'Not approved';
     if (status === 'withdrawn') return 'Withdrawn';
+    if (status === 'removed') return 'Removed by host';
     return status;
   }
 
