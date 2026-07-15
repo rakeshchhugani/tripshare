@@ -126,12 +126,13 @@ import { AuthService } from '../services/auth.service';
             <label>
               <span>Phone</span>
               <div class="phone-verify-row">
-                <input [(ngModel)]="form.phone" name="phone" />
-                <span class="phone-verified-badge" *ngIf="auth.user()!.phoneVerified">✓ Verified</span>
-                <button type="button" class="button outline small" *ngIf="!auth.user()!.phoneVerified && !otpStep()" [disabled]="sendingOtp() || !form.phone" (click)="sendOtp()">
+                <input [(ngModel)]="phoneInput" name="phone" (ngModelChange)="onPhoneInputChange()" />
+                <span class="phone-verified-badge" *ngIf="isPhoneVerified()">✓ Verified</span>
+                <button type="button" class="button outline small" *ngIf="!isPhoneVerified() && !otpStep()" [disabled]="sendingOtp() || !phoneInput" (click)="sendOtp()">
                   {{ sendingOtp() ? 'Sending…' : 'Verify' }}
                 </button>
               </div>
+              <p class="field-hint" *ngIf="!isPhoneVerified() && !otpStep() && !otpError()">Phone number changes only take effect once verified.</p>
               <div class="otp-row" *ngIf="otpStep()">
                 <input [(ngModel)]="otpCode" name="otpCode" placeholder="Enter 6-digit code" maxlength="6" />
                 <button type="button" class="button primary small" [disabled]="verifyingOtp() || !otpCode" (click)="submitOtp()">
@@ -813,15 +814,24 @@ export class AuthPageComponent {
   readonly verifyingOtp = signal(false);
   readonly otpError = signal('');
   otpCode = '';
+  phoneInput = this.auth.user()?.phone ?? '';
 
   form = {
     name: this.auth.user()?.name ?? '',
-    phone: this.auth.user()?.phone ?? '',
     city: this.auth.user()?.city ?? '',
     bio: this.auth.user()?.bio ?? '',
     role: this.auth.user()?.role ?? 'traveler',
     gender: this.auth.user()?.gender ?? ''
   };
+
+  isPhoneVerified(): boolean {
+    return !!this.auth.user()?.phoneVerified && this.phoneInput === this.auth.user()?.phone;
+  }
+
+  onPhoneInputChange(): void {
+    // Editing away from the verified number should re-show the Verify button/hint immediately
+    this.otpError.set('');
+  }
 
   constructor() {
     if (this.route.snapshot.queryParamMap.get('upgrade') === 'host') {
@@ -831,8 +841,13 @@ export class AuthPageComponent {
 
   sendOtp(): void {
     this.otpError.set('');
+    const digits = this.phoneInput.replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) {
+      this.otpError.set('Enter a valid 10-digit phone number.');
+      return;
+    }
     this.sendingOtp.set(true);
-    this.api.sendPhoneOtp(this.form.phone).subscribe({
+    this.api.sendPhoneOtp(this.phoneInput).subscribe({
       next: () => {
         this.sendingOtp.set(false);
         this.otpStep.set(true);
@@ -853,6 +868,7 @@ export class AuthPageComponent {
         this.otpStep.set(false);
         this.otpCode = '';
         this.auth.updateUser(user);
+        this.phoneInput = user.phone ?? this.phoneInput;
       },
       error: (err) => {
         this.verifyingOtp.set(false);
