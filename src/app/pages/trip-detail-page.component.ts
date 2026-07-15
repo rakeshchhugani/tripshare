@@ -487,7 +487,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
             <!-- Price + Seats -->
             <div class="bk-head">
-              <div class="bk-price-row" *ngIf="trip()!.status === 'open' || trip()!.status === 'in_progress'">
+              <div class="bk-price-row" *ngIf="trip()!.status === 'open' || trip()!.status === 'in_progress' || trip()!.status === 'completed'">
                 <span class="bk-big-price">₹{{ effectiveSplitCost() | number:'1.0-0' }}</span>
                 <span class="bk-per-person">/ person</span>
               </div>
