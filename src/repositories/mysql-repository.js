@@ -1052,7 +1052,7 @@ export function createMysqlRepository(config) {
     },
 
     async createNotification(userId, type, title, body, tripId = null, conversationId = null) {
-      const [result] = await pool.execute(
+      const [result] = await pool.query(
         `INSERT INTO notifications (user_id, type, title, body, trip_id, conversation_id) VALUES (?, ?, ?, ?, ?, ?)`,
         [userId, type, title, body || null, tripId || null, conversationId || null]
       );
@@ -1060,7 +1060,7 @@ export function createMysqlRepository(config) {
     },
 
     async getNotifications(userId, limit = 20) {
-      const [rows] = await pool.execute(
+      const [rows] = await pool.query(
         `SELECT id, type, title, body, trip_id AS tripId, conversation_id AS conversationId, read_at AS readAt, created_at AS createdAt
          FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`,
         [userId, limit]
@@ -1069,7 +1069,7 @@ export function createMysqlRepository(config) {
     },
 
     async getUnreadCount(userId) {
-      const [[row]] = await pool.execute(
+      const [[row]] = await pool.query(
         `SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL`,
         [userId]
       );
@@ -1077,7 +1077,7 @@ export function createMysqlRepository(config) {
     },
 
     async markAllNotificationsRead(userId) {
-      await pool.execute(
+      await pool.query(
         `UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND read_at IS NULL`,
         [userId]
       );
@@ -1171,7 +1171,7 @@ export function createMysqlRepository(config) {
     },
 
     async markConversationRead(conversationId, userId) {
-      await pool.execute(
+      await pool.query(
         `UPDATE direct_messages SET read_at = NOW() WHERE conversation_id = ? AND sender_user_id != ? AND read_at IS NULL`,
         [conversationId, userId]
       );
