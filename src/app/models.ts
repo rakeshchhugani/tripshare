@@ -30,6 +30,7 @@ export interface User {
   rating: number;
   verified: boolean;
   emailVerified?: boolean;
+  phoneVerified?: boolean;
   bio?: string;
 }
 

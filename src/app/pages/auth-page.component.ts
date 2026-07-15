@@ -123,7 +123,24 @@ import { AuthService } from '../services/auth.service';
           <form (ngSubmit)="saveProfile()">
             <label><span>Full name</span><input [(ngModel)]="form.name" name="name" /></label>
             <label><span>Email</span><input [value]="auth.user()!.email" name="email" disabled /></label>
-            <label><span>Phone</span><input [(ngModel)]="form.phone" name="phone" /></label>
+            <label>
+              <span>Phone</span>
+              <div class="phone-verify-row">
+                <input [(ngModel)]="form.phone" name="phone" />
+                <span class="phone-verified-badge" *ngIf="auth.user()!.phoneVerified">✓ Verified</span>
+                <button type="button" class="button outline small" *ngIf="!auth.user()!.phoneVerified && !otpStep()" [disabled]="sendingOtp() || !form.phone" (click)="sendOtp()">
+                  {{ sendingOtp() ? 'Sending…' : 'Verify' }}
+                </button>
+              </div>
+              <div class="otp-row" *ngIf="otpStep()">
+                <input [(ngModel)]="otpCode" name="otpCode" placeholder="Enter 6-digit code" maxlength="6" />
+                <button type="button" class="button primary small" [disabled]="verifyingOtp() || !otpCode" (click)="submitOtp()">
+                  {{ verifyingOtp() ? 'Verifying…' : 'Submit' }}
+                </button>
+                <button type="button" class="button secondary small" (click)="otpStep.set(false); otpError.set('')">Cancel</button>
+              </div>
+              <p class="otp-error" *ngIf="otpError()">{{ otpError() }}</p>
+            </label>
             <label><span>City</span><input [(ngModel)]="form.city" name="city" /></label>
             <label><span>Bio</span><textarea [(ngModel)]="form.bio" name="bio" rows="3" placeholder="Tell hosts and travelers a bit about yourself"></textarea></label>
             <label>
@@ -581,6 +598,12 @@ import { AuthService } from '../services/auth.service';
     .forgot-link a { color:var(--blue); text-decoration:none; font-weight:700; }
     .forgot-link a:hover { text-decoration:underline; }
     .field-block { display:grid; gap:6px; }
+    .phone-verify-row { display:flex; align-items:center; gap:8px; }
+    .phone-verify-row input { flex:1; }
+    .phone-verified-badge { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800; background:#e8faf4; color:#0b5f4b; white-space:nowrap; }
+    .otp-row { display:flex; align-items:center; gap:8px; margin-top:8px; }
+    .otp-row input { flex:1; }
+    .otp-error { margin:6px 0 0; font-size:12px; color:#b24331; }
     .field-label { color:var(--body); font-size:12px; font-weight:800; }
     .field-hint { margin:0; font-size:12px; color:#8a96a8; line-height:1.4; }
     .gender-pills { display:flex; gap:8px; flex-wrap:wrap; }
@@ -785,6 +808,11 @@ export class AuthPageComponent {
   readonly signingIn = signal(false);
   readonly registering = signal(false);
   readonly showUpgradeBanner = signal(false);
+  readonly otpStep = signal(false);
+  readonly sendingOtp = signal(false);
+  readonly verifyingOtp = signal(false);
+  readonly otpError = signal('');
+  otpCode = '';
 
   form = {
     name: this.auth.user()?.name ?? '',
@@ -799,6 +827,38 @@ export class AuthPageComponent {
     if (this.route.snapshot.queryParamMap.get('upgrade') === 'host') {
       this.showUpgradeBanner.set(true);
     }
+  }
+
+  sendOtp(): void {
+    this.otpError.set('');
+    this.sendingOtp.set(true);
+    this.api.sendPhoneOtp(this.form.phone).subscribe({
+      next: () => {
+        this.sendingOtp.set(false);
+        this.otpStep.set(true);
+      },
+      error: (err) => {
+        this.sendingOtp.set(false);
+        this.otpError.set(err?.error?.message || 'Failed to send OTP. Please try again.');
+      }
+    });
+  }
+
+  submitOtp(): void {
+    this.otpError.set('');
+    this.verifyingOtp.set(true);
+    this.api.verifyPhoneOtp(this.otpCode).subscribe({
+      next: (user) => {
+        this.verifyingOtp.set(false);
+        this.otpStep.set(false);
+        this.otpCode = '';
+        this.auth.updateUser(user);
+      },
+      error: (err) => {
+        this.verifyingOtp.set(false);
+        this.otpError.set(err?.error?.message || 'Incorrect code. Please try again.');
+      }
+    });
   }
 
   switchMode(mode: 'login' | 'register'): void {

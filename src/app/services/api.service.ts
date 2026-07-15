@@ -169,6 +169,14 @@ export class ApiService {
     return this.http.post<{ ok: boolean }>(`${this.baseUrl}/me/fcm-token`, { token });
   }
 
+  sendPhoneOtp(phone: string): Observable<{ ok: boolean }> {
+    return this.http.post<{ ok: boolean }>(`${this.baseUrl}/me/phone/send-otp`, { phone });
+  }
+
+  verifyPhoneOtp(otp: string): Observable<User> {
+    return this.http.post<User>(`${this.baseUrl}/me/phone/verify-otp`, { otp });
+  }
+
   getConversations(): Observable<Conversation[]> {
     return this.http.get<Conversation[]>(`${this.baseUrl}/conversations`);
   }
