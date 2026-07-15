@@ -53,7 +53,14 @@ import { environment } from '../../environments/environment';
             <p>Pick a conversation from the list to view messages.</p>
           </div>
 
-          <ng-container *ngIf="activeId() !== null">
+          <div class="thread-empty" *ngIf="activeId() !== null && threadNotFound()">
+            <div class="empty-icon">🔒</div>
+            <h3>Conversation not found</h3>
+            <p>This conversation doesn't exist or you don't have access to it.</p>
+            <a class="button primary small" routerLink="/messages">Back to Messages</a>
+          </div>
+
+          <ng-container *ngIf="activeId() !== null && !threadNotFound()">
             <div class="thread-head">
               <a class="back-link" routerLink="/messages">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -173,6 +180,7 @@ export class MessagesPageComponent implements OnDestroy {
   readonly loadingList = signal(true);
   readonly activeId = signal<number | null>(null);
   readonly loadingThread = signal(false);
+  readonly threadNotFound = signal(false);
   readonly connected = signal(false);
   messages: DirectMessage[] = [];
   draft = '';
@@ -187,6 +195,7 @@ export class MessagesPageComponent implements OnDestroy {
       this.eventSource = null;
       this.connected.set(false);
       this.messages = [];
+      this.threadNotFound.set(false);
       if (id) {
         this.activeId.set(Number(id));
         this.openThread(Number(id));
@@ -218,7 +227,10 @@ export class MessagesPageComponent implements OnDestroy {
         requestAnimationFrame(() => this.scrollToBottom());
         this.markRead(id);
       },
-      error: () => this.loadingThread.set(false)
+      error: () => {
+        this.loadingThread.set(false);
+        this.threadNotFound.set(true);
+      }
     });
   }
 
