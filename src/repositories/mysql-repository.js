@@ -4,7 +4,7 @@ import mysql from 'mysql2/promise';
 
 function normalizeUser(row) {
   if (!row) return null;
-  return { ...row, rating: Number(row.rating), verified: Boolean(row.verified), emailVerified: Boolean(row.emailVerified) };
+  return { ...row, rating: Number(row.rating), verified: Boolean(row.verified), emailVerified: Boolean(row.emailVerified), phoneVerified: Boolean(row.phoneVerified) };
 }
 
 export function createMysqlRepository(config) {
@@ -76,6 +76,16 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE users ADD COLUMN response_rate TINYINT UNSIGNED DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_time VARCHAR(20) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE trip_requests MODIFY COLUMN status ENUM('pending','approved','rejected','withdrawn','removed') NOT NULL DEFAULT 'pending'`).catch(() => {});
+  pool.query(`ALTER TABLE users ADD COLUMN phone_verified TINYINT(1) NOT NULL DEFAULT 0`).catch(() => {});
+
+  pool.query(`CREATE TABLE IF NOT EXISTS phone_verification_sessions (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    session_id VARCHAR(64) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_pvs_user (user_id)
+  )`).catch(console.error);
 
   pool.query(`CREATE TABLE IF NOT EXISTS conversations (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -632,7 +642,7 @@ export function createMysqlRepository(config) {
 
     async login(payload) {
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, password_hash AS passwordHash FROM users WHERE email = ? LIMIT 1`,
+        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified, password_hash AS passwordHash FROM users WHERE email = ? LIMIT 1`,
         [payload.email]
       );
       const user = rows[0] || null;
@@ -655,7 +665,7 @@ export function createMysqlRepository(config) {
         [payload.name, payload.email, payload.phone, payload.city, payload.role || 'traveler', payload.gender || null, hashPassword(payload.password)]
       );
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified FROM users WHERE id = ?`,
+        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified FROM users WHERE id = ?`,
         [result.insertId]
       );
       return normalizeUser(rows[0] || null);
@@ -663,7 +673,7 @@ export function createMysqlRepository(config) {
 
     async getCurrentUser(userId) {
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified,
+        `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified,
                 languages, interests, response_rate AS responseRate, response_time AS responseTime
          FROM users WHERE id = ? LIMIT 1`,
         [userId]
@@ -1180,6 +1190,28 @@ export function createMysqlRepository(config) {
         `UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND conversation_id = ? AND read_at IS NULL`,
         [userId, conversationId]
       );
+    },
+
+    async createPhoneVerificationSession(userId, phone, sessionId) {
+      await pool.query('DELETE FROM phone_verification_sessions WHERE user_id = ?', [userId]);
+      await pool.query(
+        'INSERT INTO phone_verification_sessions (user_id, phone, session_id) VALUES (?, ?, ?)',
+        [userId, phone, sessionId]
+      );
+    },
+
+    async getPhoneVerificationSession(userId) {
+      const [[row]] = await pool.query(
+        `SELECT phone, session_id AS sessionId, created_at AS createdAt
+         FROM phone_verification_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1`,
+        [userId]
+      );
+      return row || null;
+    },
+
+    async markPhoneVerified(userId, phone) {
+      await pool.query('UPDATE users SET phone = ?, phone_verified = 1 WHERE id = ?', [phone, userId]);
+      await pool.query('DELETE FROM phone_verification_sessions WHERE user_id = ?', [userId]);
     },
 
     pool,

@@ -213,5 +213,17 @@ export function createTripshareService(repository) {
     markConversationRead(conversationId, userId) {
       return repository.markConversationRead(conversationId, userId);
     },
+
+    createPhoneVerificationSession(userId, phone, sessionId) {
+      return repository.createPhoneVerificationSession(userId, phone, sessionId);
+    },
+
+    getPhoneVerificationSession(userId) {
+      return repository.getPhoneVerificationSession(userId);
+    },
+
+    markPhoneVerified(userId, phone) {
+      return repository.markPhoneVerified(userId, phone);
+    },
   };
 }

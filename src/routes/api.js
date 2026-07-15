@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail } from '../utils/email.js';
 import { sendPushToTokens } from '../utils/push.js';
+import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
 
 async function pushToUsers(service, userIds, title, body, data = {}) {
@@ -606,6 +607,48 @@ export function createApiRouter(service, sessions) {
       res.json({ ok: true });
     } catch (error) {
       next(error);
+    }
+  });
+
+  router.post('/me/phone/send-otp', requireAuth, async (req, res, next) => {
+    try {
+      const digits = (req.body.phone || '').replace(/\D/g, '').slice(-10);
+      if (digits.length !== 10) {
+        res.status(400).json({ message: 'Enter a valid 10-digit phone number.' });
+        return;
+      }
+      const sessionId = await sendPhoneOtp(`+91${digits}`);
+      if (!sessionId) {
+        res.status(503).json({ message: 'SMS verification is not configured yet.' });
+        return;
+      }
+      await service.createPhoneVerificationSession(req.auth.userId, digits, sessionId);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('[sms] send OTP failed:', error?.message ?? error);
+      res.status(502).json({ message: 'Failed to send OTP. Please try again.' });
+    }
+  });
+
+  router.post('/me/phone/verify-otp', requireAuth, async (req, res, next) => {
+    try {
+      const otp = (req.body.otp || '').trim();
+      if (!otp) { res.status(400).json({ message: 'Enter the code sent to your phone.' }); return; }
+      const session = await service.getPhoneVerificationSession(req.auth.userId);
+      if (!session) {
+        res.status(400).json({ message: 'No pending verification. Please request a new code.' });
+        return;
+      }
+      const matched = await verifyPhoneOtp(session.sessionId, otp);
+      if (!matched) {
+        res.status(400).json({ message: 'Incorrect code. Please try again.' });
+        return;
+      }
+      await service.markPhoneVerified(req.auth.userId, session.phone);
+      res.json(await service.getCurrentUser(req.auth.userId));
+    } catch (error) {
+      console.error('[sms] verify OTP failed:', error?.message ?? error);
+      res.status(502).json({ message: 'Verification failed. Please try again.' });
     }
   });
 
