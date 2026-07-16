@@ -7,7 +7,9 @@
 .topbar,
 .footer {
   width: min(1180px, calc(100% - 48px));
+  max-width: 100%;
   margin: 0 auto;
+  box-sizing: border-box;
 }
 
 .topbar {
@@ -242,7 +244,12 @@
 .np-text time { font-size: 10.5px; color: #bbb; font-weight: 600; margin-top: 2px; }
 
 @media (max-width: 480px) {
-  .notif-panel { width: calc(100vw - 32px); right: -8px; }
+  .notif-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: calc(100vw - 16px);
+  }
 }
 
 /* ── Profile avatar + dropdown ── */
@@ -477,9 +484,12 @@
 @media (max-width: 760px) {
   .topbar,
   .footer {
-    width: min(100% - 24px, 1180px);
+    width: 100%;
+    max-width: 100%;
     flex-direction: row;
     align-items: center;
+    padding: 0 12px;
+    box-sizing: border-box;
   }
 
   .footer {
