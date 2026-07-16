@@ -427,6 +427,14 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  router.get('/me/trip-chats', requireAuth, async (req, res, next) => {
+    try {
+      res.json(await service.getMyTripChats(req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post('/conversations', requireAuth, async (req, res, next) => {
     try {
       const otherUserId = Number(req.body.otherUserId);

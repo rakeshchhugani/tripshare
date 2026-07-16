@@ -1305,6 +1305,37 @@ export function createMysqlRepository(config) {
       return rows.map((r) => ({ ...r, unreadCount: Number(r.unreadCount) }));
     },
 
+    async getMyTripChats(userId) {
+      const uid = Number(userId);
+      const [rows] = await pool.query(
+        `SELECT
+          t.id,
+          t.title,
+          t.origin,
+          t.destination,
+          t.status,
+          lm.message AS lastMessage,
+          lm.created_at AS lastMessageAt,
+          lm.sender_user_id AS lastSenderId,
+          su.full_name AS lastSenderName
+        FROM trips t
+        LEFT JOIN (
+          SELECT tm1.trip_id, tm1.message, tm1.created_at, tm1.sender_user_id
+          FROM trip_messages tm1
+          INNER JOIN (SELECT trip_id, MAX(created_at) AS maxc FROM trip_messages GROUP BY trip_id) latest
+            ON tm1.trip_id = latest.trip_id AND tm1.created_at = latest.maxc
+        ) lm ON lm.trip_id = t.id
+        LEFT JOIN users su ON su.id = lm.sender_user_id
+        WHERE (t.host_user_id = ?
+           OR t.id IN (SELECT trip_id FROM trip_requests WHERE traveler_user_id = ? AND status = 'approved'))
+          AND (lm.created_at IS NOT NULL
+           OR EXISTS (SELECT 1 FROM trip_requests WHERE trip_id = t.id AND status = 'approved'))
+        ORDER BY COALESCE(lm.created_at, t.created_at) DESC`,
+        [uid, uid]
+      );
+      return rows;
+    },
+
     async getConversationMessages(conversationId) {
       const [rows] = await pool.query(
         `SELECT

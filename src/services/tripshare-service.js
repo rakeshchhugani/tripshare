@@ -246,6 +246,10 @@ export function createTripshareService(repository) {
       return repository.getUserConversations(userId);
     },
 
+    getMyTripChats(userId) {
+      return repository.getMyTripChats(userId);
+    },
+
     getConversationMessages(conversationId) {
       return repository.getConversationMessages(conversationId);
     },
