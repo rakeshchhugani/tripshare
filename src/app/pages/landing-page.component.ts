@@ -1320,7 +1320,7 @@ function avatarColor(name: string): string {
       .hero { min-height: 380px; }
       .hero::before { background-size: cover; background-position: center; }
       .hero::after { background: linear-gradient(to right, rgba(232,242,255,.96) 22%, rgba(232,242,255,.65) 42%, rgba(232,242,255,0) 68%); }
-      .hero-inner { padding: 18px 20px 48px; }
+      .hero-inner { padding: 92px 20px 48px; }
       h1 { font-size: clamp(34px, 9.5vw, 48px); letter-spacing: -.5px; }
       .hero-sub { font-size: 13px; }
       .trust-block { top: 12px; right: 12px; }

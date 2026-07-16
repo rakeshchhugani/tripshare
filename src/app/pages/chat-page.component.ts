@@ -160,7 +160,7 @@ export class ChatPageComponent implements OnDestroy {
   }
 
   connectSse(): void {
-    const url = `${environment.apiUrl}/trips/${this.tripId}/messages/stream`;
+    const url = `${environment.apiUrl}/trips/${this.tripId}/messages/stream?token=${this.auth.token()}`;
     this.eventSource = new EventSource(url);
 
     // EventSource fires outside Angular's change detection — call detectChanges()

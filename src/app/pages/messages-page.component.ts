@@ -322,7 +322,7 @@ export class MessagesPageComponent implements OnDestroy {
   }
 
   private connectTripSse(tripId: number): void {
-    const url = `${environment.apiUrl}/trips/${tripId}/messages/stream`;
+    const url = `${environment.apiUrl}/trips/${tripId}/messages/stream?token=${this.auth.token()}`;
     this.eventSource = new EventSource(url);
 
     this.eventSource.addEventListener('open', () => {
