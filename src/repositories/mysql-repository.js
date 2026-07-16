@@ -89,6 +89,43 @@ export function createMysqlRepository(config) {
     INDEX idx_pvs_user (user_id)
   )`).catch(console.error);
 
+  pool.query(`CREATE TABLE IF NOT EXISTS user_blocks (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    blocker_user_id INT NOT NULL,
+    blocked_user_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_block (blocker_user_id, blocked_user_id),
+    INDEX idx_blocker (blocker_user_id),
+    INDEX idx_blocked (blocked_user_id)
+  )`).catch(console.error);
+
+  pool.query(`CREATE TABLE IF NOT EXISTS reports (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    reporter_user_id INT NOT NULL,
+    reported_user_id INT NULL,
+    trip_id INT NULL,
+    conversation_id INT NULL,
+    reason VARCHAR(30) NOT NULL,
+    details VARCHAR(1000) NULL,
+    severity VARCHAR(20) NOT NULL DEFAULT 'normal',
+    status VARCHAR(20) NOT NULL DEFAULT 'open',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TIMESTAMP NULL,
+    INDEX idx_reported (reported_user_id),
+    INDEX idx_status (status)
+  )`).catch(console.error);
+
+  pool.query(`CREATE TABLE IF NOT EXISTS sos_events (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    trip_id INT NOT NULL,
+    latitude DECIMAL(10,7) NULL,
+    longitude DECIMAL(10,7) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_sos_trip (trip_id),
+    INDEX idx_sos_user (user_id)
+  )`).catch(console.error);
+
   pool.query(`CREATE TABLE IF NOT EXISTS conversations (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_one_id BIGINT NOT NULL,
@@ -586,6 +623,81 @@ export function createMysqlRepository(config) {
     async markReminderSent(tripId, kind) {
       const column = kind === 'short' ? 'reminder_short_sent_at' : 'reminder_24h_sent_at';
       await pool.query(`UPDATE trips SET ${column} = NOW() WHERE id = ?`, [tripId]);
+    },
+
+    async blockUser(blockerUserId, blockedUserId) {
+      await pool.query(
+        'INSERT IGNORE INTO user_blocks (blocker_user_id, blocked_user_id) VALUES (?, ?)',
+        [blockerUserId, blockedUserId]
+      );
+    },
+
+    async unblockUser(blockerUserId, blockedUserId) {
+      await pool.query(
+        'DELETE FROM user_blocks WHERE blocker_user_id = ? AND blocked_user_id = ?',
+        [blockerUserId, blockedUserId]
+      );
+    },
+
+    async isBlockedEitherWay(userIdA, userIdB) {
+      const [[row]] = await pool.query(
+        `SELECT 1 FROM user_blocks
+         WHERE (blocker_user_id = ? AND blocked_user_id = ?)
+            OR (blocker_user_id = ? AND blocked_user_id = ?)
+         LIMIT 1`,
+        [userIdA, userIdB, userIdB, userIdA]
+      );
+      return !!row;
+    },
+
+    async getBlockPairIds(userId) {
+      const [rows] = await pool.query(
+        `SELECT blocked_user_id AS id FROM user_blocks WHERE blocker_user_id = ?
+         UNION
+         SELECT blocker_user_id AS id FROM user_blocks WHERE blocked_user_id = ?`,
+        [userId, userId]
+      );
+      return rows.map((r) => r.id);
+    },
+
+    async getMyBlockedUsers(userId) {
+      const [rows] = await pool.query(
+        `SELECT u.id, u.full_name AS name, ub.created_at AS blockedAt
+         FROM user_blocks ub
+         INNER JOIN users u ON u.id = ub.blocked_user_id
+         WHERE ub.blocker_user_id = ?
+         ORDER BY ub.created_at DESC`,
+        [userId]
+      );
+      return rows;
+    },
+
+    async createReport({ reporterUserId, reportedUserId, tripId, conversationId, reason, details, severity }) {
+      const [result] = await pool.query(
+        `INSERT INTO reports (reporter_user_id, reported_user_id, trip_id, conversation_id, reason, details, severity)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [reporterUserId, reportedUserId ?? null, tripId ?? null, conversationId ?? null, reason, details ?? null, severity || 'normal']
+      );
+      const [[reporter]] = await pool.query('SELECT full_name AS name FROM users WHERE id = ? LIMIT 1', [reporterUserId]);
+      const reported = reportedUserId
+        ? (await pool.query('SELECT full_name AS name FROM users WHERE id = ? LIMIT 1', [reportedUserId]))[0][0]
+        : null;
+      return {
+        id: result.insertId,
+        reporterName: reporter?.name,
+        reportedName: reported?.name ?? null,
+        reason, details, severity: severity || 'normal', tripId: tripId ?? null
+      };
+    },
+
+    async createSosEvent({ userId, tripId, latitude, longitude }) {
+      const [result] = await pool.query(
+        'INSERT INTO sos_events (user_id, trip_id, latitude, longitude) VALUES (?, ?, ?, ?)',
+        [userId, tripId, latitude ?? null, longitude ?? null]
+      );
+      const [[user]] = await pool.query('SELECT full_name AS name, phone FROM users WHERE id = ? LIMIT 1', [userId]);
+      const [[trip]] = await pool.query('SELECT title, origin, destination FROM trips WHERE id = ? LIMIT 1', [tripId]);
+      return { id: result.insertId, userName: user?.name, userPhone: user?.phone, tripTitle: trip?.title, origin: trip?.origin, destination: trip?.destination };
     },
 
     async updateRequestStatus(requestId, status) {

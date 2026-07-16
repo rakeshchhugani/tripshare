@@ -25,6 +25,8 @@ export const env = {
   firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
   twoFactorApiKey: process.env.TWOFACTOR_API_KEY || '',
   internalCronSecret: process.env.INTERNAL_CRON_SECRET || '',
+  adminEmail: process.env.ADMIN_EMAIL || '',
+  adminUserId: process.env.ADMIN_USER_ID ? Number(process.env.ADMIN_USER_ID) : null,
   mysql: mysqlFromUrl || {
     host: process.env.MYSQL_HOST || process.env.MYSQLHOST || 'localhost',
     port: Number(process.env.MYSQL_PORT || process.env.MYSQLPORT || 3306),

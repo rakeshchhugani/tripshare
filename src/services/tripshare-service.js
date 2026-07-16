@@ -154,6 +154,34 @@ export function createTripshareService(repository) {
       return repository.markReminderSent(tripId, kind);
     },
 
+    blockUser(blockerUserId, blockedUserId) {
+      return repository.blockUser(blockerUserId, blockedUserId);
+    },
+
+    unblockUser(blockerUserId, blockedUserId) {
+      return repository.unblockUser(blockerUserId, blockedUserId);
+    },
+
+    isBlockedEitherWay(userIdA, userIdB) {
+      return repository.isBlockedEitherWay(userIdA, userIdB);
+    },
+
+    getBlockPairIds(userId) {
+      return repository.getBlockPairIds(userId);
+    },
+
+    getMyBlockedUsers(userId) {
+      return repository.getMyBlockedUsers(userId);
+    },
+
+    createReport(payload) {
+      return repository.createReport(payload);
+    },
+
+    createSosEvent(payload) {
+      return repository.createSosEvent(payload);
+    },
+
     createEmailVerificationToken(userId) {
       return repository.createEmailVerificationToken(userId);
     },

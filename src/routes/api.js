@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail, sendWelcomeEmail, sendPasswordChangedEmail, sendTripUpdatedEmail, sendReviewRequestEmail, sendTripReminderEmail } from '../utils/email.js';
+import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail, sendWelcomeEmail, sendPasswordChangedEmail, sendTripUpdatedEmail, sendReviewRequestEmail, sendTripReminderEmail, sendReportAlertEmail, sendSosAlertEmail } from '../utils/email.js';
 import { sendPushToTokens } from '../utils/push.js';
 import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
@@ -55,6 +55,17 @@ export function createApiRouter(service, sessions) {
     }
   }
 
+  async function peekAuth(req, _res, next) {
+    try {
+      const token = getBearerToken(req);
+      const session = token ? await sessions.resolve(token) : null;
+      if (session) req.auth = session;
+      next();
+    } catch (err) {
+      next(err);
+    }
+  }
+
   router.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
@@ -67,9 +78,12 @@ export function createApiRouter(service, sessions) {
     }
   });
 
-  router.get('/trips', async (_req, res, next) => {
+  router.get('/trips', peekAuth, async (req, res, next) => {
     try {
-      res.json(await service.getTrips());
+      const trips = await service.getTrips();
+      if (!req.auth) { res.json(trips); return; }
+      const blockedIds = new Set((await service.getBlockPairIds(req.auth.userId)).map(Number));
+      res.json(blockedIds.size ? trips.filter((t) => !blockedIds.has(Number(t.hostId))) : trips);
     } catch (error) {
       next(error);
     }
@@ -106,10 +120,15 @@ export function createApiRouter(service, sessions) {
 
   router.post('/trips/:tripId/requests', requireAuth, async (req, res, next) => {
     try {
+      const hostContact = await service.getTripHostContact(req.params.tripId);
+      if (hostContact && await service.isBlockedEitherWay(req.auth.userId, hostContact.hostUserId)) {
+        res.status(403).json({ message: 'Unable to request this trip.' });
+        return;
+      }
       const request = await service.createJoinRequest(req.params.tripId, { ...req.body, travelerId: req.auth.userId });
       res.status(201).json(request);
       // Notify host (non-blocking)
-      service.getTripHostContact(req.params.tripId).then((contact) => {
+      Promise.resolve(hostContact).then((contact) => {
         if (contact) {
           const tripUrl = `${env.appBaseUrl}/trips/${req.params.tripId}`;
           console.log(`[email] Sending new request notify to ${contact.hostEmail} (${contact.hostName}) for "${contact.tripTitle}"`);
@@ -415,6 +434,10 @@ export function createApiRouter(service, sessions) {
         res.status(400).json({ message: 'A valid otherUserId is required.' });
         return;
       }
+      if (await service.isBlockedEitherWay(req.auth.userId, otherUserId)) {
+        res.status(403).json({ message: 'Unable to message this user.' });
+        return;
+      }
       const conversation = await service.findOrCreateConversation(req.auth.userId, otherUserId, req.body.tripId || null);
       res.status(201).json(conversation);
     } catch (error) {
@@ -481,6 +504,11 @@ export function createApiRouter(service, sessions) {
     try {
       const text = (req.body.message || '').trim();
       if (!text) { res.status(400).json({ message: 'message is required.' }); return; }
+      const otherPartyId = Number(req.conversation.userOneId) === Number(req.auth.userId) ? req.conversation.userTwoId : req.conversation.userOneId;
+      if (await service.isBlockedEitherWay(req.auth.userId, otherPartyId)) {
+        res.status(403).json({ message: 'Unable to message this user.' });
+        return;
+      }
       const message = await service.createDirectMessage(req.params.conversationId, req.auth.userId, text);
       const clients = conversationSseClients.get(req.params.conversationId);
       if (clients) {
@@ -488,11 +516,9 @@ export function createApiRouter(service, sessions) {
         clients.forEach((client) => client.write(payload));
       }
       res.status(201).json(message);
-      const conversation = req.conversation;
-      const otherUserId = Number(conversation.userOneId) === Number(req.auth.userId) ? conversation.userTwoId : conversation.userOneId;
-      pushToUsers(service, [otherUserId], `New message from ${message.senderName}`, text.slice(0, 80), { conversationId: req.params.conversationId, page: 'dm' })
+      pushToUsers(service, [otherPartyId], `New message from ${message.senderName}`, text.slice(0, 80), { conversationId: req.params.conversationId, page: 'dm' })
         .catch((err) => console.error('[push] dm notify failed:', err?.message ?? err));
-      notifyUser(otherUserId, 'direct_message', `New message from ${message.senderName}`, text.slice(0, 80), null, Number(req.params.conversationId)).catch(() => {});
+      notifyUser(otherPartyId, 'direct_message', `New message from ${message.senderName}`, text.slice(0, 80), null, Number(req.params.conversationId)).catch(() => {});
     } catch (error) {
       next(error);
     }
@@ -825,6 +851,92 @@ export function createApiRouter(service, sessions) {
       const saved = await service.isTripSaved(req.auth.userId, Number(req.params.tripId));
       res.json({ saved });
     } catch (err) { next(err); }
+  });
+
+  router.post('/users/:userId/block', requireAuth, async (req, res, next) => {
+    try {
+      const blockedUserId = Number(req.params.userId);
+      if (!blockedUserId || blockedUserId === Number(req.auth.userId)) {
+        res.status(400).json({ message: 'A valid userId is required.' });
+        return;
+      }
+      await service.blockUser(req.auth.userId, blockedUserId);
+      res.status(201).json({ blocked: true });
+    } catch (error) { next(error); }
+  });
+
+  router.delete('/users/:userId/block', requireAuth, async (req, res, next) => {
+    try {
+      await service.unblockUser(req.auth.userId, Number(req.params.userId));
+      res.json({ blocked: false });
+    } catch (error) { next(error); }
+  });
+
+  router.get('/me/blocks', requireAuth, async (req, res, next) => {
+    try {
+      res.json(await service.getMyBlockedUsers(req.auth.userId));
+    } catch (error) { next(error); }
+  });
+
+  const REPORT_REASONS = ['harassment', 'unsafe_behavior', 'no_show', 'fake_profile', 'spam', 'sos_triggered', 'other'];
+
+  router.post('/reports', requireAuth, async (req, res, next) => {
+    try {
+      const { reportedUserId, tripId, conversationId, reason, details, alsoBlock } = req.body;
+      if (!REPORT_REASONS.includes(reason)) {
+        res.status(400).json({ message: 'A valid reason is required.' });
+        return;
+      }
+      const report = await service.createReport({
+        reporterUserId: req.auth.userId,
+        reportedUserId: reportedUserId ? Number(reportedUserId) : null,
+        tripId: tripId ? Number(tripId) : null,
+        conversationId: conversationId ? Number(conversationId) : null,
+        reason, details
+      });
+      if (alsoBlock && reportedUserId) {
+        await service.blockUser(req.auth.userId, Number(reportedUserId));
+      }
+      res.status(201).json({ id: report.id });
+      if (env.adminEmail) {
+        sendReportAlertEmail(env.adminEmail, report).catch((err) => console.error('[email] sendReportAlertEmail failed:', err?.message ?? err));
+      }
+      if (env.adminUserId) {
+        pushToUsers(service, [env.adminUserId], `New report: ${reason}`, `From ${report.reporterName}`, {})
+          .catch((err) => console.error('[push] report alert failed:', err?.message ?? err));
+        notifyUser(env.adminUserId, 'report_filed', '🚩 New report filed', `${report.reporterName} reported ${report.reportedName || 'an issue'} (${reason})`, report.tripId).catch(() => {});
+      }
+    } catch (error) { next(error); }
+  });
+
+  router.post('/trips/:tripId/sos', requireAuth, async (req, res, next) => {
+    try {
+      const tripId = Number(req.params.tripId);
+      const participantIds = await service.getTripParticipantUserIds(tripId);
+      if (!participantIds.map(Number).includes(Number(req.auth.userId))) {
+        res.status(403).json({ message: 'You are not a participant on this trip.' });
+        return;
+      }
+      const { latitude, longitude } = req.body;
+      const sos = await service.createSosEvent({ userId: req.auth.userId, tripId, latitude, longitude });
+      await service.createReport({
+        reporterUserId: req.auth.userId,
+        reportedUserId: null,
+        tripId,
+        reason: 'sos_triggered',
+        details: latitude && longitude ? `SOS at ${latitude}, ${longitude}` : 'SOS triggered (no location shared)',
+        severity: 'critical'
+      });
+      res.status(201).json({ ok: true });
+      if (env.adminEmail) {
+        sendSosAlertEmail(env.adminEmail, sos).catch((err) => console.error('[email] sendSosAlertEmail failed:', err?.message ?? err));
+      }
+      if (env.adminUserId) {
+        pushToUsers(service, [env.adminUserId], '🆘 SOS triggered!', `${sos.userName} on "${sos.tripTitle}"`, { tripId })
+          .catch((err) => console.error('[push] SOS alert failed:', err?.message ?? err));
+        notifyUser(env.adminUserId, 'sos_triggered', '🆘 SOS triggered!', `${sos.userName} triggered SOS on "${sos.tripTitle}"`, tripId).catch(() => {});
+      }
+    } catch (error) { next(error); }
   });
 
   router.post('/contact', async (req, res, next) => {

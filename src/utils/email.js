@@ -293,3 +293,50 @@ export async function sendTripReminderEmail(toEmail, name, tripTitle, origin, de
     `
   });
 }
+
+export async function sendReportAlertEmail(adminEmail, report) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. Report alert skipped (report #${report.id})`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: adminEmail,
+    subject: `New report: ${report.reason}${report.severity === 'critical' ? ' [URGENT]' : ''}`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">🚩 New report filed</h2>
+        <p style="margin:0 0 8px;color:#475569;line-height:1.6;"><strong>Reporter:</strong> ${report.reporterName}</p>
+        <p style="margin:0 0 8px;color:#475569;line-height:1.6;"><strong>Reported user:</strong> ${report.reportedName || '(none — general/SOS report)'}</p>
+        <p style="margin:0 0 8px;color:#475569;line-height:1.6;"><strong>Reason:</strong> ${report.reason}</p>
+        ${report.tripId ? `<p style="margin:0 0 8px;color:#475569;line-height:1.6;"><strong>Trip:</strong> #${report.tripId}</p>` : ''}
+        ${report.details ? `<p style="margin:16px 0 0;color:#475569;line-height:1.6;white-space:pre-wrap;">${report.details}</p>` : ''}
+      </div>
+    `
+  });
+}
+
+export async function sendSosAlertEmail(adminEmail, sos) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. SOS alert skipped (event #${sos.id})`);
+    return;
+  }
+  const mapsLink = sos.latitude && sos.longitude
+    ? `https://maps.google.com/?q=${sos.latitude},${sos.longitude}`
+    : null;
+  await client.emails.send({
+    from: env.emailFrom,
+    to: adminEmail,
+    subject: `🆘 SOS triggered by ${sos.userName}`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#b91c1c;">🆘 SOS triggered</h2>
+        <p style="margin:0 0 8px;color:#475569;line-height:1.6;"><strong>User:</strong> ${sos.userName} ${sos.userPhone ? `(${sos.userPhone})` : ''}</p>
+        <p style="margin:0 0 8px;color:#475569;line-height:1.6;"><strong>Trip:</strong> "${sos.tripTitle}" (${sos.origin} → ${sos.destination})</p>
+        ${mapsLink ? `<a href="${mapsLink}" style="display:inline-block;margin-top:16px;padding:14px 28px;background:#b91c1c;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">View Location</a>` : '<p style="margin:16px 0 0;color:#94a3b8;font-size:13px;">No location shared.</p>'}
+      </div>
+    `
+  });
+}
