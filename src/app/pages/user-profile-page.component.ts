@@ -1,5 +1,6 @@
 ﻿import { CommonModule } from '@angular/common';
 import { Component, inject, signal, computed } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
@@ -50,7 +51,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, FormsModule],
   template: `
     <!-- Loading / error state -->
     <ng-container *ngIf="loading() || (!profile() && !loading())">
@@ -95,10 +96,51 @@ const STATUS_LABEL: Record<string, string> = {
               Verified
             </span>
           </div>
-          <button type="button" class="message-btn" *ngIf="canMessage()" [disabled]="messaging()" (click)="messageUser()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
-            {{ messaging() ? 'Opening…' : 'Message' }}
-          </button>
+          <div class="profile-actions" *ngIf="canMessage()">
+            <button type="button" class="message-btn" [disabled]="messaging() || isBlocked()" (click)="messageUser()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+              {{ messaging() ? 'Opening…' : 'Message' }}
+            </button>
+            <button type="button" class="safety-btn" [disabled]="blockBusy()" (click)="toggleBlock()">
+              {{ isBlocked() ? 'Unblock' : 'Block' }}
+            </button>
+            <button type="button" class="safety-btn safety-report" (click)="openReport()">
+              Report
+            </button>
+          </div>
+        </div>
+
+        <!-- ── REPORT PANEL ── -->
+        <div class="report-overlay" *ngIf="showReportPanel()" (click)="closeReport()">
+          <div class="report-panel" (click)="$event.stopPropagation()">
+            <ng-container *ngIf="!reportSubmitted(); else reportDone">
+              <h3>Report {{ profile()?.name }}</h3>
+              <label class="report-label">Reason</label>
+              <select class="report-select" [ngModel]="reportReason()" (ngModelChange)="reportReason.set($event)">
+                <option value="" disabled>Select a reason</option>
+                <option *ngFor="let r of reportReasons" [value]="r.value">{{ r.label }}</option>
+              </select>
+              <label class="report-label">Details (optional)</label>
+              <textarea class="report-textarea" rows="3" [ngModel]="reportDetails()" (ngModelChange)="reportDetails.set($event)" placeholder="Anything else we should know?"></textarea>
+              <label class="report-checkbox">
+                <input type="checkbox" [ngModel]="reportAlsoBlock()" (ngModelChange)="reportAlsoBlock.set($event)">
+                Also block this user
+              </label>
+              <div class="report-actions">
+                <button type="button" class="btn-ghost" (click)="closeReport()">Cancel</button>
+                <button type="button" class="btn-primary" [disabled]="!reportReason() || submittingReport()" (click)="submitReport()">
+                  {{ submittingReport() ? 'Submitting…' : 'Submit report' }}
+                </button>
+              </div>
+            </ng-container>
+            <ng-template #reportDone>
+              <h3>Report submitted</h3>
+              <p>Thanks — we'll review this. Reports are confidential; {{ profile()?.name }} won't be notified.</p>
+              <div class="report-actions">
+                <button type="button" class="btn-primary" (click)="closeReport()">Done</button>
+              </div>
+            </ng-template>
+          </div>
         </div>
 
         <!-- ── STATS STRIP ── -->
@@ -238,14 +280,51 @@ const STATUS_LABEL: Record<string, string> = {
       padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
       background: #e8faf4; color: #0b5f4b;
     }
+    .profile-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
     .message-btn {
-      display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
+      display: inline-flex; align-items: center; gap: 6px;
       padding: 9px 16px; border-radius: 999px; border: 1.5px solid var(--blue);
       background: #fff; color: var(--blue); font-size: 13px; font-weight: 800; cursor: pointer;
       transition: background .15s;
     }
     .message-btn:hover { background: #eef4ff; }
     .message-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .safety-btn {
+      display: inline-flex; align-items: center; padding: 9px 16px; border-radius: 999px;
+      border: 1.5px solid var(--line); background: #fff; color: var(--body);
+      font-size: 13px; font-weight: 800; cursor: pointer; transition: background .15s;
+    }
+    .safety-btn:hover { background: #f4f4f5; }
+    .safety-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .safety-report { color: #b91c1c; border-color: #fecaca; }
+    .safety-report:hover { background: #fef2f2; }
+
+    /* ── REPORT PANEL ── */
+    .report-overlay {
+      position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 100;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .report-panel {
+      background: #fff; border-radius: 20px; padding: 28px; max-width: 420px; width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+    }
+    .report-panel h3 { margin: 0 0 16px; color: var(--ink); }
+    .report-panel p { color: var(--body); line-height: 1.6; }
+    .report-label { display: block; font-size: 12px; font-weight: 800; color: var(--body); margin: 14px 0 6px; }
+    .report-select, .report-textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--line);
+      font-size: 14px; font-family: inherit; color: var(--ink);
+    }
+    .report-checkbox { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; color: var(--body); }
+    .report-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .report-actions .btn-ghost, .report-actions .btn-primary {
+      padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .report-actions .btn-ghost { background: #fff; border: 1.5px solid var(--line); color: var(--body); }
+    .report-actions .btn-ghost:hover { background: #f4f4f5; }
+    .report-actions .btn-primary { background: var(--blue); border: none; color: #fff; }
+    .report-actions .btn-primary:hover { background: #0e5bd6; }
+    .report-actions .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
 
     /* ── STATS STRIP ── */
     .stats-strip {
@@ -377,6 +456,22 @@ export class UserProfilePageComponent {
   readonly traveledCount = signal(0);
   readonly loading = signal(true);
   readonly messaging = signal(false);
+  readonly isBlocked = signal(false);
+  readonly blockBusy = signal(false);
+  readonly showReportPanel = signal(false);
+  readonly reportReason = signal('');
+  readonly reportDetails = signal('');
+  readonly reportAlsoBlock = signal(true);
+  readonly submittingReport = signal(false);
+  readonly reportSubmitted = signal(false);
+  readonly reportReasons: { value: string; label: string }[] = [
+    { value: 'harassment', label: 'Harassment or abusive behavior' },
+    { value: 'unsafe_behavior', label: 'Unsafe behavior during a trip' },
+    { value: 'no_show', label: "Didn't show up" },
+    { value: 'fake_profile', label: 'Fake profile' },
+    { value: 'spam', label: 'Spam or scam' },
+    { value: 'other', label: 'Other' }
+  ];
 
   readonly canMessage = computed(() => {
     const p = this.profile();
@@ -401,6 +496,48 @@ export class UserProfilePageComponent {
     });
   }
 
+  toggleBlock(): void {
+    const p = this.profile();
+    if (!p || this.blockBusy()) return;
+    this.blockBusy.set(true);
+    const req$ = this.isBlocked() ? this.api.unblockUser(p.id) : this.api.blockUser(p.id);
+    req$.subscribe({
+      next: () => { this.isBlocked.set(!this.isBlocked()); this.blockBusy.set(false); },
+      error: () => this.blockBusy.set(false)
+    });
+  }
+
+  openReport(): void {
+    this.reportReason.set('');
+    this.reportDetails.set('');
+    this.reportAlsoBlock.set(true);
+    this.reportSubmitted.set(false);
+    this.showReportPanel.set(true);
+  }
+
+  closeReport(): void {
+    this.showReportPanel.set(false);
+  }
+
+  submitReport(): void {
+    const p = this.profile();
+    if (!p || !this.reportReason() || this.submittingReport()) return;
+    this.submittingReport.set(true);
+    this.api.submitReport({
+      reportedUserId: p.id,
+      reason: this.reportReason(),
+      details: this.reportDetails() || undefined,
+      alsoBlock: this.reportAlsoBlock()
+    }).subscribe({
+      next: () => {
+        this.submittingReport.set(false);
+        this.reportSubmitted.set(true);
+        if (this.reportAlsoBlock()) this.isBlocked.set(true);
+      },
+      error: () => this.submittingReport.set(false)
+    });
+  }
+
   constructor() {
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id') || '';
@@ -421,6 +558,12 @@ export class UserProfilePageComponent {
           this.hostedTrips.set(trips.hosted as Trip[]);
           this.traveledCount.set(trips.traveledCount);
           this.loading.set(false);
+          if (this.auth.isAuthenticated() && this.auth.user()?.id !== profile.id) {
+            this.api.getMyBlockedUsers().subscribe({
+              next: (blocks) => this.isBlocked.set(blocks.some((b) => b.id === profile.id)),
+              error: () => {}
+            });
+          }
         },
         error: () => {
           this.profile.set(null);

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { Geolocation } from '@capacitor/geolocation';
 import { ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { ApiService } from '../services/api.service';
@@ -170,8 +171,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             <!-- ── About: plain section ── -->
             <div class="mp-section mp-divider about-card">
               <h3>About this trip</h3>
-              <p class="desc-text">{{ showFullDesc() ? trip()!.description : (trip()!.description.length > 280 ? (trip()!.description | slice:0:280) + '…' : trip()!.description) }}</p>
-              <button class="read-more-btn" *ngIf="!showFullDesc() && trip()!.description.length > 280" (click)="showFullDesc.set(true)">Read more</button>
+              <p class="desc-text">{{ showFullDesc() ? trip()!.description : ((trip()!.description?.length ?? 0) > 280 ? (trip()!.description | slice:0:280) + '…' : trip()!.description) }}</p>
+              <button class="read-more-btn" *ngIf="!showFullDesc() && (trip()!.description?.length ?? 0) > 280" (click)="showFullDesc.set(true)">Read more</button>
               <!-- Amenity / feature badges -->
               <div class="tag-badges-row" *ngIf="tripTagBadges().length > 0">
                 <div class="tag-badge" *ngFor="let badge of tripTagBadges()">
@@ -551,6 +552,11 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 </a>
               </div>
 
+              <!-- SOS (in-progress trips, participants only) -->
+              <div class="sos-block" *ngIf="trip()!.status === 'in_progress' && (currentUserRole() === 'host' || currentUserRole() === 'member')">
+                <button type="button" class="sos-btn" (click)="openSos()">🆘 Emergency SOS</button>
+              </div>
+
               <!-- Not logged in -->
               <ng-container *ngIf="trip()!.status === 'open' && !isFull() && !auth.isAuthenticated()">
                 <a class="bk-join-btn" routerLink="/auth">Join This Trip</a>
@@ -843,6 +849,28 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
         </div><!-- /col-side -->
 
       </div><!-- /page-body -->
+
+      <!-- SOS modal (top-level, outside col-side's sticky stacking context) -->
+      <div class="sos-overlay" *ngIf="showSosPanel()" (click)="closeSos()">
+        <div class="sos-panel" (click)="$event.stopPropagation()">
+          <ng-container *ngIf="!sosSent(); else sosSentTpl">
+            <h3>🆘 Emergency SOS</h3>
+            <p>If you're in immediate danger, call emergency services first.</p>
+            <a href="tel:112" class="sos-call-btn">📞 Call 112</a>
+            <button type="button" class="sos-alert-btn" [disabled]="sendingSos()" (click)="sendSos()">
+              {{ sendingSos() ? 'Alerting…' : 'Also alert CoRoute support' }}
+            </button>
+            <p class="sos-error" *ngIf="sosError()">Couldn't reach support right now — please retry, or call 112 above if this is urgent.</p>
+            <button type="button" class="sos-cancel-btn" (click)="closeSos()">Cancel</button>
+          </ng-container>
+          <ng-template #sosSentTpl>
+            <h3>Support has been alerted</h3>
+            <p>We've recorded your SOS with this trip's details{{ sosHasLocation() ? ' and your current location' : '' }}. If you're still in danger, call 112 now.</p>
+            <p class="sos-followup">If someone on this trip made you feel unsafe, you can block or report them from their profile once you're safe.</p>
+            <button type="button" class="sos-close-btn" (click)="closeSos()">Close</button>
+          </ng-template>
+        </div>
+      </div>
 
       <!-- Mobile sticky CTA -->
       <div class="sticky-bar" *ngIf="stickyCta() as cta">
@@ -1184,6 +1212,39 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-notice.approved-state strong { color:#0b5f4b; }
     .bk-notice.inprogress-member-state { background:#e8f0ff; border:1px solid #7b96ff; }
     .bk-notice.inprogress-member-state strong { color:#1269f3; }
+
+    .sos-block { display:flex; }
+    .sos-btn {
+      width:100%; padding:12px; border-radius:12px; border:1.5px solid #fecaca;
+      background:#fef2f2; color:#b91c1c; font-size:14px; font-weight:800; cursor:pointer;
+      transition:background .15s;
+    }
+    .sos-btn:hover { background:#fee2e2; }
+    .sos-overlay {
+      position:fixed; inset:0; background:rgba(15,23,42,.5); z-index:200;
+      display:flex; align-items:center; justify-content:center; padding:20px;
+    }
+    .sos-panel {
+      background:#fff; border-radius:20px; padding:28px; max-width:400px; width:100%;
+      box-shadow:0 20px 60px rgba(0,0,0,.25); display:grid; gap:12px; text-align:center;
+    }
+    .sos-panel h3 { margin:0; color:#b91c1c; }
+    .sos-panel p { margin:0; color:var(--body); font-size:13px; line-height:1.6; }
+    .sos-call-btn {
+      display:block; padding:14px; border-radius:12px; background:#b91c1c; color:#fff;
+      font-size:16px; font-weight:800; text-decoration:none;
+    }
+    .sos-alert-btn {
+      padding:12px; border-radius:12px; border:1.5px solid var(--line); background:#fff;
+      color:var(--ink); font-size:14px; font-weight:700; cursor:pointer;
+    }
+    .sos-alert-btn:disabled { opacity:.6; cursor:not-allowed; }
+    .sos-cancel-btn, .sos-close-btn {
+      padding:10px; border-radius:12px; border:none; background:transparent;
+      color:var(--body); font-size:13px; font-weight:700; cursor:pointer;
+    }
+    .sos-error { color:#b91c1c; }
+    .sos-followup { font-size:12px !important; color:#94a3b8 !important; }
     .bk-notice.completed-member-state { background:#f3eeff; border:1px solid #c4aef5; }
     .bk-notice.completed-member-state strong { color:#7c5cbf; }
     .bk-notice.cancelled-member-state { background:#fff0ee; border:1px solid #f5c5be; }
@@ -1462,6 +1523,53 @@ export class TripDetailPageComponent implements OnDestroy {
 
   readonly isSaved = signal(false);
   readonly heartAnimating = signal(false);
+
+  readonly showSosPanel = signal(false);
+  readonly sendingSos = signal(false);
+  readonly sosSent = signal(false);
+  readonly sosHasLocation = signal(false);
+  readonly sosError = signal(false);
+
+  openSos(): void {
+    this.sendingSos.set(false);
+    this.sosSent.set(false);
+    this.sosHasLocation.set(false);
+    this.sosError.set(false);
+    this.showSosPanel.set(true);
+  }
+
+  closeSos(): void {
+    this.showSosPanel.set(false);
+  }
+
+  async sendSos(): Promise<void> {
+    if (this.sendingSos()) return;
+    this.sendingSos.set(true);
+    const trip = this.trip();
+    if (!trip) { this.sendingSos.set(false); return; }
+
+    let latitude: number | undefined;
+    let longitude: number | undefined;
+    try {
+      const position = await Geolocation.getCurrentPosition({ timeout: 8000 });
+      latitude = position.coords.latitude;
+      longitude = position.coords.longitude;
+    } catch {
+      // No location permission or unavailable — SOS still sends without coordinates.
+    }
+
+    this.api.triggerSos(trip.id, latitude, longitude).subscribe({
+      next: () => {
+        this.sendingSos.set(false);
+        this.sosSent.set(true);
+        this.sosHasLocation.set(latitude !== undefined && longitude !== undefined);
+      },
+      error: () => {
+        this.sendingSos.set(false);
+        this.sosError.set(true);
+      }
+    });
+  }
 
   toggleSave() {
     const trip = this.trip();

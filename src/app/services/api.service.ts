@@ -196,4 +196,24 @@ export class ApiService {
   markConversationRead(conversationId: number | string): Observable<{ ok: boolean }> {
     return this.http.patch<{ ok: boolean }>(`${this.baseUrl}/conversations/${conversationId}/read`, {});
   }
+
+  blockUser(userId: number): Observable<{ blocked: boolean }> {
+    return this.http.post<{ blocked: boolean }>(`${this.baseUrl}/users/${userId}/block`, {});
+  }
+
+  unblockUser(userId: number): Observable<{ blocked: boolean }> {
+    return this.http.delete<{ blocked: boolean }>(`${this.baseUrl}/users/${userId}/block`);
+  }
+
+  getMyBlockedUsers(): Observable<{ id: number; name: string; blockedAt: string }[]> {
+    return this.http.get<{ id: number; name: string; blockedAt: string }[]>(`${this.baseUrl}/me/blocks`);
+  }
+
+  submitReport(payload: { reportedUserId?: number | null; tripId?: number | null; conversationId?: number | null; reason: string; details?: string; alsoBlock?: boolean }): Observable<{ id: number }> {
+    return this.http.post<{ id: number }>(`${this.baseUrl}/reports`, payload);
+  }
+
+  triggerSos(tripId: number | string, latitude?: number, longitude?: number): Observable<{ ok: boolean }> {
+    return this.http.post<{ ok: boolean }>(`${this.baseUrl}/trips/${tripId}/sos`, { latitude, longitude });
+  }
 }
