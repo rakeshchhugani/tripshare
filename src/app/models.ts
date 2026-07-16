@@ -176,6 +176,18 @@ export interface Conversation {
   unreadCount: number;
 }
 
+export interface TripChatSummary {
+  id: number;
+  title: string;
+  origin: string;
+  destination: string;
+  status: string;
+  lastMessage: string | null;
+  lastMessageAt: string | null;
+  lastSenderId: number | null;
+  lastSenderName: string | null;
+}
+
 export interface DirectMessage {
   id: number;
   conversationId: number;

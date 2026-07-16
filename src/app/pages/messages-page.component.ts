@@ -1,13 +1,24 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Conversation, DirectMessage } from '../models';
+import { Conversation, DirectMessage, TripChatSummary } from '../models';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { environment } from '../../environments/environment';
+
+interface InboxItem {
+  kind: 'dm' | 'trip';
+  id: number;
+  title: string;
+  subtitle: string | null;
+  preview: string;
+  lastMessageAt: string | null;
+  unreadCount: number;
+  routerLink: (string | number)[];
+}
 
 @Component({
   standalone: true,
@@ -22,26 +33,27 @@ import { environment } from '../../environments/environment';
       <div class="msg-shell" [class.has-active]="activeId() !== null">
         <!-- ── CONVERSATION LIST ── -->
         <div class="conv-list">
-          <div class="conv-empty" *ngIf="!loadingList() && conversations().length === 0">
+          <div class="conv-empty" *ngIf="!loadingList() && inboxItems().length === 0">
             <div class="empty-icon">💬</div>
             <h3>No conversations yet</h3>
             <p>Message a host from a trip page to start planning.</p>
             <a class="button primary small" routerLink="/discover">Browse trips</a>
           </div>
 
-          <a class="conv-item" *ngFor="let c of conversations()"
-             [class.active]="c.id === activeId()" [class.unread]="c.unreadCount > 0"
-             [routerLink]="['/messages', c.id]">
-            <img class="conv-av" [src]="c.otherUserName | dicebear" [alt]="c.otherUserName" />
+          <a class="conv-item" *ngFor="let item of inboxItems()"
+             [class.active]="item.kind === 'dm' && item.id === activeId()" [class.unread]="item.unreadCount > 0"
+             [routerLink]="item.routerLink">
+            <img class="conv-av" *ngIf="item.kind === 'dm'" [src]="item.title | dicebear" [alt]="item.title" />
+            <div class="conv-av trip-av" *ngIf="item.kind === 'trip'">🚗</div>
             <div class="conv-info">
               <div class="conv-top-row">
-                <strong>{{ c.otherUserName }}</strong>
-                <time>{{ relativeTime(c.lastMessageAt) }}</time>
+                <strong>{{ item.title }}</strong>
+                <time *ngIf="item.lastMessageAt">{{ relativeTime(item.lastMessageAt) }}</time>
               </div>
-              <span class="conv-trip" *ngIf="c.tripTitle">{{ c.tripTitle }}</span>
-              <p class="conv-preview">{{ c.lastMessage || 'Say hello 👋' }}</p>
+              <span class="conv-trip">{{ item.subtitle }}</span>
+              <p class="conv-preview">{{ item.preview }}</p>
             </div>
-            <span class="conv-unread-badge" *ngIf="c.unreadCount > 0">{{ c.unreadCount > 9 ? '9+' : c.unreadCount }}</span>
+            <span class="conv-unread-badge" *ngIf="item.unreadCount > 0">{{ item.unreadCount > 9 ? '9+' : item.unreadCount }}</span>
           </a>
         </div>
 
@@ -114,6 +126,7 @@ import { environment } from '../../environments/environment';
     .conv-item:hover { background:#f7f9fc; }
     .conv-item.active { background:#eef4ff; }
     .conv-av { width:42px; height:42px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+    .conv-av.trip-av { display:flex; align-items:center; justify-content:center; background:#eef4ff; font-size:18px; }
     .conv-info { min-width:0; flex:1; }
     .conv-top-row { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
     .conv-top-row strong { font-size:14px; }
@@ -177,6 +190,34 @@ export class MessagesPageComponent implements OnDestroy {
   readonly notifications = inject(NotificationService);
 
   readonly conversations = signal<Conversation[]>([]);
+  readonly tripChats = signal<TripChatSummary[]>([]);
+  readonly inboxItems = computed<InboxItem[]>(() => {
+    const dmItems: InboxItem[] = this.conversations().map((c) => ({
+      kind: 'dm',
+      id: c.id,
+      title: c.otherUserName,
+      subtitle: c.tripTitle,
+      preview: c.lastMessage || 'Say hello 👋',
+      lastMessageAt: c.lastMessageAt,
+      unreadCount: c.unreadCount,
+      routerLink: ['/messages', c.id]
+    }));
+    const tripItems: InboxItem[] = this.tripChats().map((t) => ({
+      kind: 'trip',
+      id: t.id,
+      title: t.title,
+      subtitle: `${t.origin} → ${t.destination}`,
+      preview: t.lastMessage ? `${t.lastSenderName}: ${t.lastMessage}` : 'No messages yet',
+      lastMessageAt: t.lastMessageAt,
+      unreadCount: 0,
+      routerLink: ['/trips', t.id, 'chat']
+    }));
+    return [...dmItems, ...tripItems].sort((a, b) => {
+      if (!a.lastMessageAt) return 1;
+      if (!b.lastMessageAt) return -1;
+      return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+    });
+  });
   readonly loadingList = signal(true);
   readonly activeId = signal<number | null>(null);
   readonly loadingThread = signal(false);
@@ -214,6 +255,10 @@ export class MessagesPageComponent implements OnDestroy {
     this.api.getConversations().subscribe({
       next: (list) => { this.conversations.set(list); this.loadingList.set(false); },
       error: () => this.loadingList.set(false)
+    });
+    this.api.getMyTripChats().subscribe({
+      next: (list) => this.tripChats.set(list),
+      error: () => {}
     });
   }
 

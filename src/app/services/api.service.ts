@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AppNotification, AuthResponse, ChatMessage, Conversation, DirectMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripExpense, User, UserReview } from '../models';
+import { AppNotification, AuthResponse, ChatMessage, Conversation, DirectMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
 import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -179,6 +179,10 @@ export class ApiService {
 
   getConversations(): Observable<Conversation[]> {
     return this.http.get<Conversation[]>(`${this.baseUrl}/conversations`);
+  }
+
+  getMyTripChats(): Observable<TripChatSummary[]> {
+    return this.http.get<TripChatSummary[]>(`${this.baseUrl}/me/trip-chats`);
   }
 
   startConversation(otherUserId: number, tripId?: number | null): Observable<{ id: number; userOneId: number; userTwoId: number; tripId: number | null }> {
