@@ -164,36 +164,58 @@ export function createApiRouter(service, sessions) {
     }
   });
 
-  router.get('/trips/:tripId/messages', async (req, res, next) => {
+  async function isTripParticipant(tripId, userId) {
+    const participantIds = await service.getTripParticipantUserIds(tripId);
+    return participantIds.map(Number).includes(Number(userId));
+  }
+
+  router.get('/trips/:tripId/messages', requireAuth, async (req, res, next) => {
     try {
+      if (!(await isTripParticipant(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
       res.json(await service.getTripMessages(req.params.tripId));
     } catch (error) {
       next(error);
     }
   });
 
-  router.get('/trips/:tripId/messages/stream', (req, res) => {
-    const { tripId } = req.params;
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
-      'X-Accel-Buffering': 'no'
-    });
-    res.flushHeaders();
+  router.get('/trips/:tripId/messages/stream', async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      const session = await sessions.resolve(req.query.token);
+      if (!session || !(await isTripParticipant(tripId, session.userId))) {
+        res.status(403).end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no'
+      });
+      res.flushHeaders();
 
-    if (!tripSseClients.has(tripId)) tripSseClients.set(tripId, new Set());
-    tripSseClients.get(tripId).add(res);
+      if (!tripSseClients.has(tripId)) tripSseClients.set(tripId, new Set());
+      tripSseClients.get(tripId).add(res);
 
-    const heartbeat = setInterval(() => res.write(':heartbeat\n\n'), 25000);
-    req.on('close', () => {
-      clearInterval(heartbeat);
-      tripSseClients.get(tripId)?.delete(res);
-    });
+      const heartbeat = setInterval(() => res.write(':heartbeat\n\n'), 25000);
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        tripSseClients.get(tripId)?.delete(res);
+      });
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.post('/trips/:tripId/messages', requireAuth, async (req, res, next) => {
     try {
+      if (!(await isTripParticipant(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
       const message = await service.createMessage(req.params.tripId, { ...req.body, senderId: req.auth.userId });
       const clients = tripSseClients.get(req.params.tripId);
       if (clients) {
