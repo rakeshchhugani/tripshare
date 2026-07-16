@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Conversation, DirectMessage, TripChatSummary } from '../models';
+import { ChatMessage, Conversation, DirectMessage, TripChatSummary } from '../models';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
@@ -30,7 +30,7 @@ interface InboxItem {
         <p>Direct conversations with hosts and travelers.</p>
       </div>
 
-      <div class="msg-shell" [class.has-active]="activeId() !== null">
+      <div class="msg-shell" [class.has-active]="activeKind() !== null">
         <!-- ── CONVERSATION LIST ── -->
         <div class="conv-list">
           <div class="conv-empty" *ngIf="!loadingList() && inboxItems().length === 0">
@@ -41,7 +41,7 @@ interface InboxItem {
           </div>
 
           <a class="conv-item" *ngFor="let item of inboxItems()"
-             [class.active]="item.kind === 'dm' && item.id === activeId()" [class.unread]="item.unreadCount > 0"
+             [class.active]="item.kind === activeKind() && item.id === activeId()" [class.unread]="item.unreadCount > 0"
              [routerLink]="item.routerLink">
             <img class="conv-av" *ngIf="item.kind === 'dm'" [src]="item.title | dicebear" [alt]="item.title" />
             <div class="conv-av trip-av" *ngIf="item.kind === 'trip'">🚗</div>
@@ -59,21 +59,21 @@ interface InboxItem {
 
         <!-- ── THREAD ── -->
         <div class="thread-panel">
-          <div class="thread-empty" *ngIf="activeId() === null">
+          <div class="thread-empty" *ngIf="activeKind() === null">
             <div class="empty-icon">✉️</div>
             <h3>Select a conversation</h3>
             <p>Pick a conversation from the list to view messages.</p>
           </div>
 
-          <div class="thread-empty" *ngIf="activeId() !== null && threadNotFound()">
+          <div class="thread-empty" *ngIf="activeKind() !== null && threadNotFound()">
             <div class="empty-icon">🔒</div>
             <h3>Conversation not found</h3>
             <p>This conversation doesn't exist or you don't have access to it.</p>
             <a class="button primary small" routerLink="/messages">Back to Messages</a>
           </div>
 
-          <ng-container *ngIf="activeId() !== null && !threadNotFound()">
-            <div class="thread-head">
+          <ng-container *ngIf="activeKind() !== null && !threadNotFound()">
+            <div class="thread-head" *ngIf="activeKind() === 'dm'">
               <a class="back-link" routerLink="/messages">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
               </a>
@@ -86,10 +86,22 @@ interface InboxItem {
               </div>
             </div>
 
+            <div class="thread-head" *ngIf="activeKind() === 'trip'">
+              <a class="back-link" routerLink="/messages">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              </a>
+              <div class="conv-av trip-av th-av">🚗</div>
+              <div class="th-info">
+                <a class="th-name" [routerLink]="['/trips', activeId()]">{{ activeTripChat()?.title }}</a>
+                <span class="th-trip">{{ activeTripChat()?.origin }} → {{ activeTripChat()?.destination }}</span>
+              </div>
+            </div>
+
             <div class="message-list" #messageList>
               <ng-container *ngFor="let message of messages; let i = index">
                 <div class="date-sep" *ngIf="showDateSeparator(i)">{{ dateSeparatorLabel(message.createdAt) }}</div>
                 <div class="bubble" [class.self]="message.senderId === auth.user()?.id" [class.pending]="message.id < 0">
+                  <strong class="bubble-sender" *ngIf="activeKind() === 'trip' && message.senderId !== auth.user()?.id">{{ message.senderName }}</strong>
                   <p>{{ message.message }}</p>
                   <span class="bubble-time">{{ message.createdAt | date:'h:mm a' }}</span>
                 </div>
@@ -145,6 +157,7 @@ interface InboxItem {
     .thread-head { display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line); }
     .back-link { display:none; color:var(--ink); }
     .th-av { width:38px; height:38px; border-radius:50%; object-fit:cover; }
+    .th-av.trip-av { width:38px; height:38px; font-size:16px; }
     .th-info { display:flex; flex-direction:column; min-width:0; }
     .th-name { font-weight:800; font-size:14.5px; color:var(--ink); text-decoration:none; }
     .th-name:hover { text-decoration:underline; }
@@ -157,6 +170,7 @@ interface InboxItem {
     .bubble.self { align-self:flex-end; color:#fff; background:var(--blue); border-radius:16px 16px 5px 16px; }
     .bubble.pending { opacity:.6; }
     .bubble p { margin:0; line-height:1.5; font-size:14px; }
+    .bubble-sender { display:block; font-size:11.5px; font-weight:800; opacity:.7; margin-bottom:2px; }
     .bubble-time { display:block; margin-top:4px; font-size:10px; opacity:.65; }
     .no-messages { margin:auto; color:var(--body); font-size:14px; text-align:center; }
 
@@ -210,7 +224,7 @@ export class MessagesPageComponent implements OnDestroy {
       preview: t.lastMessage ? `${t.lastSenderName}: ${t.lastMessage}` : 'No messages yet',
       lastMessageAt: t.lastMessageAt,
       unreadCount: 0,
-      routerLink: ['/trips', t.id, 'chat']
+      routerLink: ['/messages', 'trip', t.id]
     }));
     return [...dmItems, ...tripItems].sort((a, b) => {
       if (!a.lastMessageAt) return 1;
@@ -220,10 +234,11 @@ export class MessagesPageComponent implements OnDestroy {
   });
   readonly loadingList = signal(true);
   readonly activeId = signal<number | null>(null);
+  readonly activeKind = signal<'dm' | 'trip' | null>(null);
   readonly loadingThread = signal(false);
   readonly threadNotFound = signal(false);
   readonly connected = signal(false);
-  messages: DirectMessage[] = [];
+  messages: (ChatMessage | DirectMessage)[] = [];
   draft = '';
 
   private eventSource: EventSource | null = null;
@@ -232,15 +247,22 @@ export class MessagesPageComponent implements OnDestroy {
     this.loadConversations();
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
+      const tripId = params.get('tripId');
       this.eventSource?.close();
       this.eventSource = null;
       this.connected.set(false);
       this.messages = [];
       this.threadNotFound.set(false);
-      if (id) {
+      if (tripId) {
+        this.activeKind.set('trip');
+        this.activeId.set(Number(tripId));
+        this.openTripThread(Number(tripId));
+      } else if (id) {
+        this.activeKind.set('dm');
         this.activeId.set(Number(id));
         this.openThread(Number(id));
       } else {
+        this.activeKind.set(null);
         this.activeId.set(null);
       }
     });
@@ -248,6 +270,10 @@ export class MessagesPageComponent implements OnDestroy {
 
   activeConversation(): Conversation | undefined {
     return this.conversations().find((c) => c.id === this.activeId());
+  }
+
+  activeTripChat(): TripChatSummary | undefined {
+    return this.tripChats().find((t) => t.id === this.activeId());
   }
 
   private loadConversations(): void {
@@ -276,6 +302,51 @@ export class MessagesPageComponent implements OnDestroy {
         this.loadingThread.set(false);
         this.threadNotFound.set(true);
       }
+    });
+  }
+
+  private openTripThread(tripId: number): void {
+    this.loadingThread.set(true);
+    this.api.getMessages(String(tripId)).subscribe({
+      next: (list) => {
+        this.messages = list;
+        this.loadingThread.set(false);
+        this.connectTripSse(tripId);
+        requestAnimationFrame(() => this.scrollToBottom());
+      },
+      error: () => {
+        this.loadingThread.set(false);
+        this.threadNotFound.set(true);
+      }
+    });
+  }
+
+  private connectTripSse(tripId: number): void {
+    const url = `${environment.apiUrl}/trips/${tripId}/messages/stream`;
+    this.eventSource = new EventSource(url);
+
+    this.eventSource.addEventListener('open', () => {
+      this.connected.set(true);
+      this.cdr.detectChanges();
+    });
+
+    this.eventSource.addEventListener('message', (e: MessageEvent) => {
+      const msg: ChatMessage = JSON.parse(e.data);
+      const optimisticIdx = this.messages.findIndex(
+        (m) => m.id < 0 && m.senderId === msg.senderId && m.message === msg.message
+      );
+      if (optimisticIdx >= 0) {
+        this.messages = this.messages.map((m, i) => (i === optimisticIdx ? msg : m));
+      } else if (!this.messages.some((m) => m.id === msg.id)) {
+        this.messages = [...this.messages, msg];
+      }
+      this.cdr.detectChanges();
+      requestAnimationFrame(() => this.scrollToBottom());
+    });
+
+    this.eventSource.addEventListener('error', () => {
+      this.connected.set(false);
+      this.cdr.detectChanges();
     });
   }
 
@@ -364,24 +435,53 @@ export class MessagesPageComponent implements OnDestroy {
   send(): void {
     const text = this.draft.trim();
     const id = this.activeId();
-    if (!text || id === null) return;
+    const kind = this.activeKind();
+    if (!text || id === null || kind === null) return;
     this.draft = '';
 
     const user = this.auth.user()!;
     const tempId = -Date.now();
-    const optimistic: DirectMessage = {
+
+    if (kind === 'dm') {
+      const optimistic: DirectMessage = {
+        id: tempId,
+        conversationId: id,
+        senderId: user.id,
+        senderName: user.name,
+        message: text,
+        readAt: null,
+        createdAt: new Date().toISOString()
+      };
+      this.messages = [...this.messages, optimistic];
+      requestAnimationFrame(() => this.scrollToBottom());
+
+      this.api.sendDirectMessage(id, text).subscribe({
+        next: (confirmed) => {
+          if (this.messages.some((m) => m.id === tempId)) {
+            this.messages = this.messages.map((m) => (m.id === tempId ? confirmed : m));
+          }
+          this.loadConversations();
+        },
+        error: () => {
+          this.messages = this.messages.filter((m) => m.id !== tempId);
+          this.draft = text;
+        }
+      });
+      return;
+    }
+
+    const optimistic: ChatMessage = {
       id: tempId,
-      conversationId: id,
+      tripId: id,
       senderId: user.id,
       senderName: user.name,
       message: text,
-      readAt: null,
       createdAt: new Date().toISOString()
     };
     this.messages = [...this.messages, optimistic];
     requestAnimationFrame(() => this.scrollToBottom());
 
-    this.api.sendDirectMessage(id, text).subscribe({
+    this.api.sendMessage(String(id), { message: text }).subscribe({
       next: (confirmed) => {
         if (this.messages.some((m) => m.id === tempId)) {
           this.messages = this.messages.map((m) => (m.id === tempId ? confirmed : m));

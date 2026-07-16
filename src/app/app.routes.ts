@@ -26,6 +26,7 @@ export const routes: Routes = [
   { path: 'trips/:id/edit', component: EditTripPageComponent, canActivate: [hostGuard] },
   { path: 'my-trips', component: MyTripsPageComponent, canActivate: [authGuard] },
   { path: 'messages', component: MessagesPageComponent, canActivate: [authGuard] },
+  { path: 'messages/trip/:tripId', component: MessagesPageComponent, canActivate: [authGuard] },
   { path: 'messages/:id', component: MessagesPageComponent, canActivate: [authGuard] },
   { path: 'host/create', component: CreateTripPageComponent, canActivate: [hostGuard] },
   { path: 'host/dashboard', component: HostDashboardPageComponent, canActivate: [hostGuard] },
