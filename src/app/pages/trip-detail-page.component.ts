@@ -939,6 +939,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
     /* ── Page body ── */
     .page-body { display:grid; grid-template-columns:1fr 300px; gap:24px; align-items:start; padding-top:24px; padding-bottom:60px; }
+    .col-main, .col-side { min-width:0; }
 
     /* ── Main panel container ── */
     .main-panel { background:#fff; border-radius:20px; overflow:hidden; border:1px solid var(--line); box-shadow:0 4px 20px rgba(20,69,128,.08); }
