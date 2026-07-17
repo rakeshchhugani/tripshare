@@ -71,7 +71,8 @@ const STATUS_LABEL: Record<string, string> = {
     <ng-container *ngIf="!loading() && profile() as p">
 
       <!-- ── COVER + AVATAR ── -->
-      <div class="cover" [style.background]="coverGradient(p.name)">
+      <div class="cover" [style.backgroundImage]="'url(' + bannerImg() + ')'">
+        <div class="cover-tint"></div>
         <div class="container cover-inner">
           <button class="back-btn" type="button" (click)="goBack()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -146,23 +147,24 @@ const STATUS_LABEL: Record<string, string> = {
         <!-- ── STATS STRIP ── -->
         <div class="stats-strip">
           <div class="stat-item">
+            <div class="stat-icon si-orange">🚗</div>
             <strong>{{ hostedTrips().length }}</strong>
             <span>Trips hosted</span>
           </div>
-          <div class="stat-div"></div>
           <div class="stat-item">
+            <div class="stat-icon si-blue">🧳</div>
             <strong>{{ traveledCount() }}</strong>
             <span>Trips traveled</span>
           </div>
-          <div class="stat-div"></div>
           <div class="stat-item">
+            <div class="stat-icon si-purple">💬</div>
             <strong>{{ p.reviewCount }}</strong>
             <span>Reviews</span>
           </div>
-          <div class="stat-div" *ngIf="p.reviewCount > 0"></div>
           <div class="stat-item" *ngIf="p.reviewCount > 0">
+            <div class="stat-icon si-gold">⭐</div>
             <strong class="rating-val">{{ p.rating | number:'1.1-1' }}</strong>
-            <span class="stars-sm">{{ starDisplay(p.rating) }}</span>
+            <span>{{ starDisplay(p.rating) }}</span>
           </div>
         </div>
 
@@ -248,8 +250,9 @@ const STATUS_LABEL: Record<string, string> = {
   `,
   styles: [`
     /* ── COVER ── */
-    .cover { height: 140px; position: relative; }
-    .cover-inner { height: 100%; display: flex; align-items: flex-start; padding-top: 16px; }
+    .cover { height: 160px; position: relative; background-size: cover; background-position: center; }
+    .cover-tint { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.15), rgba(0,0,0,.4)); }
+    .cover-inner { position: relative; height: 100%; display: flex; align-items: flex-start; padding-top: 16px; }
     .back-btn {
       display: inline-flex; align-items: center; gap: 5px;
       padding: 8px 14px; border-radius: 999px;
@@ -332,11 +335,15 @@ const STATUS_LABEL: Record<string, string> = {
       background: #fff; border: 1px solid var(--line); border-radius: 16px;
       padding: 14px 20px; margin-bottom: 16px; flex-wrap: wrap; gap: 0;
     }
-    .stat-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 20px; }
+    .stat-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 20px; }
     .stat-item:first-child { padding-left: 0; }
+    .stat-icon { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; margin-bottom: 2px; }
+    .si-blue { background: #eef4ff; }
+    .si-orange { background: #fff3e0; }
+    .si-purple { background: #f3eeff; }
+    .si-gold { background: #fff8e1; }
     .stat-item strong { font-size: 20px; font-weight: 900; color: var(--ink); line-height: 1; }
     .stat-item span { font-size: 11px; color: var(--body); font-weight: 600; white-space: nowrap; }
-    .stat-div { width: 1px; background: var(--line); height: 32px; flex-shrink: 0; }
     .rating-val { color: #e5930a !important; }
     .stars-sm { color: #f5a623; font-size: 12px; letter-spacing: 1px; }
 
@@ -595,9 +602,8 @@ export class UserProfilePageComponent {
     return 'dur-chip dur-day';
   }
 
-  coverGradient(name: string): string {
-    const clr = avatarColor(name);
-    return `linear-gradient(135deg, ${clr} 0%, ${clr}cc 100%)`;
+  bannerImg(): string {
+    return 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1400&q=80';
   }
 
   getImg(trip: Trip): string { return tripImage(trip); }
