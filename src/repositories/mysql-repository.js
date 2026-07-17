@@ -275,10 +275,12 @@ export function createMysqlRepository(config) {
           t.category,
           t.description,
           t.meeting_point AS meetingPoint,
+          t.custom_image_url AS customImageUrl,
           u.id AS hostId,
           u.full_name AS hostName,
           u.rating AS hostRating,
-          u.is_verified AS hostVerified
+          u.is_verified AS hostVerified,
+          u.avatar_url AS hostAvatarUrl
         FROM trips t
         INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.status != 'draft'
@@ -291,7 +293,8 @@ export function createMysqlRepository(config) {
           id: row.hostId,
           name: row.hostName,
           rating: Number(row.hostRating),
-          verified: Boolean(row.hostVerified)
+          verified: Boolean(row.hostVerified),
+          avatarUrl: row.hostAvatarUrl || null
         }
       }));
     },
@@ -317,10 +320,12 @@ export function createMysqlRepository(config) {
           t.category,
           t.description,
           t.meeting_point AS meetingPoint,
+          t.custom_image_url AS customImageUrl,
           u.id AS hostId,
           u.full_name AS hostName,
           u.rating AS hostRating,
-          u.is_verified AS hostVerified
+          u.is_verified AS hostVerified,
+          u.avatar_url AS hostAvatarUrl
         FROM trips t
         INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.status = 'open'
@@ -333,7 +338,8 @@ export function createMysqlRepository(config) {
           id: row.hostId,
           name: row.hostName,
           rating: Number(row.hostRating),
-          verified: Boolean(row.hostVerified)
+          verified: Boolean(row.hostVerified),
+          avatarUrl: row.hostAvatarUrl || null
         }
       }));
     },
@@ -457,14 +463,14 @@ export function createMysqlRepository(config) {
         `SELECT t.id, t.title, t.origin, t.destination, t.departure_date AS departureDate, t.departure_time AS departureTime,
           t.end_date AS endDate, t.trip_type AS tripType, t.seats_total AS seatsTotal, t.seats_left AS seatsLeft, t.estimated_split AS estimatedSplit,
           t.vibe, t.travel_mode AS travelMode, t.status, t.gender_preference AS genderPreference,
-          t.category, t.description, t.meeting_point AS meetingPoint,
-          u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified
+          t.category, t.description, t.meeting_point AS meetingPoint, t.custom_image_url AS customImageUrl,
+          u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified, u.avatar_url AS hostAvatarUrl
         FROM trips t INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.host_user_id = ? ORDER BY t.departure_date, t.departure_time`,
         [hostId]
       );
-      const trips = hostRows.map((row) => ({ ...row, host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified) } }));
-      const [users] = await pool.query(`SELECT id, full_name AS name, email, city, gender, rating, is_verified AS verified FROM users WHERE id = ?`, [hostId]);
+      const trips = hostRows.map((row) => ({ ...row, host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified), avatarUrl: row.hostAvatarUrl || null } }));
+      const [users] = await pool.query(`SELECT id, full_name AS name, email, city, gender, rating, is_verified AS verified, avatar_url AS avatarUrl FROM users WHERE id = ?`, [hostId]);
       const allRequests = await Promise.all(trips.map((trip) => this.getTripRequests(trip.id)));
       const tripsWithRequests = trips.map((trip, i) => ({ ...trip, requests: allRequests[i] }));
       return {
@@ -485,6 +491,7 @@ export function createMysqlRepository(config) {
           tr.trip_id AS tripId,
           tr.traveler_user_id AS travelerId,
           u.full_name AS travelerName,
+          u.avatar_url AS travelerAvatarUrl,
           tr.intro,
           tr.pickup_preference AS pickupPreference,
           tr.status,
@@ -817,6 +824,7 @@ export function createMysqlRepository(config) {
           tm.trip_id AS tripId,
           tm.sender_user_id AS senderId,
           u.full_name AS senderName,
+          u.avatar_url AS senderAvatarUrl,
           tm.message,
           tm.created_at AS createdAt
         FROM trip_messages tm
@@ -957,6 +965,7 @@ export function createMysqlRepository(config) {
           u.full_name        AS name,
           u.rating,
           u.is_verified      AS verified,
+          u.avatar_url       AS avatarUrl,
           u.city,
           u.bio,
           u.created_at       AS memberSince,
@@ -972,7 +981,7 @@ export function createMysqlRepository(config) {
         LEFT JOIN reviews r
           ON r.reviewee_user_id = u.id
         WHERE u.rating >= 4.0 AND u.is_verified = 1
-        GROUP BY u.id, u.full_name, u.rating, u.is_verified, u.city, u.bio, u.created_at
+        GROUP BY u.id, u.full_name, u.rating, u.is_verified, u.avatar_url, u.city, u.bio, u.created_at
         HAVING tripsHosted >= 1
         ORDER BY u.rating DESC, reviewCount DESC
         LIMIT ?`,
@@ -983,6 +992,7 @@ export function createMysqlRepository(config) {
         name: r.name,
         rating: Number(r.rating),
         verified: Boolean(r.verified),
+        avatarUrl: r.avatarUrl || null,
         city: r.city || null,
         bio: r.bio || null,
         memberSince: r.memberSince ? String(r.memberSince).slice(0, 7) : null,
@@ -997,6 +1007,7 @@ export function createMysqlRepository(config) {
       const [rows] = await pool.query(
         `SELECT r.id, r.rating, r.comment,
                 ru.full_name AS reviewerName,
+                ru.avatar_url AS reviewerAvatarUrl,
                 t.destination
          FROM reviews r
          INNER JOIN users ru ON ru.id = r.reviewer_user_id
@@ -1012,7 +1023,7 @@ export function createMysqlRepository(config) {
     async getTripReviews(tripId) {
       const [rows] = await pool.query(
         `SELECT r.id, r.trip_id AS tripId, r.reviewer_user_id AS reviewerUserId,
-          ru.full_name AS reviewerName, r.reviewee_user_id AS revieweeUserId,
+          ru.full_name AS reviewerName, ru.avatar_url AS reviewerAvatarUrl, r.reviewee_user_id AS revieweeUserId,
           re.full_name AS revieweeName, r.rating, r.comment, r.created_at AS createdAt,
           (
             SELECT COUNT(DISTINCT t2.id)
@@ -1094,7 +1105,7 @@ export function createMysqlRepository(config) {
     async getUserReviews(userId) {
       const [rows] = await pool.query(
         `SELECT r.id, r.trip_id AS tripId, t.title AS tripTitle,
-          r.reviewer_user_id AS reviewerUserId, ru.full_name AS reviewerName,
+          r.reviewer_user_id AS reviewerUserId, ru.full_name AS reviewerName, ru.avatar_url AS reviewerAvatarUrl,
           r.rating, r.comment, r.created_at AS createdAt
          FROM reviews r
          INNER JOIN users ru ON ru.id = r.reviewer_user_id
@@ -1186,6 +1197,7 @@ export function createMysqlRepository(config) {
           t.category,
           t.description,
           t.meeting_point AS meetingPoint,
+          t.custom_image_url AS customImageUrl,
           u.id AS hostId,
           u.full_name AS hostName,
           u.rating AS hostRating,
@@ -1209,7 +1221,7 @@ export function createMysqlRepository(config) {
       const travelersByTrip = new Map();
       if (tripIds.length > 0) {
         const [travelerRows] = await pool.query(
-          `SELECT tr.trip_id AS tripId, u.full_name AS name
+          `SELECT tr.trip_id AS tripId, u.full_name AS name, u.avatar_url AS avatarUrl
            FROM trip_requests tr INNER JOIN users u ON u.id = tr.traveler_user_id
            WHERE tr.trip_id IN (?) AND tr.status = 'approved'
            ORDER BY tr.created_at`,
@@ -1217,7 +1229,7 @@ export function createMysqlRepository(config) {
         );
         for (const t of travelerRows) {
           if (!travelersByTrip.has(t.tripId)) travelersByTrip.set(t.tripId, []);
-          travelersByTrip.get(t.tripId).push(t.name);
+          travelersByTrip.get(t.tripId).push({ name: t.name, avatarUrl: t.avatarUrl || null });
         }
       }
       return rows.map((row) => ({
@@ -1225,7 +1237,7 @@ export function createMysqlRepository(config) {
         requestStatus: row.requestStatus,
         hasReviewed: Number(row.reviewCount) > 0,
         memberCount: Number(row.approvedTravelerCount) + 1,
-        travelerNames: travelersByTrip.get(row.id) || [],
+        travelers: travelersByTrip.get(row.id) || [],
         host: {
           id: row.hostId,
           name: row.hostName,
@@ -1243,7 +1255,7 @@ export function createMysqlRepository(config) {
            t.departure_date AS departureDate, t.departure_time AS departureTime, t.end_date AS endDate, t.trip_type AS tripType,
            t.seats_total AS seatsTotal, t.seats_left AS seatsLeft,
            t.estimated_split AS estimatedSplit, t.vibe, t.travel_mode AS travelMode,
-           t.status, t.category,
+           t.status, t.category, t.custom_image_url AS customImageUrl,
            u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified, u.avatar_url AS hostAvatarUrl
          FROM trips t INNER JOIN users u ON u.id = t.host_user_id
          WHERE t.host_user_id = ? AND t.status NOT IN ('draft','cancelled')
@@ -1273,7 +1285,7 @@ export function createMysqlRepository(config) {
           t.seats_total AS seatsTotal, t.seats_left AS seatsLeft,
           t.estimated_split AS estimatedSplit, t.vibe, t.travel_mode AS travelMode,
           t.status, t.gender_preference AS genderPreference, t.category,
-          t.description, t.meeting_point AS meetingPoint,
+          t.description, t.meeting_point AS meetingPoint, t.custom_image_url AS customImageUrl,
           u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified, u.avatar_url AS hostAvatarUrl,
           st.created_at AS savedAt
         FROM saved_trips st
@@ -1375,6 +1387,7 @@ export function createMysqlRepository(config) {
           c.id,
           CASE WHEN c.user_one_id = ? THEN c.user_two_id ELSE c.user_one_id END AS otherUserId,
           ou.full_name AS otherUserName,
+          ou.avatar_url AS otherUserAvatarUrl,
           ou.role AS otherUserRole,
           c.trip_id AS tripId,
           t.title AS tripTitle,
@@ -1403,7 +1416,8 @@ export function createMysqlRepository(config) {
           lm.message AS lastMessage,
           lm.created_at AS lastMessageAt,
           lm.sender_user_id AS lastSenderId,
-          su.full_name AS lastSenderName
+          su.full_name AS lastSenderName,
+          t.custom_image_url AS customImageUrl
         FROM trips t
         LEFT JOIN (
           SELECT tm1.trip_id, tm1.message, tm1.created_at, tm1.sender_user_id
@@ -1429,6 +1443,7 @@ export function createMysqlRepository(config) {
           dm.conversation_id AS conversationId,
           dm.sender_user_id AS senderId,
           u.full_name AS senderName,
+          u.avatar_url AS senderAvatarUrl,
           dm.message,
           dm.read_at AS readAt,
           dm.created_at AS createdAt
