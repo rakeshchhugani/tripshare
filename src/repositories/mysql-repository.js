@@ -808,7 +808,9 @@ export function createMysqlRepository(config) {
 
     async login(payload) {
       const [rows] = await pool.query(
-        `SELECT id, full_name AS name, email, phone, city, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified, password_hash AS passwordHash FROM users WHERE email = ? LIMIT 1`,
+        `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified,
+                languages, interests, vehicle_info AS vehicleInfo, created_at AS memberSince, password_hash AS passwordHash
+         FROM users WHERE email = ? LIMIT 1`,
         [payload.email]
       );
       const user = rows[0] || null;
@@ -816,7 +818,12 @@ export function createMysqlRepository(config) {
         return null;
       }
       delete user.passwordHash;
-      return normalizeUser(user);
+      return normalizeUser({
+        ...user,
+        languages: typeof user.languages === 'string' ? JSON.parse(user.languages) : (user.languages || null),
+        interests: typeof user.interests === 'string' ? JSON.parse(user.interests) : (user.interests || null),
+        memberSince: user.memberSince ? (user.memberSince instanceof Date ? user.memberSince : new Date(user.memberSince)).toISOString().slice(0, 10) : null
+      });
     },
 
     async register(payload) {
@@ -840,7 +847,7 @@ export function createMysqlRepository(config) {
     async getCurrentUser(userId) {
       const [rows] = await pool.query(
         `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified,
-                languages, interests, vehicle_info AS vehicleInfo, response_rate AS responseRate, response_time AS responseTime
+                languages, interests, vehicle_info AS vehicleInfo, response_rate AS responseRate, response_time AS responseTime, created_at AS memberSince
          FROM users WHERE id = ? LIMIT 1`,
         [userId]
       );
@@ -852,6 +859,7 @@ export function createMysqlRepository(config) {
         interests: typeof row.interests === 'string' ? JSON.parse(row.interests) : (row.interests || null),
         responseRate: row.responseRate != null ? Number(row.responseRate) : null,
         responseTime: row.responseTime || null,
+        memberSince: row.memberSince ? (row.memberSince instanceof Date ? row.memberSince : new Date(row.memberSince)).toISOString().slice(0, 10) : null
       });
     },
 
