@@ -9,6 +9,7 @@ import { HelpPageComponent } from './pages/help-page.component';
 import { HostDashboardPageComponent } from './pages/host-dashboard-page.component';
 import { LandingPageComponent } from './pages/landing-page.component';
 import { MessagesPageComponent } from './pages/messages-page.component';
+import { ProfileOverviewPageComponent } from './pages/profile-overview-page.component';
 import { MyTripsPageComponent } from './pages/my-trips-page.component';
 import { TripDetailPageComponent } from './pages/trip-detail-page.component';
 import { UserProfilePageComponent } from './pages/user-profile-page.component';
@@ -25,6 +26,7 @@ export const routes: Routes = [
   { path: 'trips/:id/chat', component: ChatPageComponent, canActivate: [authGuard] },
   { path: 'trips/:id/edit', component: EditTripPageComponent, canActivate: [hostGuard] },
   { path: 'my-trips', component: MyTripsPageComponent, canActivate: [authGuard] },
+  { path: 'me', component: ProfileOverviewPageComponent, canActivate: [authGuard] },
   { path: 'messages', component: MessagesPageComponent, canActivate: [authGuard] },
   { path: 'messages/trip/:tripId', component: MessagesPageComponent, canActivate: [authGuard] },
   { path: 'messages/:id', component: MessagesPageComponent, canActivate: [authGuard] },

@@ -45,7 +45,7 @@
       <a routerLink="/messages" routerLinkActive="active" *ngIf="auth.isAuthenticated()">Messages</a>
       <a routerLink="/host/create" routerLinkActive="active" *ngIf="auth.isHost()">Host a Trip</a>
       <a routerLink="/host/dashboard" routerLinkActive="active" *ngIf="auth.isHost()">Dashboard</a>
-      <a routerLink="/auth" routerLinkActive="active" *ngIf="auth.isAuthenticated()" (click)="closeDropdown()">Profile</a>
+      <a routerLink="/me" routerLinkActive="active" *ngIf="auth.isAuthenticated()" (click)="closeDropdown()">Profile</a>
     </nav>
 
     <!-- Right side: notif bell + messages always visible; rest hidden on mobile -->
@@ -122,7 +122,7 @@
               <span>{{ user.email }}</span>
             </div>
             <div class="dropdown-divider"></div>
-            <a routerLink="/auth" class="dropdown-item" (click)="closeDropdown()">
+            <a routerLink="/me" class="dropdown-item" (click)="closeDropdown()">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               Profile
             </a>
@@ -183,7 +183,7 @@
     </a>
 
     <!-- Logged in: Account | Guest: Sign In -->
-    <a *ngIf="auth.isAuthenticated()" routerLink="/auth" routerLinkActive="active" class="bnav-item">
+    <a *ngIf="auth.isAuthenticated()" routerLink="/me" routerLinkActive="active" class="bnav-item">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
       <span>Profile</span>
     </a>

@@ -55,7 +55,7 @@ const FAQS = [
       <!-- Quick links -->
       <div class="quick-links">
         <a class="qlink" routerLink="/discover">Browse trips</a>
-        <a class="qlink" routerLink="/auth">Your profile</a>
+        <a class="qlink" routerLink="/me">Your profile</a>
         <a class="qlink" routerLink="/host/create" *ngIf="auth.isHost()">Create a trip</a>
         <a class="qlink" routerLink="/host/dashboard" *ngIf="auth.isHost()">Host dashboard</a>
       </div>

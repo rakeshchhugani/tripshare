@@ -36,6 +36,7 @@ export interface User {
   languages?: string[] | null;
   interests?: string[] | null;
   vehicleInfo?: string | null;
+  memberSince?: string | null;
 }
 
 export interface AuthResponse {
