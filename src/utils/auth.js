@@ -27,6 +27,11 @@ export function createSessionStore() {
     },
     async revoke(token) {
       sessions.delete(token);
+    },
+    async revokeAll(userId) {
+      for (const [token, session] of sessions.entries()) {
+        if (session.userId === userId) sessions.delete(token);
+      }
     }
   };
 }
@@ -64,6 +69,9 @@ export function createDbSessionStore(pool) {
     },
     async revoke(token) {
       await pool.query('DELETE FROM sessions WHERE token = ?', [token]);
+    },
+    async revokeAll(userId) {
+      await pool.query('DELETE FROM sessions WHERE user_id = ?', [userId]);
     }
   };
 }

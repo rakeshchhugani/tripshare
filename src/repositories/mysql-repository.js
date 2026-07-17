@@ -74,6 +74,7 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE users ADD COLUMN languages JSON DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN interests JSON DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN vehicle_info VARCHAR(255) DEFAULT NULL`).catch(() => {});
+  pool.query(`ALTER TABLE users ADD COLUMN deleted_at TIMESTAMP NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_rate TINYINT UNSIGNED DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_time VARCHAR(20) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE trip_requests MODIFY COLUMN status ENUM('pending','approved','rejected','withdrawn','removed') NOT NULL DEFAULT 'pending'`).catch(() => {});
@@ -747,6 +748,25 @@ export function createMysqlRepository(config) {
       return this.getCurrentUser(userId);
     },
 
+    async deleteAccount(userId) {
+      const [[activeCount]] = await pool.query(
+        `SELECT COUNT(*) AS cnt FROM trips WHERE host_user_id = ? AND status IN ('open', 'in_progress')`,
+        [userId]
+      );
+      if (activeCount.cnt > 0) {
+        const err = new Error('You have active trips as a host. Cancel or complete them before deleting your account.');
+        err.code = 'ACTIVE_TRIPS';
+        throw err;
+      }
+      const anonymizedEmail = `deleted_user_${userId}_${Date.now()}@deleted.coroute.in`;
+      await pool.query(
+        `UPDATE users SET full_name = 'Deleted User', email = ?, phone = NULL, phone_verified = 0,
+          bio = NULL, languages = NULL, interests = NULL, vehicle_info = NULL, city = NULL, deleted_at = NOW()
+         WHERE id = ?`,
+        [anonymizedEmail, userId]
+      );
+    },
+
     async getTripExpenses(tripId) {
       const [rows] = await pool.query(
         `SELECT id, trip_id AS tripId, expense_type AS expenseType, amount, notes, created_at AS createdAt
@@ -809,15 +829,16 @@ export function createMysqlRepository(config) {
     async login(payload) {
       const [rows] = await pool.query(
         `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified,
-                languages, interests, vehicle_info AS vehicleInfo, created_at AS memberSince, password_hash AS passwordHash
+                languages, interests, vehicle_info AS vehicleInfo, created_at AS memberSince, deleted_at AS deletedAt, password_hash AS passwordHash
          FROM users WHERE email = ? LIMIT 1`,
         [payload.email]
       );
       const user = rows[0] || null;
-      if (!user || !verifyPassword(payload.password || '', user.passwordHash)) {
+      if (!user || !verifyPassword(payload.password || '', user.passwordHash) || user.deletedAt) {
         return null;
       }
       delete user.passwordHash;
+      delete user.deletedAt;
       return normalizeUser({
         ...user,
         languages: typeof user.languages === 'string' ? JSON.parse(user.languages) : (user.languages || null),

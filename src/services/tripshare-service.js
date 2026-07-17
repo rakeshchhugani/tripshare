@@ -250,6 +250,10 @@ export function createTripshareService(repository) {
       return repository.getMyTripChats(userId);
     },
 
+    deleteAccount(userId) {
+      return repository.deleteAccount(userId);
+    },
+
     getConversationMessages(conversationId) {
       return repository.getConversationMessages(conversationId);
     },

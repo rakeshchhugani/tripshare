@@ -381,6 +381,20 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  router.delete('/me', requireAuth, async (req, res, next) => {
+    try {
+      await service.deleteAccount(req.auth.userId);
+      await sessions.revokeAll(req.auth.userId);
+      res.json({ success: true });
+    } catch (error) {
+      if (error.code === 'ACTIVE_TRIPS') {
+        res.status(400).json({ message: error.message });
+        return;
+      }
+      next(error);
+    }
+  });
+
   router.patch('/requests/:requestId', requireAuth, async (req, res, next) => {
     try {
       const { status } = req.body;
