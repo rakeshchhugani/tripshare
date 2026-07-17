@@ -8,7 +8,7 @@ import { catchError } from 'rxjs/operators';
 import { Geolocation } from '@capacitor/geolocation';
 import { ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
-import { ApiService } from '../services/api.service';
+import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
@@ -102,10 +102,16 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                   <button class="hero-action-btn" type="button" aria-label="Share trip" (click)="shareTrip()">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                   </button>
+                  <button *ngIf="currentUserRole() === 'host'" class="hero-action-btn" type="button" aria-label="Change trip photo" [disabled]="tripImageUploading()" (click)="tripImageInput.click()">
+                    <span *ngIf="!tripImageUploading()">📷</span>
+                    <span *ngIf="tripImageUploading()" class="btn-spinner"></span>
+                  </button>
+                  <input #tripImageInput type="file" accept="image/*" style="display:none" (change)="onTripImageSelected($event)" />
                   <div class="copy-toast" *ngIf="copyToast()">Link copied!</div>
                 </div>
               </div>
               <div class="hero-bottom">
+                <span class="pending-photo-badge" *ngIf="trip()!.pendingImageUrl">📷 New trip photo pending review</span>
                 <h1 class="hero-title">{{ trip()!.title }}</h1>
                 <div class="hero-date-row">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -923,6 +929,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
     /* bottom */
     .hero-bottom { position:absolute; bottom:0; left:0; right:0; padding:20px 24px 24px; z-index:1; }
+    .pending-photo-badge { display:inline-block; margin-bottom:8px; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.92); color:#a07800; font-size:11px; font-weight:800; }
     .hero-title { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(20px,2.6vw,34px); line-height:1.1; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.4); }
     .hero-date-row { display:flex; align-items:center; gap:7px; margin-bottom:14px; color:rgba(255,255,255,.88); font-size:13px; font-weight:600; }
     .hero-date-row svg { flex-shrink:0; opacity:.85; }
@@ -1528,6 +1535,31 @@ export class TripDetailPageComponent implements OnDestroy {
 
   readonly isSaved = signal(false);
   readonly heartAnimating = signal(false);
+
+  readonly tripImageUploading = signal(false);
+
+  onTripImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const t = this.trip();
+    if (!file || !t) return;
+    if (file.size > 5 * 1024 * 1024) {
+      input.value = '';
+      return;
+    }
+    this.tripImageUploading.set(true);
+    this.api.uploadTripImage(t.id, file).subscribe({
+      next: ({ pendingImageUrl }) => {
+        this.tripImageUploading.set(false);
+        this.trip.set({ ...t, pendingImageUrl });
+        input.value = '';
+      },
+      error: () => {
+        this.tripImageUploading.set(false);
+        input.value = '';
+      }
+    });
+  }
 
   readonly showSosPanel = signal(false);
   readonly sendingSos = signal(false);
@@ -2200,6 +2232,7 @@ export class TripDetailPageComponent implements OnDestroy {
   }
 
   tripImage(trip: Trip): string {
+    if (trip.customImageUrl) return `${mediaBaseUrl}${trip.customImageUrl}`;
     return travelPhoto(trip.destination, trip.title ?? '', trip.category);
   }
 

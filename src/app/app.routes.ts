@@ -18,6 +18,8 @@ import { ResetPasswordPageComponent } from './pages/reset-password-page.componen
 import { VerifyEmailPageComponent } from './pages/verify-email-page.component';
 import { authGuard } from './guards/auth.guard';
 import { hostGuard } from './guards/host.guard';
+import { adminGuard } from './guards/admin.guard';
+import { AdminReviewsPageComponent } from './pages/admin-reviews-page.component';
 
 export const routes: Routes = [
   { path: '', component: LandingPageComponent },
@@ -39,5 +41,6 @@ export const routes: Routes = [
   { path: 'verify-email', component: VerifyEmailPageComponent },
   { path: 'help', component: HelpPageComponent },
   { path: 'users/:id', component: UserProfilePageComponent },
+  { path: 'admin/reviews', component: AdminReviewsPageComponent, canActivate: [adminGuard] },
   { path: '**', redirectTo: '' }
 ];

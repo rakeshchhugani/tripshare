@@ -7,6 +7,7 @@ import { catchError } from 'rxjs/operators';
 import { Trip, UserReview } from '../models';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { AvatarComponent } from '../components/avatar.component';
 
 const AVATAR_COLORS = ['#1269f3', '#0b5f4b', '#b0388a', '#e56c0a', '#7c3aed', '#047857'];
 
@@ -63,7 +64,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, AvatarComponent],
   template: `
     <section class="container section">
       <div class="loading-card" *ngIf="loading()">
@@ -76,8 +77,17 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
           <a class="button outline small edit-btn" routerLink="/auth">Edit profile</a>
         </div>
         <div class="header-row">
-          <div class="avatar" [style.background]="avatarBg(u.name)">{{ u.name[0] }}</div>
+          <div class="avatar-wrap">
+            <app-avatar class="avatar" [name]="u.name" [url]="u.pendingAvatarUrl || u.avatarUrl" [size]="88"></app-avatar>
+            <button type="button" class="camera-btn" (click)="avatarInput.click()" [disabled]="avatarUploading()" title="Change photo">
+              <span *ngIf="!avatarUploading()">📷</span>
+              <span *ngIf="avatarUploading()" class="btn-spinner"></span>
+            </button>
+            <input #avatarInput type="file" accept="image/*" style="display:none" (change)="onAvatarSelected($event)" />
+          </div>
           <div class="header-info">
+            <span class="pending-avatar-badge" *ngIf="u.pendingAvatarUrl">📷 New photo pending review</span>
+            <p class="avatar-error" *ngIf="avatarError()">{{ avatarError() }}</p>
             <div class="name-row">
               <h1>{{ u.name }}</h1>
               <span class="verified-chip" *ngIf="u.verified">
@@ -115,6 +125,37 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
                 {{ t.label }}
               </button>
             </nav>
+
+            <div class="side-card">
+              <div class="side-card-head">
+                <span>Profile completion</span>
+                <strong>{{ completionPercent() }}%</strong>
+              </div>
+              <div class="progress-track"><div class="progress-fill" [style.width.%]="completionPercent()"></div></div>
+              <ul class="checklist">
+                <li *ngFor="let c of completionItems()" [class.check-done]="c.done">
+                  <span class="check-dot">{{ c.done ? '✓' : '' }}</span>{{ c.label }}
+                </li>
+              </ul>
+            </div>
+
+            <div class="side-card">
+              <div class="side-card-head"><span>Quick actions</span></div>
+              <div class="quick-actions">
+                <a class="quick-action" routerLink="/auth">
+                  <span class="qa-icon">✏️</span> Edit profile
+                </a>
+                <a class="quick-action" routerLink="/forgot-password">
+                  <span class="qa-icon">🔒</span> Change password
+                </a>
+                <button type="button" class="quick-action" (click)="copyProfileLink()">
+                  <span class="qa-icon">🔗</span> {{ copyStatus() === 'copied' ? 'Link copied!' : 'Share profile' }}
+                </button>
+                <a class="quick-action" routerLink="/auth" *ngIf="(u.role === 'host' || u.role === 'both') && !u.vehicleInfo">
+                  <span class="qa-icon">🚗</span> Add vehicle
+                </a>
+              </div>
+            </div>
           </aside>
 
           <!-- ── MAIN CONTENT ── -->
@@ -142,6 +183,36 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
                   <div class="stat-icon si-gold">⭐</div>
                   <strong>{{ u.rating }}</strong>
                   <span>Avg rating</span>
+                </div>
+              </div>
+
+              <div class="card" *ngIf="joinedTrips().length + hostedTrips().length > 0">
+                <div class="card-head"><h2>Travel snapshot</h2></div>
+                <div class="snapshot-row">
+                  <div class="snap-item">
+                    <span class="snap-label">Favorite</span>
+                    <strong>{{ favoriteCategory() }}</strong>
+                  </div>
+                  <div class="snap-item">
+                    <span class="snap-label">Budget</span>
+                    <strong>{{ budgetLabel() }}</strong>
+                  </div>
+                  <div class="snap-item">
+                    <span class="snap-label">Road trips</span>
+                    <strong>{{ roadTripCount() }}</strong>
+                  </div>
+                  <div class="snap-item">
+                    <span class="snap-label">Total trips</span>
+                    <strong>{{ joinedTrips().length + hostedTrips().length }}</strong>
+                  </div>
+                  <div class="snap-item">
+                    <span class="snap-label">Destinations</span>
+                    <strong>{{ destinations().length }}</strong>
+                  </div>
+                  <div class="snap-item">
+                    <span class="snap-label">Avg rating</span>
+                    <strong>{{ u.rating }}</strong>
+                  </div>
                 </div>
               </div>
 
@@ -223,7 +294,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
 
               <div class="card" *ngIf="reviews().length > 0">
                 <div class="card-head">
-                  <h2>What people say</h2>
+                  <h2>What people say about {{ u.name.split(' ')[0] }}</h2>
                   <a (click)="setTab('trips')">View all</a>
                 </div>
                 <div class="review-list">
@@ -439,7 +510,14 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     }
     .edit-btn { background: rgba(255,255,255,.92); border-color: transparent; }
     .header-row { position: relative; padding: 0 4px 0 124px; margin-bottom: 20px; min-height: 44px; }
-    .avatar { position: absolute; top: -44px; left: 4px; width: 88px; height: 88px; border-radius: 50%; color: #fff; font-size: 34px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-transform: uppercase; flex-shrink: 0; border: 4px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+    .avatar-wrap { position: absolute; top: -44px; left: 4px; }
+    .avatar { display: block; width: 88px; height: 88px; font-size: 34px; border: 4px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+    .camera-btn { position: absolute; bottom: 2px; right: 2px; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 1.5px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.15); display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; }
+    .camera-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .pending-avatar-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #fff8e1; color: #a07800; font-size: 11px; font-weight: 800; margin-bottom: 6px; }
+    .avatar-error { margin: 0 0 6px; color: #b91c1c; font-size: 12px; font-weight: 600; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(0,0,0,.15); border-top-color: var(--blue); border-radius: 50%; animation: spin .6s linear infinite; }
     .header-info { padding-top: 10px; }
     .name-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .name-row h1 { margin: 0; font-size: 22px; font-weight: 900; color: var(--ink); }
@@ -461,6 +539,28 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     .tab-btn.tab-active { background: #eef4ff; color: var(--blue); }
     .tab-icon { display: flex; flex-shrink: 0; }
     .main-col { display: grid; gap: 20px; min-width: 0; }
+
+    /* Sidebar cards */
+    .side-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-top: 14px; }
+    .side-card-head { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 800; color: var(--ink); margin-bottom: 10px; }
+    .side-card-head strong { color: var(--blue); }
+    .progress-track { height: 6px; border-radius: 999px; background: #eef1f6; overflow: hidden; margin-bottom: 12px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #1269f3, #0b5f4b); border-radius: 999px; }
+    .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .checklist li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #94a3b8; }
+    .checklist li.check-done { color: var(--ink); font-weight: 600; }
+    .check-dot { width: 16px; height: 16px; border-radius: 50%; background: #eef1f6; color: transparent; font-size: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .check-done .check-dot { background: #0b5f4b; color: #fff; }
+    .quick-actions { display: grid; gap: 2px; }
+    .quick-action { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border: none; background: transparent; text-decoration: none; color: var(--ink); font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; font-family: inherit; }
+    .quick-action:hover { color: var(--blue); }
+    .qa-icon { font-size: 14px; }
+
+    /* Travel snapshot */
+    .snapshot-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+    .snap-item { display: flex; flex-direction: column; gap: 4px; text-align: center; }
+    .snap-label { font-size: 10.5px; color: var(--body); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+    .snap-item strong { font-size: 15px; font-weight: 800; color: var(--ink); text-transform: capitalize; }
 
     .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 20px 22px; }
     .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -566,15 +666,17 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     @media (max-width: 760px) {
       .two-col, .adventures-grid { grid-template-columns: 1fr; }
       .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .snapshot-row { grid-template-columns: repeat(3, 1fr); row-gap: 16px; }
       .banner { height: 140px; border-radius: 0; margin: 0 0 0; }
       .header-row { padding: 0 16px 0 100px; min-height: 34px; }
-      .avatar { width: 68px; height: 68px; top: -34px; left: 16px; font-size: 26px; }
+      .avatar-wrap { top: -34px; left: 16px; }
+      .avatar { width: 68px; height: 68px; font-size: 26px; }
       .layout { padding-left: 16px; padding-right: 16px; }
     }
     @media (min-width: 761px) {
       .container.section { padding-left: 0; padding-right: 0; }
       .header-row { padding-left: 140px; padding-right: 16px; }
-      .avatar { left: 16px; }
+      .avatar-wrap { left: 16px; }
       .layout { padding-left: 16px; padding-right: 16px; }
     }
   `]
@@ -609,6 +711,91 @@ export class ProfileOverviewPageComponent {
       .sort((a, b) => new Date(b.trip.departureDate).getTime() - new Date(a.trip.departureDate).getTime())
       .slice(0, 6);
   });
+
+  private readonly allTrips = computed(() => [...this.joinedTrips(), ...this.hostedTrips()]);
+
+  readonly favoriteCategory = computed(() => {
+    const counts = new Map<string, number>();
+    for (const t of this.allTrips()) {
+      if (!t.category) continue;
+      counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
+    }
+    if (counts.size === 0) return '—';
+    const [top] = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    return top[0].replace('_', ' ');
+  });
+
+  readonly budgetLabel = computed(() => {
+    const trips = this.allTrips();
+    if (trips.length === 0) return '—';
+    const avg = trips.reduce((sum, t) => sum + Number(t.estimatedSplit || 0), 0) / trips.length;
+    if (avg <= 2000) return 'Budget';
+    if (avg <= 5000) return 'Mid-range';
+    return 'Premium';
+  });
+
+  readonly roadTripCount = computed(() => this.allTrips().filter((t) => t.category === 'road_trip').length);
+
+  readonly completionItems = computed(() => {
+    const u = this.auth.user();
+    const items = [
+      { label: 'Add a bio', done: !!u?.bio },
+      { label: 'Verify phone number', done: !!u?.phoneVerified },
+      { label: 'Add languages', done: (u?.languages?.length ?? 0) > 0 },
+      { label: 'Add travel interests', done: (u?.interests?.length ?? 0) > 0 }
+    ];
+    if (u?.role === 'host' || u?.role === 'both') {
+      items.push({ label: 'Add vehicle details', done: !!u?.vehicleInfo });
+    }
+    return items;
+  });
+
+  readonly completionPercent = computed(() => {
+    const items = this.completionItems();
+    if (items.length === 0) return 100;
+    return Math.round((items.filter((i) => i.done).length / items.length) * 100);
+  });
+
+  readonly copyStatus = signal<'idle' | 'copied'>('idle');
+
+  copyProfileLink(): void {
+    const userId = this.auth.user()?.id;
+    if (!userId) return;
+    const url = `${location.origin}/users/${userId}`;
+    navigator.clipboard?.writeText(url).then(() => {
+      this.copyStatus.set('copied');
+      setTimeout(() => this.copyStatus.set('idle'), 2000);
+    });
+  }
+
+  readonly avatarUploading = signal(false);
+  readonly avatarError = signal('');
+
+  onAvatarSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      this.avatarError.set('Image must be under 5MB.');
+      input.value = '';
+      return;
+    }
+    this.avatarUploading.set(true);
+    this.avatarError.set('');
+    this.api.uploadAvatar(file).subscribe({
+      next: ({ pendingAvatarUrl }) => {
+        this.avatarUploading.set(false);
+        const current = this.auth.user();
+        if (current) this.auth.updateUser({ ...current, pendingAvatarUrl });
+        input.value = '';
+      },
+      error: (err) => {
+        this.avatarUploading.set(false);
+        this.avatarError.set(err?.error?.message || 'Failed to upload photo. Please try again.');
+        input.value = '';
+      }
+    });
+  }
 
   constructor() {
     const userId = this.auth.user()?.id;

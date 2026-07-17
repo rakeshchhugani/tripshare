@@ -1,8 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AppNotification, AuthResponse, ChatMessage, Conversation, DirectMessage, HostDashboard, JoinRequest, LandingData, PublicUser, Review, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
+import { AppNotification, AuthResponse, ChatMessage, Conversation, DirectMessage, HostDashboard, ImageReview, JoinRequest, LandingData, PublicUser, Review, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
 import { environment } from '../../environments/environment';
+
+export const mediaBaseUrl = environment.apiUrl.replace(/\/api$/, '');
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -89,8 +91,8 @@ export class ApiService {
     return this.http.patch<Trip>(`${this.baseUrl}/trips/${tripId}`, payload);
   }
 
-  getMyTrips(): Observable<(Trip & { requestStatus: string; requestId: number })[]> {
-    return this.http.get<(Trip & { requestStatus: string; requestId: number })[]>(`${this.baseUrl}/me/trips`);
+  getMyTrips(): Observable<(Trip & { requestStatus: string; requestId: number; hasReviewed: boolean; memberCount: number; travelerNames: string[] })[]> {
+    return this.http.get<(Trip & { requestStatus: string; requestId: number; hasReviewed: boolean; memberCount: number; travelerNames: string[] })[]>(`${this.baseUrl}/me/trips`);
   }
 
   getMyHostedTrips(): Observable<Trip[]> {
@@ -223,5 +225,33 @@ export class ApiService {
 
   triggerSos(tripId: number | string, latitude?: number, longitude?: number): Observable<{ ok: boolean }> {
     return this.http.post<{ ok: boolean }>(`${this.baseUrl}/trips/${tripId}/sos`, { latitude, longitude });
+  }
+
+  uploadTripImage(tripId: number | string, file: File): Observable<{ pendingImageUrl: string }> {
+    const form = new FormData();
+    form.append('image', file);
+    return this.http.post<{ pendingImageUrl: string }>(`${this.baseUrl}/trips/${tripId}/image`, form);
+  }
+
+  uploadAvatar(file: File): Observable<{ pendingAvatarUrl: string }> {
+    const form = new FormData();
+    form.append('avatar', file);
+    return this.http.post<{ pendingAvatarUrl: string }>(`${this.baseUrl}/me/avatar`, form);
+  }
+
+  removeAvatar(): Observable<{ success: boolean }> {
+    return this.http.delete<{ success: boolean }>(`${this.baseUrl}/me/avatar`);
+  }
+
+  getAdminReviews(): Observable<ImageReview[]> {
+    return this.http.get<ImageReview[]>(`${this.baseUrl}/admin/reviews`);
+  }
+
+  approveReview(id: number): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${this.baseUrl}/admin/reviews/${id}/approve`, {});
+  }
+
+  rejectReview(id: number, reason?: string): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${this.baseUrl}/admin/reviews/${id}/reject`, { reason });
   }
 }

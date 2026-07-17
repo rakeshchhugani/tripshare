@@ -4,13 +4,14 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { ProgressBarComponent } from './components/progress-bar.component';
+import { AvatarComponent } from './components/avatar.component';
 import { ApiService } from './services/api.service';
 import { AuthService } from './services/auth.service';
 import { NotificationService } from './services/notification.service';
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, ProgressBarComponent],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, ProgressBarComponent, AvatarComponent],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })

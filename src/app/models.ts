@@ -15,6 +15,7 @@ export interface Host {
   interests?: string[] | null;
   vehicleInfo?: string | null;
   memberSince?: string | null;
+  avatarUrl?: string | null;
 }
 
 export type UserRole = 'host' | 'traveler' | 'both';
@@ -37,6 +38,9 @@ export interface User {
   interests?: string[] | null;
   vehicleInfo?: string | null;
   memberSince?: string | null;
+  avatarUrl?: string | null;
+  pendingAvatarUrl?: string | null;
+  isAdmin?: boolean;
 }
 
 export interface AuthResponse {
@@ -84,6 +88,8 @@ export interface Trip {
   itinerary?: any[];
   requests?: JoinRequest[];
   messages?: ChatMessage[];
+  customImageUrl?: string | null;
+  pendingImageUrl?: string | null;
 }
 
 export interface JoinRequest {
@@ -229,6 +235,18 @@ export interface PublicUser {
   languages?: string[] | null;
   interests?: string[] | null;
   vehicleInfo?: string | null;
+  avatarUrl?: string | null;
+}
+
+export interface ImageReview {
+  id: number;
+  type: 'avatar' | 'trip';
+  targetId: number;
+  imageUrl: string;
+  createdAt: string;
+  submittedByUserId: number;
+  submittedByName: string;
+  submittedByEmail: string;
 }
 
 export interface UserReview {

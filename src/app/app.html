@@ -114,7 +114,7 @@
         <!-- Profile avatar + dropdown -->
         <div class="profile-menu" *ngIf="auth.user() as user">
           <button class="avatar-btn" type="button" (click)="toggleDropdown()">
-            <span class="avatar-circle">{{ user.name[0] | uppercase }}</span>
+            <app-avatar class="avatar-circle" [name]="user.name" [url]="user.avatarUrl" [size]="34"></app-avatar>
           </button>
           <div class="profile-dropdown" *ngIf="dropdownOpen()">
             <div class="dropdown-header">
@@ -129,6 +129,10 @@
             <a routerLink="/messages" class="dropdown-item" (click)="closeDropdown()">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h16v14H7l-3 3V4z"/></svg>
               Messages
+            </a>
+            <a *ngIf="user.isAdmin" routerLink="/admin/reviews" class="dropdown-item" (click)="closeDropdown()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
+              Photo Reviews
             </a>
             <div class="dropdown-divider"></div>
             <button class="dropdown-item dropdown-signout" type="button" (click)="logout()">

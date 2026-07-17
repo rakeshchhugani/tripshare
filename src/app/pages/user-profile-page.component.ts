@@ -8,6 +8,7 @@ import { catchError } from 'rxjs/operators';
 import { PublicUser, UserReview, Trip } from '../models';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { AvatarComponent } from '../components/avatar.component';
 
 const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#047857'];
 
@@ -51,7 +52,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, AvatarComponent],
   template: `
     <!-- Loading / error state -->
     <ng-container *ngIf="loading() || (!profile() && !loading())">
@@ -84,7 +85,7 @@ const STATUS_LABEL: Record<string, string> = {
       <div class="container">
         <!-- Avatar overlapping cover -->
         <div class="avatar-wrap">
-          <div class="avatar" [style.background]="avatarBg(p.name)">{{ p.name[0] }}</div>
+          <app-avatar class="avatar" [name]="p.name" [url]="p.avatarUrl" [size]="88"></app-avatar>
         </div>
 
         <!-- Name + badges — fully below cover -->
@@ -180,6 +181,25 @@ const STATUS_LABEL: Record<string, string> = {
         <p class="bio" *ngIf="p.bio">{{ p.bio }}</p>
         <p class="bio muted" *ngIf="!p.bio">No bio added yet.</p>
 
+        <!-- ── TRAVEL PREFERENCES ── -->
+        <div class="section-block" *ngIf="(p.languages ?? []).length > 0 || (p.interests ?? []).length > 0 || p.vehicleInfo">
+          <div class="sec-hd"><h2 class="sec-ttl">Travel preferences</h2></div>
+          <div class="pref-card">
+            <div class="pref-block" *ngIf="(p.languages ?? []).length > 0">
+              <span class="pref-label">Languages</span>
+              <div class="chip-row"><span class="chip" *ngFor="let l of p.languages">{{ l }}</span></div>
+            </div>
+            <div class="pref-block" *ngIf="(p.interests ?? []).length > 0">
+              <span class="pref-label">Interests</span>
+              <div class="chip-row"><span class="chip" *ngFor="let i of p.interests">{{ i }}</span></div>
+            </div>
+            <div class="pref-block" *ngIf="p.vehicleInfo">
+              <span class="pref-label">Vehicle</span>
+              <p class="vehicle-text">🚗 {{ p.vehicleInfo }}</p>
+            </div>
+          </div>
+        </div>
+
         <!-- ── HOSTED TRIPS ── -->
         <div class="section-block" *ngIf="hostedTrips().length > 0">
           <div class="sec-hd">
@@ -221,7 +241,7 @@ const STATUS_LABEL: Record<string, string> = {
         <!-- ── REVIEWS ── -->
         <div class="section-block">
           <div class="sec-hd">
-            <h2 class="sec-ttl">Reviews received</h2>
+            <h2 class="sec-ttl">What people say about {{ p.name.split(' ')[0] }}</h2>
             <span class="trip-cnt" *ngIf="reviews().length > 0">{{ reviews().length }}</span>
           </div>
 
@@ -265,10 +285,8 @@ const STATUS_LABEL: Record<string, string> = {
     /* ── AVATAR + NAME ── */
     .avatar-wrap { margin-top: -44px; margin-bottom: 12px; position: relative; z-index: 1; }
     .avatar {
-      width: 88px; height: 88px; border-radius: 50%;
-      font-size: 34px; font-weight: 800; color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      text-transform: uppercase; border: 4px solid #fff;
+      display: block; width: 88px; height: 88px;
+      font-size: 34px; border: 4px solid #fff;
       box-shadow: 0 4px 16px rgba(0,0,0,.15);
     }
     .name-block { margin-bottom: 14px; }
@@ -352,6 +370,14 @@ const STATUS_LABEL: Record<string, string> = {
     .meta-item { font-size: 13px; color: var(--body); display: flex; align-items: center; gap: 4px; }
     .bio { margin: 0 0 20px; font-size: 14px; color: var(--body); line-height: 1.6; max-width: 640px; }
     .bio.muted { color: #bbb; font-style: italic; }
+
+    /* ── TRAVEL PREFERENCES ── */
+    .pref-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: grid; gap: 14px; }
+    .pref-block { display: grid; gap: 8px; }
+    .pref-label { font-size: 11px; font-weight: 800; color: var(--body); text-transform: uppercase; letter-spacing: .04em; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { padding: 5px 12px; border-radius: 999px; background: #f4f7fb; color: var(--ink); font-size: 12.5px; font-weight: 700; }
+    .vehicle-text { margin: 0; font-size: 13.5px; color: var(--ink); font-weight: 600; }
 
     /* ── SECTION BLOCK ── */
     .section-block { margin-bottom: 28px; }
