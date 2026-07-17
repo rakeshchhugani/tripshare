@@ -73,6 +73,7 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE trips ADD COLUMN tags JSON DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN languages JSON DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN interests JSON DEFAULT NULL`).catch(() => {});
+  pool.query(`ALTER TABLE users ADD COLUMN vehicle_info VARCHAR(255) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_rate TINYINT UNSIGNED DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_time VARCHAR(20) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE trip_requests MODIFY COLUMN status ENUM('pending','approved','rejected','withdrawn','removed') NOT NULL DEFAULT 'pending'`).catch(() => {});
@@ -352,6 +353,7 @@ export function createMysqlRepository(config) {
           u.bio AS hostBio,
           u.languages AS hostLanguages,
           u.interests AS hostInterests,
+          u.vehicle_info AS hostVehicleInfo,
           u.response_rate AS hostResponseRate,
           u.response_time AS hostResponseTime,
           u.created_at AS hostMemberSince,
@@ -383,6 +385,7 @@ export function createMysqlRepository(config) {
           tripsCompleted: Number(row.hostTripsCompleted),
           languages: typeof row.hostLanguages === 'string' ? JSON.parse(row.hostLanguages) : (row.hostLanguages || null),
           interests: typeof row.hostInterests === 'string' ? JSON.parse(row.hostInterests) : (row.hostInterests || null),
+          vehicleInfo: row.hostVehicleInfo || null,
           responseRate: row.hostResponseRate != null ? Number(row.hostResponseRate) : null,
           responseTime: row.hostResponseTime || null,
           memberSince: row.hostMemberSince ? (row.hostMemberSince instanceof Date ? row.hostMemberSince : new Date(row.hostMemberSince)).toISOString().slice(0, 10) : null
@@ -731,6 +734,7 @@ export function createMysqlRepository(config) {
       if (payload.role) { fields.push('role = ?'); values.push(payload.role); }
       if (payload.languages !== undefined) { fields.push('languages = ?'); values.push(JSON.stringify(payload.languages)); }
       if (payload.interests !== undefined) { fields.push('interests = ?'); values.push(JSON.stringify(payload.interests)); }
+      if (payload.vehicleInfo !== undefined) { fields.push('vehicle_info = ?'); values.push(payload.vehicleInfo || null); }
       if (payload.responseRate !== undefined) { fields.push('response_rate = ?'); values.push(payload.responseRate); }
       if (payload.responseTime !== undefined) { fields.push('response_time = ?'); values.push(payload.responseTime); }
       if (payload.gender !== undefined) {
@@ -836,7 +840,7 @@ export function createMysqlRepository(config) {
     async getCurrentUser(userId) {
       const [rows] = await pool.query(
         `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified,
-                languages, interests, response_rate AS responseRate, response_time AS responseTime
+                languages, interests, vehicle_info AS vehicleInfo, response_rate AS responseRate, response_time AS responseTime
          FROM users WHERE id = ? LIMIT 1`,
         [userId]
       );
@@ -1020,13 +1024,21 @@ export function createMysqlRepository(config) {
     async getUserById(userId) {
       const [rows] = await pool.query(
         `SELECT u.id, u.full_name AS name, u.city, u.role, u.gender, u.rating, u.is_verified AS verified, u.bio,
+          u.languages, u.interests, u.vehicle_info AS vehicleInfo,
           (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS reviewCount
          FROM users u WHERE u.id = ? LIMIT 1`,
         [userId]
       );
       if (!rows[0]) return null;
       const row = rows[0];
-      return { ...row, rating: Number(row.rating), verified: Boolean(row.verified), reviewCount: Number(row.reviewCount) };
+      return {
+        ...row,
+        rating: Number(row.rating),
+        verified: Boolean(row.verified),
+        reviewCount: Number(row.reviewCount),
+        languages: typeof row.languages === 'string' ? JSON.parse(row.languages) : (row.languages || null),
+        interests: typeof row.interests === 'string' ? JSON.parse(row.interests) : (row.interests || null)
+      };
     },
 
     async getUserReviews(userId) {
