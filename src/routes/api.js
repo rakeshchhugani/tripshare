@@ -1,8 +1,42 @@
 import { Router } from 'express';
-import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail, sendWelcomeEmail, sendPasswordChangedEmail, sendTripUpdatedEmail, sendReviewRequestEmail, sendTripReminderEmail, sendReportAlertEmail, sendSosAlertEmail } from '../utils/email.js';
+import multer from 'multer';
+import sharp from 'sharp';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail, sendWelcomeEmail, sendPasswordChangedEmail, sendTripUpdatedEmail, sendReviewRequestEmail, sendTripReminderEmail, sendReportAlertEmail, sendSosAlertEmail, sendImageReviewSubmittedEmail, sendImageReviewDecisionEmail } from '../utils/email.js';
 import { sendPushToTokens } from '../utils/push.js';
 import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
+
+const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      cb(new Error('Only JPEG, PNG, or WebP images are allowed'));
+      return;
+    }
+    cb(null, true);
+  }
+});
+
+async function saveResizedImage(buffer, subdir, idPrefix) {
+  const filename = `${idPrefix}-${Date.now()}.webp`;
+  const dir = path.join(UPLOADS_DIR, subdir);
+  await fs.mkdir(dir, { recursive: true });
+  await sharp(buffer).rotate().resize(400, 400, { fit: 'cover' }).webp({ quality: 85 }).toFile(path.join(dir, filename));
+  return `/uploads/${subdir}/${filename}`;
+}
+
+async function deleteUploadedFile(relativeUrl) {
+  if (!relativeUrl || !relativeUrl.startsWith('/uploads/')) return;
+  try {
+    await fs.unlink(path.join(UPLOADS_DIR, relativeUrl.replace('/uploads/', '')));
+  } catch {
+    // best-effort cleanup, ignore if already gone
+  }
+}
 
 async function pushToUsers(service, userIds, title, body, data = {}) {
   if (!userIds?.length) return;
@@ -66,6 +100,14 @@ export function createApiRouter(service, sessions) {
     }
   }
 
+  function requireAdmin(req, res, next) {
+    if (!env.adminUserId || req.auth.userId !== env.adminUserId) {
+      res.status(403).json({ message: 'Admin access required' });
+      return;
+    }
+    next();
+  }
+
   router.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
@@ -104,10 +146,55 @@ export function createApiRouter(service, sessions) {
         res.status(404).json({ message: 'Trip not found' });
         return;
       }
-      res.json(trip);
+      const pendingImage = await service.getPendingImageReviewForTarget('trip', trip.id);
+      res.json({ ...trip, pendingImageUrl: pendingImage?.imageUrl || null });
     } catch (error) {
       next(error);
     }
+  });
+
+  router.post('/trips/:tripId/image', requireAuth, (req, res, next) => {
+    upload.single('image')(req, res, async (err) => {
+      if (err) {
+        res.status(400).json({ message: err.message });
+        return;
+      }
+      try {
+        const trip = await service.getTripById(req.params.tripId);
+        if (!trip) {
+          res.status(404).json({ message: 'Trip not found' });
+          return;
+        }
+        if (trip.host.id !== req.auth.userId) {
+          res.status(403).json({ message: 'Only the host can update this trip\'s photo' });
+          return;
+        }
+        if (!req.file) {
+          res.status(400).json({ message: 'No image file provided' });
+          return;
+        }
+        let imageUrl;
+        try {
+          imageUrl = await saveResizedImage(req.file.buffer, 'trips', trip.id);
+        } catch {
+          res.status(400).json({ message: 'That file could not be processed as an image' });
+          return;
+        }
+        const reviewId = await service.createImageReview({
+          type: 'trip',
+          targetId: trip.id,
+          submittedByUserId: req.auth.userId,
+          imageUrl
+        });
+        res.json({ pendingImageUrl: imageUrl });
+        if (env.adminEmail) {
+          sendImageReviewSubmittedEmail(env.adminEmail, { id: reviewId, type: 'trip', submittedByName: trip.host.name })
+            .catch((e) => console.error('[email] sendImageReviewSubmittedEmail failed:', e?.message ?? e));
+        }
+      } catch (error) {
+        next(error);
+      }
+    });
   });
 
   router.get('/trips/:tripId/requests', async (req, res, next) => {
@@ -395,6 +482,101 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  router.post('/me/avatar', requireAuth, (req, res, next) => {
+    upload.single('avatar')(req, res, async (err) => {
+      if (err) {
+        res.status(400).json({ message: err.message });
+        return;
+      }
+      try {
+        if (!req.file) {
+          res.status(400).json({ message: 'No image file provided' });
+          return;
+        }
+        let imageUrl;
+        try {
+          imageUrl = await saveResizedImage(req.file.buffer, 'avatars', req.auth.userId);
+        } catch {
+          res.status(400).json({ message: 'That file could not be processed as an image' });
+          return;
+        }
+        const reviewId = await service.createImageReview({
+          type: 'avatar',
+          targetId: req.auth.userId,
+          submittedByUserId: req.auth.userId,
+          imageUrl
+        });
+        res.json({ pendingAvatarUrl: imageUrl });
+        if (env.adminEmail) {
+          const me = await service.getCurrentUser(req.auth.userId);
+          sendImageReviewSubmittedEmail(env.adminEmail, { id: reviewId, type: 'avatar', submittedByName: me?.name || 'A user' })
+            .catch((e) => console.error('[email] sendImageReviewSubmittedEmail failed:', e?.message ?? e));
+        }
+      } catch (error) {
+        next(error);
+      }
+    });
+  });
+
+  router.delete('/me/avatar', requireAuth, async (req, res, next) => {
+    try {
+      const pending = await service.getPendingImageReviewForTarget('avatar', req.auth.userId);
+      if (pending) {
+        await deleteUploadedFile(pending.imageUrl);
+      }
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/admin/reviews', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      res.json(await service.getPendingImageReviews());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/admin/reviews/:id/approve', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      const review = await service.approveImageReview(req.params.id, req.auth.userId);
+      if (!review) {
+        res.status(404).json({ message: 'Review not found or already decided' });
+        return;
+      }
+      res.json({ success: true });
+      service.getCurrentUser(review.submittedByUserId).then((user) => {
+        if (user?.email) {
+          sendImageReviewDecisionEmail(user.email, user.name, review.type, true)
+            .catch((e) => console.error('[email] sendImageReviewDecisionEmail failed:', e?.message ?? e));
+        }
+      }).catch(() => {});
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/admin/reviews/:id/reject', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      const review = await service.rejectImageReview(req.params.id, req.auth.userId, req.body?.reason);
+      if (!review) {
+        res.status(404).json({ message: 'Review not found or already decided' });
+        return;
+      }
+      await deleteUploadedFile(review.imageUrl);
+      res.json({ success: true });
+      service.getCurrentUser(review.submittedByUserId).then((user) => {
+        if (user?.email) {
+          sendImageReviewDecisionEmail(user.email, user.name, review.type, false, req.body?.reason)
+            .catch((e) => console.error('[email] sendImageReviewDecisionEmail failed:', e?.message ?? e));
+        }
+      }).catch(() => {});
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.patch('/requests/:requestId', requireAuth, async (req, res, next) => {
     try {
       const { status } = req.body;
@@ -593,7 +775,7 @@ export function createApiRouter(service, sessions) {
         return;
       }
       const token = await sessions.create(user.id);
-      res.json({ token, user });
+      res.json({ token, user: { ...user, isAdmin: !!env.adminUserId && user.id === env.adminUserId } });
     } catch (error) {
       next(error);
     }
@@ -632,7 +814,13 @@ export function createApiRouter(service, sessions) {
 
   router.get('/me', requireAuth, async (req, res, next) => {
     try {
-      res.json(await service.getCurrentUser(req.auth.userId));
+      const user = await service.getCurrentUser(req.auth.userId);
+      const pendingAvatar = await service.getPendingImageReviewForTarget('avatar', req.auth.userId);
+      res.json({
+        ...user,
+        isAdmin: !!env.adminUserId && req.auth.userId === env.adminUserId,
+        pendingAvatarUrl: pendingAvatar?.imageUrl || null
+      });
     } catch (error) {
       next(error);
     }

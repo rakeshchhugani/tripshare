@@ -75,6 +75,7 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE users ADD COLUMN interests JSON DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN vehicle_info VARCHAR(255) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN deleted_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_rate TINYINT UNSIGNED DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_time VARCHAR(20) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE trip_requests MODIFY COLUMN status ENUM('pending','approved','rejected','withdrawn','removed') NOT NULL DEFAULT 'pending'`).catch(() => {});
@@ -150,6 +151,23 @@ export function createMysqlRepository(config) {
   )`).catch(console.error);
 
   pool.query(`ALTER TABLE notifications ADD COLUMN conversation_id BIGINT NULL`).catch(() => {});
+
+  pool.query(`ALTER TABLE trips ADD COLUMN custom_image_url VARCHAR(500) DEFAULT NULL`).catch(() => {});
+
+  pool.query(`CREATE TABLE IF NOT EXISTS image_reviews (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    type VARCHAR(20) NOT NULL,
+    target_id INT NOT NULL,
+    submitted_by_user_id INT NOT NULL,
+    image_url VARCHAR(500) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    rejection_reason VARCHAR(255) NULL,
+    reviewed_by_user_id INT NULL,
+    reviewed_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ir_status (status),
+    INDEX idx_ir_target (type, target_id)
+  )`).catch(console.error);
 
   // Seed sample reviews for the landing page if the table is empty
   pool.query(`
@@ -345,9 +363,11 @@ export function createMysqlRepository(config) {
           t.rules,
           t.itinerary,
           t.tags,
+          t.custom_image_url AS customImageUrl,
           u.full_name AS hostName,
           u.rating AS hostRating,
           u.is_verified AS hostVerified,
+          u.avatar_url AS hostAvatarUrl,
           u.city AS hostCity,
           u.gender AS hostGender,
           u.role AS hostRole,
@@ -378,6 +398,7 @@ export function createMysqlRepository(config) {
           name: row.hostName,
           rating: Number(row.hostRating),
           verified: Boolean(row.hostVerified),
+          avatarUrl: row.hostAvatarUrl || null,
           reviewCount: Number(row.hostReviewCount),
           city: row.hostCity || null,
           gender: row.hostGender || null,
@@ -829,7 +850,7 @@ export function createMysqlRepository(config) {
     async login(payload) {
       const [rows] = await pool.query(
         `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified,
-                languages, interests, vehicle_info AS vehicleInfo, created_at AS memberSince, deleted_at AS deletedAt, password_hash AS passwordHash
+                languages, interests, vehicle_info AS vehicleInfo, avatar_url AS avatarUrl, created_at AS memberSince, deleted_at AS deletedAt, password_hash AS passwordHash
          FROM users WHERE email = ? LIMIT 1`,
         [payload.email]
       );
@@ -868,7 +889,7 @@ export function createMysqlRepository(config) {
     async getCurrentUser(userId) {
       const [rows] = await pool.query(
         `SELECT id, full_name AS name, email, phone, city, bio, role, gender, rating, is_verified AS verified, email_verified AS emailVerified, phone_verified AS phoneVerified,
-                languages, interests, vehicle_info AS vehicleInfo, response_rate AS responseRate, response_time AS responseTime, created_at AS memberSince
+                languages, interests, vehicle_info AS vehicleInfo, avatar_url AS avatarUrl, response_rate AS responseRate, response_time AS responseTime, created_at AS memberSince
          FROM users WHERE id = ? LIMIT 1`,
         [userId]
       );
@@ -1053,7 +1074,7 @@ export function createMysqlRepository(config) {
     async getUserById(userId) {
       const [rows] = await pool.query(
         `SELECT u.id, u.full_name AS name, u.city, u.role, u.gender, u.rating, u.is_verified AS verified, u.bio,
-          u.languages, u.interests, u.vehicle_info AS vehicleInfo,
+          u.languages, u.interests, u.vehicle_info AS vehicleInfo, u.avatar_url AS avatarUrl,
           (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS reviewCount
          FROM users u WHERE u.id = ? LIMIT 1`,
         [userId]
@@ -1169,25 +1190,49 @@ export function createMysqlRepository(config) {
           u.full_name AS hostName,
           u.rating AS hostRating,
           u.is_verified AS hostVerified,
+          u.avatar_url AS hostAvatarUrl,
+          (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS hostReviewCount,
+          (SELECT COUNT(*) FROM trip_requests WHERE trip_id = t.id AND status = 'approved') AS approvedTravelerCount,
           tr.id AS requestId,
           tr.status AS requestStatus,
           tr.created_at AS requestedAt,
-          tr.updated_at AS respondedAt
+          tr.updated_at AS respondedAt,
+          (SELECT COUNT(*) FROM reviews r WHERE r.trip_id = t.id AND r.reviewer_user_id = ?) AS reviewCount
         FROM trip_requests tr
         INNER JOIN trips t ON t.id = tr.trip_id
         INNER JOIN users u ON u.id = t.host_user_id
         WHERE tr.traveler_user_id = ?
         ORDER BY t.departure_date, t.departure_time`,
-        [userId]
+        [userId, userId]
       );
+      const tripIds = rows.map((row) => row.id);
+      const travelersByTrip = new Map();
+      if (tripIds.length > 0) {
+        const [travelerRows] = await pool.query(
+          `SELECT tr.trip_id AS tripId, u.full_name AS name
+           FROM trip_requests tr INNER JOIN users u ON u.id = tr.traveler_user_id
+           WHERE tr.trip_id IN (?) AND tr.status = 'approved'
+           ORDER BY tr.created_at`,
+          [tripIds]
+        );
+        for (const t of travelerRows) {
+          if (!travelersByTrip.has(t.tripId)) travelersByTrip.set(t.tripId, []);
+          travelersByTrip.get(t.tripId).push(t.name);
+        }
+      }
       return rows.map((row) => ({
         ...row,
         requestStatus: row.requestStatus,
+        hasReviewed: Number(row.reviewCount) > 0,
+        memberCount: Number(row.approvedTravelerCount) + 1,
+        travelerNames: travelersByTrip.get(row.id) || [],
         host: {
           id: row.hostId,
           name: row.hostName,
           rating: Number(row.hostRating),
-          verified: Boolean(row.hostVerified)
+          verified: Boolean(row.hostVerified),
+          avatarUrl: row.hostAvatarUrl || null,
+          reviewCount: Number(row.hostReviewCount)
         }
       }));
     },
@@ -1199,7 +1244,7 @@ export function createMysqlRepository(config) {
            t.seats_total AS seatsTotal, t.seats_left AS seatsLeft,
            t.estimated_split AS estimatedSplit, t.vibe, t.travel_mode AS travelMode,
            t.status, t.category,
-           u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified
+           u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified, u.avatar_url AS hostAvatarUrl
          FROM trips t INNER JOIN users u ON u.id = t.host_user_id
          WHERE t.host_user_id = ? AND t.status NOT IN ('draft','cancelled')
          ORDER BY t.departure_date DESC`,
@@ -1214,7 +1259,7 @@ export function createMysqlRepository(config) {
       return {
         hosted: hosted.map(row => ({
           ...row,
-          host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified) }
+          host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified), avatarUrl: row.hostAvatarUrl || null }
         })),
         traveledCount: Number(traveledCount)
       };
@@ -1229,7 +1274,7 @@ export function createMysqlRepository(config) {
           t.estimated_split AS estimatedSplit, t.vibe, t.travel_mode AS travelMode,
           t.status, t.gender_preference AS genderPreference, t.category,
           t.description, t.meeting_point AS meetingPoint,
-          u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified,
+          u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified, u.avatar_url AS hostAvatarUrl,
           st.created_at AS savedAt
         FROM saved_trips st
         INNER JOIN trips t ON t.id = st.trip_id
@@ -1240,7 +1285,7 @@ export function createMysqlRepository(config) {
       );
       return rows.map(row => ({
         ...row,
-        host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified) }
+        host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified), avatarUrl: row.hostAvatarUrl || null }
       }));
     },
 
@@ -1447,6 +1492,74 @@ export function createMysqlRepository(config) {
     async markPhoneVerified(userId, phone) {
       await pool.query('UPDATE users SET phone = ?, phone_verified = 1 WHERE id = ?', [phone, userId]);
       await pool.query('DELETE FROM phone_verification_sessions WHERE user_id = ?', [userId]);
+    },
+
+    async createImageReview({ type, targetId, submittedByUserId, imageUrl }) {
+      await pool.query(
+        `UPDATE image_reviews SET status = 'superseded' WHERE type = ? AND target_id = ? AND status = 'pending'`,
+        [type, targetId]
+      );
+      const [result] = await pool.query(
+        `INSERT INTO image_reviews (type, target_id, submitted_by_user_id, image_url) VALUES (?, ?, ?, ?)`,
+        [type, targetId, submittedByUserId, imageUrl]
+      );
+      return result.insertId;
+    },
+
+    async getPendingImageReviewForTarget(type, targetId) {
+      const [[row]] = await pool.query(
+        `SELECT id, image_url AS imageUrl, status, created_at AS createdAt
+         FROM image_reviews WHERE type = ? AND target_id = ? AND status = 'pending'
+         ORDER BY created_at DESC LIMIT 1`,
+        [type, targetId]
+      );
+      return row || null;
+    },
+
+    async getPendingImageReviews() {
+      const [rows] = await pool.query(
+        `SELECT ir.id, ir.type, ir.target_id AS targetId, ir.image_url AS imageUrl, ir.created_at AS createdAt,
+          u.id AS submittedByUserId, u.full_name AS submittedByName, u.email AS submittedByEmail
+         FROM image_reviews ir
+         INNER JOIN users u ON u.id = ir.submitted_by_user_id
+         WHERE ir.status = 'pending'
+         ORDER BY ir.created_at ASC`
+      );
+      return rows;
+    },
+
+    async getImageReviewById(id) {
+      const [[row]] = await pool.query(
+        `SELECT id, type, target_id AS targetId, submitted_by_user_id AS submittedByUserId, image_url AS imageUrl, status
+         FROM image_reviews WHERE id = ? LIMIT 1`,
+        [id]
+      );
+      return row || null;
+    },
+
+    async approveImageReview(id, adminUserId) {
+      const review = await this.getImageReviewById(id);
+      if (!review || review.status !== 'pending') return null;
+      await pool.query(
+        `UPDATE image_reviews SET status = 'approved', reviewed_by_user_id = ?, reviewed_at = NOW() WHERE id = ?`,
+        [adminUserId, id]
+      );
+      if (review.type === 'avatar') {
+        await pool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [review.imageUrl, review.targetId]);
+      } else if (review.type === 'trip') {
+        await pool.query('UPDATE trips SET custom_image_url = ? WHERE id = ?', [review.imageUrl, review.targetId]);
+      }
+      return review;
+    },
+
+    async rejectImageReview(id, adminUserId, reason) {
+      const review = await this.getImageReviewById(id);
+      if (!review || review.status !== 'pending') return null;
+      await pool.query(
+        `UPDATE image_reviews SET status = 'rejected', rejection_reason = ?, reviewed_by_user_id = ?, reviewed_at = NOW() WHERE id = ?`,
+        [reason || null, adminUserId, id]
+      );
+      return review;
     },
 
     pool,

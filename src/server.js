@@ -1,5 +1,7 @@
 import cors from 'cors';
 import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
 import { env } from './config/env.js';
 import { mockRepository } from './repositories/mock-repository.js';
 import { createMysqlRepository } from './repositories/mysql-repository.js';
@@ -30,6 +32,12 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json());
+
+const uploadsDir = path.join(process.cwd(), 'uploads');
+fs.mkdirSync(path.join(uploadsDir, 'avatars'), { recursive: true });
+fs.mkdirSync(path.join(uploadsDir, 'trips'), { recursive: true });
+app.use('/uploads', express.static(uploadsDir));
+
 app.use('/api', createApiRouter(service, sessions));
 app.use(errorHandler);
 

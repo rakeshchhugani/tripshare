@@ -277,5 +277,29 @@ export function createTripshareService(repository) {
     markPhoneVerified(userId, phone) {
       return repository.markPhoneVerified(userId, phone);
     },
+
+    createImageReview(payload) {
+      return repository.createImageReview(payload);
+    },
+
+    getPendingImageReviewForTarget(type, targetId) {
+      return repository.getPendingImageReviewForTarget(type, targetId);
+    },
+
+    getPendingImageReviews() {
+      return repository.getPendingImageReviews();
+    },
+
+    getImageReviewById(id) {
+      return repository.getImageReviewById(id);
+    },
+
+    approveImageReview(id, adminUserId) {
+      return repository.approveImageReview(id, adminUserId);
+    },
+
+    rejectImageReview(id, adminUserId, reason) {
+      return repository.rejectImageReview(id, adminUserId, reason);
+    },
   };
 }

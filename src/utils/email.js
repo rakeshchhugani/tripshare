@@ -317,6 +317,57 @@ export async function sendReportAlertEmail(adminEmail, report) {
   });
 }
 
+export async function sendImageReviewSubmittedEmail(adminEmail, review) {
+  const client = getClient();
+  const reviewUrl = `${env.appBaseUrl}/admin/reviews`;
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. Image review alert skipped (review #${review.id})`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: adminEmail,
+    subject: `New ${review.type} photo awaiting review`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">📷 New photo submitted for review</h2>
+        <p style="margin:0 0 8px;color:#475569;line-height:1.6;"><strong>Type:</strong> ${review.type}</p>
+        <p style="margin:0 0 8px;color:#475569;line-height:1.6;"><strong>Submitted by:</strong> ${review.submittedByName}</p>
+        <a href="${reviewUrl}"
+           style="display:inline-block;margin-top:16px;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          Review Now
+        </a>
+      </div>
+    `
+  });
+}
+
+export async function sendImageReviewDecisionEmail(toEmail, name, type, approved, reason) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] RESEND_API_KEY not set. Image review decision skipped for ${toEmail}`);
+    return;
+  }
+  const label = type === 'avatar' ? 'profile photo' : 'trip photo';
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: approved ? `Your ${label} was approved` : `Your ${label} wasn't approved`,
+    html: approved ? `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0b5f4b;">Your ${label} is live ✅</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">Hi ${name}, your new ${label} passed review and is now visible to other travelers.</p>
+      </div>
+    ` : `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#0f172a;">Your ${label} wasn't approved</h2>
+        <p style="margin:0 0 16px;color:#475569;line-height:1.6;">Hi ${name}, we weren't able to approve the ${label} you submitted.${reason ? ` Reason: <strong>${reason}</strong>.` : ''}</p>
+        <p style="margin:0;color:#475569;line-height:1.6;">Feel free to try uploading a different photo.</p>
+      </div>
+    `
+  });
+}
+
 export async function sendSosAlertEmail(adminEmail, sos) {
   const client = getClient();
   if (!client) {
