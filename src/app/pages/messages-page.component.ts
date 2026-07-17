@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, compute
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChatMessage, Conversation, DirectMessage, TripChatSummary } from '../models';
-import { ApiService } from '../services/api.service';
+import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
@@ -18,6 +18,7 @@ interface InboxItem {
   lastMessageAt: string | null;
   unreadCount: number;
   routerLink: (string | number)[];
+  avatarUrl?: string | null;
 }
 
 @Component({
@@ -43,7 +44,7 @@ interface InboxItem {
           <a class="conv-item" *ngFor="let item of inboxItems()"
              [class.active]="item.kind === activeKind() && item.id === activeId()" [class.unread]="item.unreadCount > 0"
              [routerLink]="item.routerLink">
-            <img class="conv-av" *ngIf="item.kind === 'dm'" [src]="item.title | dicebear" [alt]="item.title" />
+            <img class="conv-av" *ngIf="item.kind === 'dm'" [src]="avatarSrc(item.title, item.avatarUrl)" [alt]="item.title" />
             <div class="conv-av trip-av" *ngIf="item.kind === 'trip'">🚗</div>
             <div class="conv-info">
               <div class="conv-top-row">
@@ -77,7 +78,7 @@ interface InboxItem {
               <a class="back-link" routerLink="/messages">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
               </a>
-              <img class="th-av" [src]="(activeConversation()?.otherUserName ?? '') | dicebear" [alt]="activeConversation()?.otherUserName ?? ''" />
+              <img class="th-av" [src]="avatarSrc(activeConversation()?.otherUserName ?? '', activeConversation()?.otherUserAvatarUrl)" [alt]="activeConversation()?.otherUserName ?? ''" />
               <div class="th-info">
                 <a class="th-name" [routerLink]="['/users', activeConversation()?.otherUserId]">{{ activeConversation()?.otherUserName }}</a>
                 <a class="th-trip" *ngIf="activeConversation()?.tripTitle" [routerLink]="['/trips', activeConversation()?.tripId]">
@@ -214,7 +215,8 @@ export class MessagesPageComponent implements OnDestroy {
       preview: c.lastMessage || 'Say hello 👋',
       lastMessageAt: c.lastMessageAt,
       unreadCount: c.unreadCount,
-      routerLink: ['/messages', c.id]
+      routerLink: ['/messages', c.id],
+      avatarUrl: c.otherUserAvatarUrl
     }));
     const tripItems: InboxItem[] = this.tripChats().map((t) => ({
       kind: 'trip',
@@ -398,6 +400,13 @@ export class MessagesPageComponent implements OnDestroy {
   private scrollToBottom(): void {
     const el = this.messageListRef?.nativeElement;
     if (el) el.scrollTop = el.scrollHeight;
+  }
+
+  private readonly dicebear = new DicebearPipe();
+
+  avatarSrc(name: string, url?: string | null): string {
+    if (url) return `${mediaBaseUrl}${url}`;
+    return this.dicebear.transform(name);
   }
 
   relativeTime(iso: string): string {

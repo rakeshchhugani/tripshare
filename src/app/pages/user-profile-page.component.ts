@@ -6,7 +6,7 @@ import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PublicUser, UserReview, Trip } from '../models';
-import { ApiService } from '../services/api.service';
+import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { AvatarComponent } from '../components/avatar.component';
 
@@ -247,7 +247,7 @@ const STATUS_LABEL: Record<string, string> = {
 
           <div class="reviews-list" *ngIf="reviews().length > 0">
             <div class="review-row" *ngFor="let r of reviews()">
-              <div class="rev-av" [style.background]="avatarBg(r.reviewerName)">{{ r.reviewerName[0] }}</div>
+              <app-avatar class="rev-av" [name]="r.reviewerName" [url]="r.reviewerAvatarUrl" [size]="38"></app-avatar>
               <div class="rev-body">
                 <div class="rev-top">
                   <a class="rev-name" [routerLink]="['/users', r.reviewerUserId]">{{ r.reviewerName }}</a>
@@ -439,11 +439,7 @@ const STATUS_LABEL: Record<string, string> = {
       padding: 14px 16px; border-radius: 14px; background: var(--soft);
       border: 1px solid var(--line);
     }
-    .rev-av {
-      width: 38px; height: 38px; border-radius: 50%;
-      font-size: 15px; font-weight: 800; color: #fff;
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
+    .rev-av { display: block; width: 38px; height: 38px; font-size: 15px; flex-shrink: 0; }
     .rev-body { flex: 1; }
     .rev-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px; }
     .rev-name { font-weight: 700; font-size: 14px; color: var(--ink); text-decoration: none; }
@@ -632,7 +628,10 @@ export class UserProfilePageComponent {
     return 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1400&q=80';
   }
 
-  getImg(trip: Trip): string { return tripImage(trip); }
+  getImg(trip: Trip): string {
+    if (trip.customImageUrl) return `${mediaBaseUrl}${trip.customImageUrl}`;
+    return tripImage(trip);
+  }
 
   starDisplay(rating: number): string {
     const r = Math.round(rating);

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Trip, JoinRequest } from '../models';
-import { ApiService } from '../services/api.service';
+import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 
 const CATEGORIES = [
@@ -921,6 +921,7 @@ export class DiscoverPageComponent {
   safe(html: string): SafeHtml { return this.sanitizer.bypassSecurityTrustHtml(html); }
 
   tripImage(trip: Trip): string {
+    if (trip.customImageUrl) return `${mediaBaseUrl}${trip.customImageUrl}`;
     return travelPhoto(trip.destination, trip.title, 'w=800&h=500', trip.category);
   }
 

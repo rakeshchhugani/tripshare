@@ -91,8 +91,8 @@ export class ApiService {
     return this.http.patch<Trip>(`${this.baseUrl}/trips/${tripId}`, payload);
   }
 
-  getMyTrips(): Observable<(Trip & { requestStatus: string; requestId: number; hasReviewed: boolean; memberCount: number; travelerNames: string[] })[]> {
-    return this.http.get<(Trip & { requestStatus: string; requestId: number; hasReviewed: boolean; memberCount: number; travelerNames: string[] })[]>(`${this.baseUrl}/me/trips`);
+  getMyTrips(): Observable<(Trip & { requestStatus: string; requestId: number; hasReviewed: boolean; memberCount: number; travelers: { name: string; avatarUrl: string | null }[] })[]> {
+    return this.http.get<(Trip & { requestStatus: string; requestId: number; hasReviewed: boolean; memberCount: number; travelers: { name: string; avatarUrl: string | null }[] })[]>(`${this.baseUrl}/me/trips`);
   }
 
   getMyHostedTrips(): Observable<Trip[]> {

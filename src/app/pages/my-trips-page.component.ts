@@ -5,8 +5,9 @@ import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Trip } from '../models';
-import { ApiService } from '../services/api.service';
+import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { AvatarComponent } from '../components/avatar.component';
 
 const AVATAR_COLORS = ['#1269f3', '#0b5f4b', '#b0388a', '#e56c0a', '#7c3aed', '#047857'];
 
@@ -97,7 +98,7 @@ interface TravelerTrip extends Trip {
   respondedAt?: string;
   hasReviewed?: boolean;
   memberCount?: number;
-  travelerNames?: string[];
+  travelers?: { name: string; avatarUrl: string | null }[];
 }
 
 interface CompletedEntry {
@@ -114,7 +115,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, AvatarComponent],
   template: `
     <section class="container section">
       <div class="section-head">
@@ -255,7 +256,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <p class="trip-route" [innerHTML]="pinSvg + ' ' + trip.origin + ' → ' + trip.destination"></p>
                     <h3>{{ trip.title }}</h3>
                     <div class="host-row">
-                      <span class="host-av" [style.background]="hostAvatarColor(trip.host.name)">{{ trip.host.name[0] }}</span>
+                      <app-avatar class="host-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="20"></app-avatar>
                       <span class="host-name">{{ trip.host.name }}</span>
                       <span class="host-verified" *ngIf="trip.host.verified">✓</span>
                       <span class="host-rating">★ {{ trip.host.rating }}</span>
@@ -264,9 +265,9 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <div class="members-row" *ngIf="trip.memberCount">
                       <span class="tmeta" [innerHTML]="peopleSvg + ' ' + trip.memberCount + ' Member' + (trip.memberCount !== 1 ? 's' : '')"></span>
                       <span class="member-avatars">
-                        <span class="member-av" [style.background]="hostAvatarColor(trip.host.name)">{{ trip.host.name[0] }}</span>
-                        <span class="member-av" *ngFor="let n of (trip.travelerNames || []).slice(0, 3)" [style.background]="hostAvatarColor(n)">{{ n[0] }}</span>
-                        <span class="member-av member-av-more" *ngIf="(trip.travelerNames || []).length > 3">+{{ (trip.travelerNames || []).length - 3 }}</span>
+                        <app-avatar class="member-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="20"></app-avatar>
+                        <app-avatar class="member-av" *ngFor="let t of (trip.travelers || []).slice(0, 3)" [name]="t.name" [url]="t.avatarUrl" [size]="20"></app-avatar>
+                        <span class="member-av member-av-more" *ngIf="(trip.travelers || []).length > 3">+{{ (trip.travelers || []).length - 3 }}</span>
                       </span>
                     </div>
                     <div class="trip-metas">
@@ -521,7 +522,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <p class="trip-route" [innerHTML]="pinSvg + ' ' + trip.origin + ' → ' + trip.destination"></p>
                     <h3>{{ trip.title }}</h3>
                     <div class="host-row">
-                      <span class="host-av" [style.background]="hostAvatarColor(trip.host.name)">{{ trip.host.name[0] }}</span>
+                      <app-avatar class="host-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="20"></app-avatar>
                       <span class="host-name">Hosted by {{ trip.host.name }}</span>
                       <span class="host-rating">★ {{ trip.host.rating }}</span>
                     </div>
@@ -666,14 +667,14 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .trip-route { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; color:var(--body); margin:0 0 5px; }
     h3 { margin:0 0 8px; font-size:17px; font-weight:900; color:var(--ink); font-family:var(--font-display); }
     .host-row { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
-    .host-av { width:20px; height:20px; border-radius:50%; color:#fff; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; text-transform:uppercase; flex-shrink:0; }
+    .host-av { display:block; width:20px; height:20px; font-size:10px; flex-shrink:0; }
     .host-name { font-size:12.5px; font-weight:700; color:var(--ink); }
     .host-verified { color:#0b5f4b; font-weight:800; font-size:12px; }
     .host-rating { font-size:12px; font-weight:700; color:#e5930a; }
     .host-review-count { font-size:11.5px; color:var(--body); }
     .members-row { display:flex; align-items:center; gap:10px; margin-bottom:5px; flex-wrap:wrap; }
     .member-avatars { display:flex; }
-    .member-av { width:20px; height:20px; border-radius:50%; color:#fff; font-size:9.5px; font-weight:800; display:flex; align-items:center; justify-content:center; text-transform:uppercase; border:2px solid #fff; margin-left:-6px; flex-shrink:0; }
+    .member-av { display:block; width:20px; height:20px; font-size:9.5px; border:2px solid #fff; border-radius:50%; margin-left:-6px; flex-shrink:0; }
     .member-av:first-child { margin-left:0; }
     .member-av-more { background:#e5e9f0 !important; color:var(--body) !important; font-size:8.5px; }
     .trip-metas { display:flex; flex-direction:column; gap:5px; }
@@ -1163,6 +1164,7 @@ export class MyTripsPageComponent {
   }
 
   tripImage(trip: Trip): string {
+    if (trip.customImageUrl) return `${mediaBaseUrl}${trip.customImageUrl}`;
     return travelPhoto(trip.destination, trip.title ?? '', trip.category);
   }
 

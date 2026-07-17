@@ -97,6 +97,7 @@ export interface JoinRequest {
   tripId: number;
   travelerId: number;
   travelerName: string;
+  travelerAvatarUrl?: string | null;
   intro: string;
   pickupPreference: string;
   status: string;
@@ -126,6 +127,7 @@ export interface LandingReview {
   rating: number;
   comment: string;
   reviewerName: string;
+  reviewerAvatarUrl?: string | null;
   destination: string;
 }
 
@@ -134,6 +136,7 @@ export interface TopHost {
   name: string;
   rating: number;
   verified: boolean;
+  avatarUrl?: string | null;
   city: string | null;
   bio: string | null;
   memberSince: string | null;
@@ -179,6 +182,7 @@ export interface Conversation {
   id: number;
   otherUserId: number;
   otherUserName: string;
+  otherUserAvatarUrl?: string | null;
   otherUserRole: UserRole;
   tripId: number | null;
   tripTitle: string | null;
@@ -214,6 +218,7 @@ export interface Review {
   tripId: number;
   reviewerUserId: number;
   reviewerName: string;
+  reviewerAvatarUrl?: string | null;
   revieweeUserId: number;
   revieweeName: string;
   rating: number;
@@ -255,6 +260,7 @@ export interface UserReview {
   tripTitle: string;
   reviewerUserId: number;
   reviewerName: string;
+  reviewerAvatarUrl?: string | null;
   rating: number;
   comment?: string;
   createdAt: string;
@@ -268,6 +274,7 @@ export interface HostDashboard {
     city?: string;
     rating: number;
     verified: boolean;
+    avatarUrl?: string | null;
   } | null;
   stats: {
     tripsHosted: number;

@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Trip, UserReview } from '../models';
-import { ApiService } from '../services/api.service';
+import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { AvatarComponent } from '../components/avatar.component';
 
@@ -820,6 +820,7 @@ export class ProfileOverviewPageComponent {
   }
 
   getImg(trip: Trip): string {
+    if (trip.customImageUrl) return `${mediaBaseUrl}${trip.customImageUrl}`;
     return tripImage(trip);
   }
 

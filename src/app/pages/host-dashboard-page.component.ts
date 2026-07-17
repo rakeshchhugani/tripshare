@@ -3,7 +3,8 @@ import { Component, inject, signal, effect, OnDestroy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { HostDashboard, JoinRequest } from '../models';
-import { ApiService } from '../services/api.service';
+import { ApiService, mediaBaseUrl } from '../services/api.service';
+import { AvatarComponent } from '../components/avatar.component';
 import { AuthService } from '../services/auth.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
@@ -48,7 +49,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, ReadableTimePipe, DicebearPipe],
+  imports: [CommonModule, RouterLink, ReadableTimePipe, DicebearPipe, AvatarComponent],
   template: `
     <!-- ── LOADING ── -->
     <div class="container dash-section" *ngIf="loading()">
@@ -74,7 +75,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
       <!-- ── HEADER CARD ── -->
       <div class="dash-header">
         <div class="dh-left">
-          <img class="host-av" [src]="(dash.host?.name || 'Host') | dicebear" [alt]="dash.host?.name || 'Host'" />
+          <img class="host-av" [src]="avatarSrc(dash.host?.name || 'Host', dash.host?.avatarUrl)" [alt]="dash.host?.name || 'Host'" />
           <div class="host-info">
             <span class="dh-eyebrow">Host dashboard</span>
             <h1 class="dh-name">{{ dash.host?.name }}</h1>
@@ -144,7 +145,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
               {{ item.tripTitle }}
             </div>
             <div class="attn-body">
-              <span class="req-av" [style.background]="avColor(item.req.travelerName)">{{ item.req.travelerName[0] }}</span>
+              <app-avatar class="req-av" [name]="item.req.travelerName" [url]="item.req.travelerAvatarUrl" [size]="36"></app-avatar>
               <div class="attn-text">
                 <strong>{{ item.req.travelerName }}</strong>
                 <p>{{ item.req.intro }}</p>
@@ -261,7 +262,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
               </div>
               <div class="req-card" *ngFor="let req of approvedRequests(trip)">
                 <div class="req-left">
-                  <span class="req-av" [style.background]="avColor(req.travelerName)">{{ req.travelerName[0] }}</span>
+                  <app-avatar class="req-av" [name]="req.travelerName" [url]="req.travelerAvatarUrl" [size]="36"></app-avatar>
                   <div class="req-text">
                     <strong>{{ req.travelerName }}</strong>
                     <p *ngIf="req.pickupPreference">{{ req.pickupPreference }}</p>
@@ -470,7 +471,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
     .req-count-badge { background: #fef3c7; color: #92400e; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
     .req-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #f8fbff; border-radius: 14px; border: 1px solid var(--line); }
     .req-left { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; }
-    .req-av { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; }
+    .req-av { display: block; width: 36px; height: 36px; font-size: 13px; flex-shrink: 0; }
     .req-text strong { display: block; font-size: 13px; font-weight: 800; color: var(--ink); }
     .req-text p { margin: 3px 0 0; font-size: 12px; color: var(--body); line-height: 1.5; }
     .req-right { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
@@ -518,8 +519,18 @@ export class HostDashboardPageComponent implements OnDestroy {
   error     = signal('');
   showPast  = signal(false);
 
-  readonly tripImg = getTripImage;
+  tripImg(trip: { destination: string; title?: string; customImageUrl?: string | null }): string {
+    if (trip.customImageUrl) return `${mediaBaseUrl}${trip.customImageUrl}`;
+    return getTripImage(trip);
+  }
   readonly avColor = avatarColor;
+
+  private readonly dicebear = new DicebearPipe();
+
+  avatarSrc(name: string, url?: string | null): string {
+    if (url) return `${mediaBaseUrl}${url}`;
+    return this.dicebear.transform(name);
+  }
 
   constructor() {
     effect(() => {

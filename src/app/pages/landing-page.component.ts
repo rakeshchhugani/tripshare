@@ -2,7 +2,7 @@
 import { Component, computed, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ApiService } from '../services/api.service';
+import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { LandingData, LandingReview, TopHost, Trip, JoinRequest } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 
@@ -88,6 +88,7 @@ const FAQS = [
 ];
 
 function getTripImage(trip: Trip): string {
+  if (trip.customImageUrl) return `${mediaBaseUrl}${trip.customImageUrl}`;
   const t = `${trip.destination} ${trip.title ?? ''}`.toLowerCase();
   if (/goa|beach|coastal|alibaug|gokarna/.test(t))
     return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
@@ -322,7 +323,7 @@ function avatarColor(name: string): string {
 
             <!-- Host info overlay at bottom of image -->
             <div class="tc-host">
-              <img class="tc-host-av" [src]="trip.host.name | dicebear" [alt]="trip.host.name" />
+              <img class="tc-host-av" [src]="avatarSrc(trip.host.name, trip.host.avatarUrl)" [alt]="trip.host.name" />
               <div class="tc-host-info">
                 <span class="tc-host-name">{{ trip.host.name }}</span>
                 <span class="tc-host-meta">
@@ -369,7 +370,7 @@ function avatarColor(name: string): string {
 
           <!-- Dicebear photo area + rating badge -->
           <div class="th-photo">
-            <img class="th-dicebear" [src]="h.name | dicebear" [alt]="h.name" />
+            <img class="th-dicebear" [src]="avatarSrc(h.name, h.avatarUrl)" [alt]="h.name" />
             <div class="th-rating-badge">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               {{ h.rating | number:'1.1-1' }}/5
@@ -463,7 +464,7 @@ function avatarColor(name: string): string {
                 <div class="ap-footer">
                   <div class="ap-price">₹{{ t.estimatedSplit | number }} <span>/ person</span></div>
                   <div class="ap-host">
-                    <img class="ap-av" [src]="t.host.name | dicebear" [alt]="t.host.name" />
+                    <img class="ap-av" [src]="avatarSrc(t.host.name, t.host.avatarUrl)" [alt]="t.host.name" />
                     <div>
                       <span class="ap-hname">{{ t.host.name }}</span>
                       <span class="ap-rating">★ {{ t.host.rating | number:'1.1-1' }}{{ t.host.verified ? ' · Verified' : '' }}</span>
@@ -650,7 +651,7 @@ function avatarColor(name: string): string {
           </div>
           <p class="testi-quote">&ldquo;{{ t.quote }}&rdquo;</p>
           <div class="testi-author">
-            <img class="testi-av" [src]="t.name | dicebear" [alt]="t.name" />
+            <img class="testi-av" [src]="avatarSrc(t.name, t.avatarUrl)" [alt]="t.name" />
             <div>
               <strong>{{ t.name }}</strong>
               <span>Traveled to {{ t.destination }}</span>
@@ -1421,7 +1422,7 @@ export class LandingPageComponent {
       img: getDestinationImg(d.name),
     }))
   );
-  readonly testimonials = computed<{ name: string; destination: string; quote: string; rating: number }[]>(() => {
+  readonly testimonials = computed<{ name: string; destination: string; quote: string; rating: number; avatarUrl?: string | null }[]>(() => {
     const real = this.landing()?.reviews ?? [];
     if (real.length > 0) {
       return real.map(r => ({
@@ -1429,6 +1430,7 @@ export class LandingPageComponent {
         destination: r.destination,
         quote: r.comment,
         rating: r.rating,
+        avatarUrl: r.reviewerAvatarUrl,
       }));
     }
     return TESTIMONIALS.map(t => ({ ...t, rating: 5 }));
@@ -1514,6 +1516,13 @@ export class LandingPageComponent {
 
   getTripImg    = getTripImage;
   memberColor   = avatarColor;
+
+  private readonly dicebear = new DicebearPipe();
+
+  avatarSrc(name: string, url?: string | null): string {
+    if (url) return `${mediaBaseUrl}${url}`;
+    return this.dicebear.transform(name);
+  }
 
   toggleFaq(i: number): void {
     this.openFaq.set(this.openFaq() === i ? null : i);

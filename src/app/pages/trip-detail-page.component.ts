@@ -350,7 +350,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <!-- Host -->
                 <div class="member-item">
                   <div class="member-avatar-wrap">
-                    <img class="member-avatar" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
+                    <img class="member-avatar" [src]="avatarSrc(trip()!.host.name, trip()!.host.avatarUrl)" [alt]="trip()!.host.name" />
                   </div>
                   <div class="member-details">
                     <a class="member-name" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a>
@@ -365,7 +365,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <ng-container *ngFor="let member of approvedMembers()">
                   <div class="member-item">
                     <div class="member-avatar-wrap">
-                      <img class="member-avatar" [src]="member.travelerName | dicebear" [alt]="member.travelerName" />
+                      <img class="member-avatar" [src]="avatarSrc(member.travelerName, member.travelerAvatarUrl)" [alt]="member.travelerName" />
                       <span class="member-check-icon">
                         <svg width="9" height="9" viewBox="0 0 24 24" fill="#fff"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
                       </span>
@@ -465,7 +465,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               <div class="rv-list" *ngIf="hostReviews().length > 0">
                 <div class="rv-row" *ngFor="let r of hostReviews()">
                   <div class="rv-left">
-                    <img class="rv-avatar" [src]="r.reviewerName | dicebear" [alt]="r.reviewerName" />
+                    <img class="rv-avatar" [src]="avatarSrc(r.reviewerName, r.reviewerAvatarUrl)" [alt]="r.reviewerName" />
                     <div class="rv-person">
                       <a class="rv-name member-link" [routerLink]="['/users', r.reviewerUserId]">{{ r.reviewerName }}</a>
                       <span class="rv-trips-with" *ngIf="r.tripsWithHost">{{ r.tripsWithHost }} trip{{ r.tripsWithHost !== 1 ? 's' : '' }} with {{ trip()!.host.name.split(' ')[0] }}</span>
@@ -734,7 +734,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               </span>
             </div>
             <div class="hc2-avatar-wrap">
-              <img class="hc2-avatar" [src]="trip()!.host.name | dicebear" [alt]="trip()!.host.name" />
+              <img class="hc2-avatar" [src]="avatarSrc(trip()!.host.name, trip()!.host.avatarUrl)" [alt]="trip()!.host.name" />
               <span class="hc2-verified-dot" *ngIf="trip()!.host.verified">
                 <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
               </span>
@@ -2234,6 +2234,13 @@ export class TripDetailPageComponent implements OnDestroy {
   tripImage(trip: Trip): string {
     if (trip.customImageUrl) return `${mediaBaseUrl}${trip.customImageUrl}`;
     return travelPhoto(trip.destination, trip.title ?? '', trip.category);
+  }
+
+  private readonly dicebear = new DicebearPipe();
+
+  avatarSrc(name: string, url?: string | null): string {
+    if (url) return `${mediaBaseUrl}${url}`;
+    return this.dicebear.transform(name);
   }
 
   categoryLabel(cat: string): string {
