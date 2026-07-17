@@ -13,6 +13,7 @@ export interface Host {
   responseTime?: string | null;
   languages?: string[] | null;
   interests?: string[] | null;
+  vehicleInfo?: string | null;
   memberSince?: string | null;
 }
 
@@ -32,6 +33,9 @@ export interface User {
   emailVerified?: boolean;
   phoneVerified?: boolean;
   bio?: string;
+  languages?: string[] | null;
+  interests?: string[] | null;
+  vehicleInfo?: string | null;
 }
 
 export interface AuthResponse {
@@ -221,6 +225,9 @@ export interface PublicUser {
   verified: boolean;
   bio?: string;
   reviewCount: number;
+  languages?: string[] | null;
+  interests?: string[] | null;
+  vehicleInfo?: string | null;
 }
 
 export interface UserReview {

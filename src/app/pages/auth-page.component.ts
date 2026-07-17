@@ -145,12 +145,27 @@ import { AuthService } from '../services/auth.service';
             <label><span>City</span><input [(ngModel)]="form.city" name="city" /></label>
             <label><span>Bio</span><textarea [(ngModel)]="form.bio" name="bio" rows="3" placeholder="Tell hosts and travelers a bit about yourself"></textarea></label>
             <label>
+              <span>Languages</span>
+              <input [(ngModel)]="languagesInput" name="languages" placeholder="e.g. Hindi, English" />
+              <p class="field-hint">Comma-separated.</p>
+            </label>
+            <label>
+              <span>Interests</span>
+              <input [(ngModel)]="interestsInput" name="interests" placeholder="e.g. Road Trips, Hiking, Photography" />
+              <p class="field-hint">Comma-separated. Shown on your host profile.</p>
+            </label>
+            <label>
               <span>Role</span>
               <select [(ngModel)]="form.role" name="role">
                 <option value="traveler">Traveler — browse and join trips</option>
                 <option value="host">Host — create and manage trips</option>
                 <option value="both">Both — host trips and join others</option>
               </select>
+            </label>
+            <label *ngIf="form.role === 'host' || form.role === 'both'">
+              <span>Vehicle (optional)</span>
+              <input [(ngModel)]="form.vehicleInfo" name="vehicleInfo" placeholder="e.g. White Swift Dzire" />
+              <p class="field-hint">Shown to travelers considering your trips.</p>
             </label>
             <div class="field-block">
               <span class="field-label">I identify as</span>
@@ -821,8 +836,11 @@ export class AuthPageComponent {
     city: this.auth.user()?.city ?? '',
     bio: this.auth.user()?.bio ?? '',
     role: this.auth.user()?.role ?? 'traveler',
-    gender: this.auth.user()?.gender ?? ''
+    gender: this.auth.user()?.gender ?? '',
+    vehicleInfo: this.auth.user()?.vehicleInfo ?? ''
   };
+  languagesInput = (this.auth.user()?.languages ?? []).join(', ');
+  interestsInput = (this.auth.user()?.interests ?? []).join(', ');
 
   isPhoneVerified(): boolean {
     return !!this.auth.user()?.phoneVerified && this.phoneInput === this.auth.user()?.phone;
@@ -902,7 +920,12 @@ export class AuthPageComponent {
           const names = active.map((t: any) => `"${t.title}"`).join(', ');
           throw new Error(`You have ${active.length} active trip${active.length > 1 ? 's' : ''} as a host (${names}). Cancel or complete them before switching to Traveler role.`);
         }
-        return this.api.updateProfile(this.form);
+        const payload = {
+          ...this.form,
+          languages: this.languagesInput.split(',').map((s) => s.trim()).filter(Boolean),
+          interests: this.interestsInput.split(',').map((s) => s.trim()).filter(Boolean)
+        };
+        return this.api.updateProfile(payload);
       })
     ).subscribe({
       next: (user) => {
