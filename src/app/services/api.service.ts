@@ -77,6 +77,10 @@ export class ApiService {
     return this.http.patch<User>(`${this.baseUrl}/me`, payload);
   }
 
+  deleteAccount(): Observable<{ success: boolean }> {
+    return this.http.delete<{ success: boolean }>(`${this.baseUrl}/me`);
+  }
+
   updateTripStatus(tripId: number, status: string): Observable<Trip> {
     return this.http.patch<Trip>(`${this.baseUrl}/trips/${tripId}/status`, { status });
   }

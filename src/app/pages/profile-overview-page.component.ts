@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Trip, UserReview } from '../models';
@@ -48,9 +49,21 @@ interface AdventureCard {
   trip: Trip;
 }
 
+type TabId = 'overview' | 'personal' | 'verification' | 'preferences' | 'trips' | 'notifications' | 'account';
+
+const TABS: { id: TabId; label: string; icon: string }[] = [
+  { id: 'overview', label: 'Overview', icon: 'home' },
+  { id: 'personal', label: 'Personal Info', icon: 'user' },
+  { id: 'verification', label: 'Verification & Security', icon: 'shield' },
+  { id: 'preferences', label: 'Travel Preferences', icon: 'compass' },
+  { id: 'trips', label: 'Trips & Reviews', icon: 'bag' },
+  { id: 'notifications', label: 'Notifications', icon: 'bell' },
+  { id: 'account', label: 'Account Settings', icon: 'gear' }
+];
+
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <section class="container section">
       <div class="loading-card" *ngIf="loading()">
@@ -58,8 +71,11 @@ interface AdventureCard {
       </div>
 
       <ng-container *ngIf="!loading() && auth.user() as u">
-        <!-- ── HEADER ── -->
-        <div class="card header-card">
+        <!-- ── BANNER + AVATAR ── -->
+        <div class="banner">
+          <a class="button outline small edit-btn" routerLink="/auth">Edit profile</a>
+        </div>
+        <div class="header-row">
           <div class="avatar" [style.background]="avatarBg(u.name)">{{ u.name[0] }}</div>
           <div class="header-info">
             <div class="name-row">
@@ -73,172 +89,336 @@ interface AdventureCard {
               <span class="stars">{{ starDisplay(u.rating) }}</span>
               <span class="rating-num">{{ u.rating }}</span>
               <span class="dot" *ngIf="reviews().length">·</span>
-              <a *ngIf="reviews().length" [routerLink]="['/users', u.id]">{{ reviews().length }} review{{ reviews().length !== 1 ? 's' : '' }}</a>
+              <a *ngIf="reviews().length" (click)="setTab('trips')">{{ reviews().length }} review{{ reviews().length !== 1 ? 's' : '' }}</a>
               <span class="dot" *ngIf="u.city">·</span>
               <span *ngIf="u.city">{{ u.city }}</span>
               <span class="dot" *ngIf="u.memberSince">·</span>
               <span *ngIf="u.memberSince">Member since {{ u.memberSince | date:'MMM yyyy' }}</span>
             </div>
           </div>
-          <a class="button outline small edit-btn" routerLink="/auth">Edit profile</a>
         </div>
 
-        <!-- ── STATS ── -->
-        <div class="stats-row">
-          <div class="stat-tile">
-            <strong>{{ joinedTrips().length }}</strong>
-            <span>Trips joined</span>
-          </div>
-          <div class="stat-tile">
-            <strong>{{ hostedTrips().length }}</strong>
-            <span>Trips hosted</span>
-          </div>
-          <div class="stat-tile">
-            <strong>{{ destinations().length }}</strong>
-            <span>Destinations</span>
-          </div>
-          <div class="stat-tile">
-            <strong>{{ u.rating }}</strong>
-            <span>Avg rating</span>
-          </div>
-        </div>
+        <div class="layout">
+          <!-- ── SIDEBAR ── -->
+          <aside class="sidebar">
+            <nav class="tab-nav">
+              <button type="button" class="tab-btn" *ngFor="let t of tabs" [class.tab-active]="activeTab() === t.id" (click)="setTab(t.id)">
+                <span class="tab-icon" [ngSwitch]="t.icon">
+                  <svg *ngSwitchCase="'home'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                  <svg *ngSwitchCase="'user'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  <svg *ngSwitchCase="'shield'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <svg *ngSwitchCase="'compass'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                  <svg *ngSwitchCase="'bag'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                  <svg *ngSwitchCase="'bell'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <svg *ngSwitchCase="'gear'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </span>
+                {{ t.label }}
+              </button>
+            </nav>
+          </aside>
 
-        <!-- ── ABOUT + INTERESTS ── -->
-        <div class="two-col">
-          <div class="card">
-            <div class="card-head">
-              <h2>About me</h2>
-              <a routerLink="/auth">Edit</a>
-            </div>
-            <p class="bio-text" *ngIf="u.bio; else noBio">{{ u.bio }}</p>
-            <ng-template #noBio><p class="empty-hint">Add a bio so travelers know who you are.</p></ng-template>
-            <div class="lang-block" *ngIf="(u.languages ?? []).length > 0">
-              <span class="field-label">Languages</span>
-              <div class="chip-row">
-                <span class="chip" *ngFor="let l of u.languages">{{ l }}</span>
-              </div>
-            </div>
-          </div>
+          <!-- ── MAIN CONTENT ── -->
+          <div class="main-col">
 
-          <div class="card">
-            <div class="card-head">
-              <h2>Interests</h2>
-              <a routerLink="/auth">Edit</a>
-            </div>
-            <div class="chip-row" *ngIf="(u.interests ?? []).length > 0; else noInterests">
-              <span class="chip" *ngFor="let i of u.interests">{{ i }}</span>
-            </div>
-            <ng-template #noInterests><p class="empty-hint">Add interests so fellow travelers know your vibe.</p></ng-template>
-            <div class="lang-block" *ngIf="u.vehicleInfo">
-              <span class="field-label">Vehicle</span>
-              <p class="vehicle-text">🚗 {{ u.vehicleInfo }}</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── RECENT ADVENTURES + TRIPS HOSTED ── -->
-        <div class="two-col adventures-grid">
-          <div class="card">
-            <div class="card-head">
-              <h2>Recent adventures</h2>
-              <a routerLink="/my-trips">View all</a>
-            </div>
-            <div class="adv-grid" *ngIf="recentAdventures().length > 0; else noAdventures">
-              <a class="adv-card" *ngFor="let a of recentAdventures()" [routerLink]="['/trips', a.trip.id]">
-                <div class="adv-img" [style.backgroundImage]="'url(' + getImg(a.trip) + ')'">
-                  <span class="adv-badge" [class.adv-badge-hosted]="a.kind === 'hosted'">{{ a.kind === 'hosted' ? 'Hosted' : 'Joined' }}</span>
+            <!-- OVERVIEW -->
+            <ng-container *ngIf="activeTab() === 'overview'">
+              <div class="stats-row">
+                <div class="stat-tile">
+                  <div class="stat-icon si-blue">🧳</div>
+                  <strong>{{ joinedTrips().length }}</strong>
+                  <span>Trips joined</span>
                 </div>
-                <div class="adv-body">
-                  <strong>{{ a.trip.title }}</strong>
-                  <span class="adv-sub">{{ a.trip.departureDate | date:'MMM yyyy' }} · {{ tripBadgeFor(a.trip) }}</span>
+                <div class="stat-tile">
+                  <div class="stat-icon si-orange">🚗</div>
+                  <strong>{{ hostedTrips().length }}</strong>
+                  <span>Trips hosted</span>
                 </div>
-              </a>
-            </div>
-            <ng-template #noAdventures><p class="empty-hint">Join or host a trip to see it here.</p></ng-template>
-          </div>
-
-          <div class="card" *ngIf="hostedTrips().length > 0">
-            <div class="card-head">
-              <h2>Trips hosted</h2>
-              <a routerLink="/host/dashboard">View all</a>
-            </div>
-            <div class="hosted-list">
-              <a class="hosted-item" *ngFor="let t of hostedTrips().slice(0, 5)" [routerLink]="['/trips', t.id]">
-                <img [src]="getImg(t)" [alt]="t.title" />
-                <div class="hosted-info">
-                  <strong>{{ t.title }}</strong>
-                  <span>{{ t.departureDate | date:'MMM yyyy' }} · {{ tripBadgeFor(t) }}</span>
+                <div class="stat-tile">
+                  <div class="stat-icon si-purple">📍</div>
+                  <strong>{{ destinations().length }}</strong>
+                  <span>Destinations</span>
                 </div>
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── PLACES YOU'VE BEEN ── -->
-        <div class="card" *ngIf="destinations().length > 0">
-          <div class="card-head"><h2>Places you've been</h2></div>
-          <div class="chip-row">
-            <span class="chip dest-chip" *ngFor="let d of destinations()">📍 {{ d }}</span>
-          </div>
-        </div>
-
-        <!-- ── REVIEWS ── -->
-        <div class="card" *ngIf="reviews().length > 0">
-          <div class="card-head">
-            <h2>What people say</h2>
-          </div>
-          <div class="review-list">
-            <div class="review-item" *ngFor="let r of reviews().slice(0, 4)">
-              <div class="review-top">
-                <strong>{{ r.reviewerName }}</strong>
-                <span class="stars small">{{ starDisplay(r.rating) }}</span>
-              </div>
-              <p class="review-trip">{{ r.tripTitle }}</p>
-              <p class="review-comment" *ngIf="r.comment">{{ r.comment }}</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── VERIFICATION + ACCOUNT ── -->
-        <div class="two-col">
-          <div class="card">
-            <div class="card-head"><h2>Verification</h2></div>
-            <div class="verify-list">
-              <div class="verify-item" [class.verify-done]="u.emailVerified">
-                <span class="verify-dot">{{ u.emailVerified ? '✓' : '○' }}</span>
-                <div>
-                  <strong>Email verified</strong>
-                  <span>{{ u.email }}</span>
+                <div class="stat-tile">
+                  <div class="stat-icon si-gold">⭐</div>
+                  <strong>{{ u.rating }}</strong>
+                  <span>Avg rating</span>
                 </div>
               </div>
-              <div class="verify-item" [class.verify-done]="u.phoneVerified">
-                <span class="verify-dot">{{ u.phoneVerified ? '✓' : '○' }}</span>
-                <div>
-                  <strong>Phone verified</strong>
-                  <span>{{ u.phone || 'Not added yet' }}</span>
-                </div>
-              </div>
-              <div class="verify-item verify-soon">
-                <span class="verify-dot">○</span>
-                <div>
-                  <strong>ID verification</strong>
-                  <span>Coming soon</span>
-                </div>
-              </div>
-            </div>
-          </div>
 
-          <div class="card">
-            <div class="card-head"><h2>Account</h2></div>
-            <div class="account-list">
-              <a class="account-item" routerLink="/auth">
-                <span>Edit profile</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </a>
-              <a class="account-item" routerLink="/forgot-password">
-                <span>Change password</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </a>
+              <div class="two-col">
+                <div class="card">
+                  <div class="card-head">
+                    <h2>About me</h2>
+                    <a routerLink="/auth">Edit</a>
+                  </div>
+                  <p class="bio-text" *ngIf="u.bio; else noBio">{{ u.bio }}</p>
+                  <ng-template #noBio><p class="empty-hint">Add a bio so travelers know who you are.</p></ng-template>
+                  <div class="lang-block" *ngIf="(u.languages ?? []).length > 0">
+                    <span class="field-label">Languages</span>
+                    <div class="chip-row">
+                      <span class="chip" *ngFor="let l of u.languages">{{ l }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="card-head">
+                    <h2>Interests</h2>
+                    <a routerLink="/auth">Edit</a>
+                  </div>
+                  <div class="chip-row" *ngIf="(u.interests ?? []).length > 0; else noInterests">
+                    <span class="chip" *ngFor="let i of u.interests">{{ i }}</span>
+                  </div>
+                  <ng-template #noInterests><p class="empty-hint">Add interests so fellow travelers know your vibe.</p></ng-template>
+                  <div class="lang-block" *ngIf="u.vehicleInfo">
+                    <span class="field-label">Vehicle</span>
+                    <p class="vehicle-text">🚗 {{ u.vehicleInfo }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="two-col adventures-grid">
+                <div class="card">
+                  <div class="card-head">
+                    <h2>Recent adventures</h2>
+                    <a routerLink="/my-trips">View all</a>
+                  </div>
+                  <div class="adv-grid" *ngIf="recentAdventures().length > 0; else noAdventures">
+                    <a class="adv-card" *ngFor="let a of recentAdventures()" [routerLink]="['/trips', a.trip.id]">
+                      <div class="adv-img" [style.backgroundImage]="'url(' + getImg(a.trip) + ')'">
+                        <span class="adv-badge" [class.adv-badge-hosted]="a.kind === 'hosted'">{{ a.kind === 'hosted' ? 'Hosted' : 'Joined' }}</span>
+                      </div>
+                      <div class="adv-body">
+                        <strong>{{ a.trip.title }}</strong>
+                        <span class="adv-sub">{{ a.trip.departureDate | date:'MMM yyyy' }} · {{ tripBadgeFor(a.trip) }}</span>
+                      </div>
+                    </a>
+                  </div>
+                  <ng-template #noAdventures><p class="empty-hint">Join or host a trip to see it here.</p></ng-template>
+                </div>
+
+                <div class="card" *ngIf="hostedTrips().length > 0">
+                  <div class="card-head">
+                    <h2>Trips hosted</h2>
+                    <a routerLink="/host/dashboard">View all</a>
+                  </div>
+                  <div class="hosted-list">
+                    <a class="hosted-item" *ngFor="let t of hostedTrips().slice(0, 5)" [routerLink]="['/trips', t.id]">
+                      <img [src]="getImg(t)" [alt]="t.title" />
+                      <div class="hosted-info">
+                        <strong>{{ t.title }}</strong>
+                        <span>{{ t.departureDate | date:'MMM yyyy' }} · {{ tripBadgeFor(t) }}</span>
+                      </div>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card" *ngIf="destinations().length > 0">
+                <div class="card-head"><h2>Places you've been</h2></div>
+                <div class="chip-row">
+                  <span class="chip dest-chip" *ngFor="let d of destinations()">📍 {{ d }}</span>
+                </div>
+              </div>
+
+              <div class="card" *ngIf="reviews().length > 0">
+                <div class="card-head">
+                  <h2>What people say</h2>
+                  <a (click)="setTab('trips')">View all</a>
+                </div>
+                <div class="review-list">
+                  <div class="review-item" *ngFor="let r of reviews().slice(0, 3)">
+                    <div class="review-top">
+                      <strong>{{ r.reviewerName }}</strong>
+                      <span class="stars small">{{ starDisplay(r.rating) }}</span>
+                    </div>
+                    <p class="review-trip">{{ r.tripTitle }}</p>
+                    <p class="review-comment" *ngIf="r.comment">{{ r.comment }}</p>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+
+            <!-- PERSONAL INFO -->
+            <ng-container *ngIf="activeTab() === 'personal'">
+              <div class="card">
+                <div class="card-head">
+                  <h2>Personal Info</h2>
+                  <a routerLink="/auth">Edit</a>
+                </div>
+                <div class="info-list">
+                  <div class="info-item"><span>Full name</span><strong>{{ u.name }}</strong></div>
+                  <div class="info-item"><span>Email</span><strong>{{ u.email }}</strong></div>
+                  <div class="info-item"><span>Phone</span><strong>{{ u.phone || 'Not added' }}</strong></div>
+                  <div class="info-item"><span>City</span><strong>{{ u.city || 'Not added' }}</strong></div>
+                  <div class="info-item info-item-block"><span>Bio</span><strong>{{ u.bio || 'Not added' }}</strong></div>
+                  <div class="info-item info-item-block" *ngIf="(u.languages ?? []).length > 0">
+                    <span>Languages</span>
+                    <div class="chip-row"><span class="chip" *ngFor="let l of u.languages">{{ l }}</span></div>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+
+            <!-- VERIFICATION & SECURITY -->
+            <ng-container *ngIf="activeTab() === 'verification'">
+              <div class="card">
+                <div class="card-head"><h2>Verification</h2></div>
+                <div class="verify-list">
+                  <div class="verify-item" [class.verify-done]="u.emailVerified">
+                    <span class="verify-dot">{{ u.emailVerified ? '✓' : '○' }}</span>
+                    <div>
+                      <strong>Email verified</strong>
+                      <span>{{ u.email }}</span>
+                    </div>
+                  </div>
+                  <div class="verify-item" [class.verify-done]="u.phoneVerified">
+                    <span class="verify-dot">{{ u.phoneVerified ? '✓' : '○' }}</span>
+                    <div>
+                      <strong>Phone verified</strong>
+                      <span>{{ u.phone || 'Not added yet' }}</span>
+                    </div>
+                  </div>
+                  <div class="verify-item verify-soon">
+                    <span class="verify-dot">○</span>
+                    <div>
+                      <strong>ID verification</strong>
+                      <span>Coming soon</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Security</h2></div>
+                <div class="account-list">
+                  <a class="account-item" routerLink="/forgot-password">
+                    <span>Change password</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </a>
+                </div>
+              </div>
+            </ng-container>
+
+            <!-- TRAVEL PREFERENCES -->
+            <ng-container *ngIf="activeTab() === 'preferences'">
+              <div class="card">
+                <div class="card-head">
+                  <h2>Interests</h2>
+                  <a routerLink="/auth">Edit</a>
+                </div>
+                <div class="chip-row" *ngIf="(u.interests ?? []).length > 0; else noInterests2">
+                  <span class="chip" *ngFor="let i of u.interests">{{ i }}</span>
+                </div>
+                <ng-template #noInterests2><p class="empty-hint">Add interests so fellow travelers know your vibe.</p></ng-template>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <h2>Languages</h2>
+                  <a routerLink="/auth">Edit</a>
+                </div>
+                <div class="chip-row" *ngIf="(u.languages ?? []).length > 0; else noLang">
+                  <span class="chip" *ngFor="let l of u.languages">{{ l }}</span>
+                </div>
+                <ng-template #noLang><p class="empty-hint">Add the languages you speak.</p></ng-template>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <h2>Vehicle</h2>
+                  <a routerLink="/auth">Edit</a>
+                </div>
+                <p class="vehicle-text" *ngIf="u.vehicleInfo; else noVehicle">🚗 {{ u.vehicleInfo }}</p>
+                <ng-template #noVehicle><p class="empty-hint">Hosting? Add your vehicle so travelers know what to expect.</p></ng-template>
+              </div>
+            </ng-container>
+
+            <!-- TRIPS & REVIEWS -->
+            <ng-container *ngIf="activeTab() === 'trips'">
+              <div class="card">
+                <div class="card-head"><h2>Trips joined ({{ joinedTrips().length }})</h2></div>
+                <div class="hosted-list" *ngIf="joinedTrips().length > 0; else noJoined">
+                  <a class="hosted-item" *ngFor="let t of joinedTrips()" [routerLink]="['/trips', t.id]">
+                    <img [src]="getImg(t)" [alt]="t.title" />
+                    <div class="hosted-info">
+                      <strong>{{ t.title }}</strong>
+                      <span>{{ t.departureDate | date:'MMM yyyy' }} · {{ tripBadgeFor(t) }}</span>
+                    </div>
+                  </a>
+                </div>
+                <ng-template #noJoined><p class="empty-hint">You haven't joined a trip yet.</p></ng-template>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Trips hosted ({{ hostedTrips().length }})</h2></div>
+                <div class="hosted-list" *ngIf="hostedTrips().length > 0; else noHosted">
+                  <a class="hosted-item" *ngFor="let t of hostedTrips()" [routerLink]="['/trips', t.id]">
+                    <img [src]="getImg(t)" [alt]="t.title" />
+                    <div class="hosted-info">
+                      <strong>{{ t.title }}</strong>
+                      <span>{{ t.departureDate | date:'MMM yyyy' }} · {{ tripBadgeFor(t) }}</span>
+                    </div>
+                  </a>
+                </div>
+                <ng-template #noHosted><p class="empty-hint">You haven't hosted a trip yet.</p></ng-template>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Reviews ({{ reviews().length }})</h2></div>
+                <div class="review-list" *ngIf="reviews().length > 0; else noReviews">
+                  <div class="review-item" *ngFor="let r of reviews()">
+                    <div class="review-top">
+                      <strong>{{ r.reviewerName }}</strong>
+                      <span class="stars small">{{ starDisplay(r.rating) }}</span>
+                    </div>
+                    <p class="review-trip">{{ r.tripTitle }}</p>
+                    <p class="review-comment" *ngIf="r.comment">{{ r.comment }}</p>
+                  </div>
+                </div>
+                <ng-template #noReviews><p class="empty-hint">No reviews yet.</p></ng-template>
+              </div>
+            </ng-container>
+
+            <!-- NOTIFICATIONS -->
+            <ng-container *ngIf="activeTab() === 'notifications'">
+              <div class="card">
+                <div class="card-head"><h2>Notifications</h2></div>
+                <p class="empty-hint">Per-category notification preferences aren't available yet — you'll get emails and push/in-app alerts for join requests, approvals, trip updates, reminders, and messages. Use the 🔔 bell in the top bar to review recent notifications.</p>
+              </div>
+            </ng-container>
+
+            <!-- ACCOUNT SETTINGS -->
+            <ng-container *ngIf="activeTab() === 'account'">
+              <div class="card">
+                <div class="card-head"><h2>Account</h2></div>
+                <div class="account-list">
+                  <a class="account-item" routerLink="/auth">
+                    <span>Edit profile</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </a>
+                  <a class="account-item" routerLink="/forgot-password">
+                    <span>Change password</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </a>
+                </div>
+              </div>
+              <div class="card danger-card">
+                <div class="card-head"><h2>Danger zone</h2></div>
+                <p class="danger-text">Deleting your account is permanent. Your name and contact details are removed; trips, messages, and reviews tied to your account stay in place for the travelers you've shared them with, attributed to "Deleted User".</p>
+                <button type="button" class="button danger-btn" (click)="openDeleteModal()">Delete my account</button>
+              </div>
+            </ng-container>
+          </div>
+        </div>
+
+        <!-- ── DELETE ACCOUNT MODAL ── -->
+        <div class="modal-overlay" *ngIf="showDeleteModal()" (click)="closeDeleteModal()">
+          <div class="modal-panel" (click)="$event.stopPropagation()">
+            <h3>Delete your account?</h3>
+            <p>This can't be undone. Type <strong>DELETE</strong> below to confirm.</p>
+            <input class="confirm-input" [(ngModel)]="deleteConfirmText" name="deleteConfirm" placeholder="Type DELETE" autocomplete="off" />
+            <p class="error-msg" *ngIf="deleteError()">{{ deleteError() }}</p>
+            <div class="modal-actions">
+              <button type="button" class="button secondary" (click)="closeDeleteModal()">Cancel</button>
+              <button type="button" class="button danger-btn" [disabled]="deleteConfirmText !== 'DELETE' || deleting()" (click)="confirmDelete()">
+                {{ deleting() ? 'Deleting…' : 'Delete my account' }}
+              </button>
             </div>
           </div>
         </div>
@@ -246,42 +426,64 @@ interface AdventureCard {
     </section>
   `,
   styles: [`
-    .section { padding: 24px 0 60px; display: grid; gap: 20px; }
+    .section { padding: 0 0 60px; }
     .loading-card { padding: 60px; text-align: center; color: var(--body); }
 
-    .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 20px 22px; }
-    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .card-head h2 { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
-    .card-head a { font-size: 12.5px; font-weight: 700; color: var(--blue); text-decoration: none; }
-    .card-head a:hover { text-decoration: underline; }
-
-    /* Header */
-    .header-card { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-    .avatar { width: 64px; height: 64px; border-radius: 50%; color: #fff; font-size: 26px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-transform: uppercase; flex-shrink: 0; }
-    .header-info { flex: 1; min-width: 200px; }
+    /* Banner + header */
+    .banner {
+      height: 180px; margin: 0 -1px 0; border-radius: 0 0 24px 24px;
+      background: linear-gradient(135deg, #1269f3 0%, #0b5f4b 100%),
+                  url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1400&q=80');
+      background-blend-mode: overlay; background-size: cover; background-position: center;
+      position: relative; display: flex; align-items: flex-start; justify-content: flex-end; padding: 18px;
+    }
+    .edit-btn { background: rgba(255,255,255,.92); border-color: transparent; }
+    .header-row { position: relative; padding: 0 4px 0 124px; margin-bottom: 20px; min-height: 44px; }
+    .avatar { position: absolute; top: -44px; left: 4px; width: 88px; height: 88px; border-radius: 50%; color: #fff; font-size: 34px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-transform: uppercase; flex-shrink: 0; border: 4px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+    .header-info { padding-top: 10px; }
     .name-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .name-row h1 { margin: 0; font-size: 22px; font-weight: 900; color: var(--ink); }
     .verified-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #e8faf4; color: #0b5f4b; font-size: 11px; font-weight: 800; }
     .meta-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; color: var(--body); }
-    .meta-row a { color: var(--blue); font-weight: 600; text-decoration: none; }
+    .meta-row a { color: var(--blue); font-weight: 600; text-decoration: none; cursor: pointer; }
     .meta-row a:hover { text-decoration: underline; }
     .stars { color: #f5a623; letter-spacing: 1px; }
     .stars.small { font-size: 12px; }
     .rating-num { font-weight: 800; color: var(--ink); }
     .dot { opacity: .5; }
-    .edit-btn { margin-left: auto; white-space: nowrap; }
+
+    /* Layout */
+    .layout { display: grid; grid-template-columns: 240px 1fr; gap: 20px; align-items: start; min-width: 0; }
+    .sidebar { position: sticky; top: 90px; min-width: 0; }
+    .tab-nav { display: grid; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 8px; }
+    .tab-btn { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: none; background: transparent; color: var(--body); font-size: 13.5px; font-weight: 700; text-align: left; cursor: pointer; }
+    .tab-btn:hover { background: #f4f7fb; }
+    .tab-btn.tab-active { background: #eef4ff; color: var(--blue); }
+    .tab-icon { display: flex; flex-shrink: 0; }
+    .main-col { display: grid; gap: 20px; min-width: 0; }
+
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 20px 22px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .card-head h2 { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
+    .card-head a { font-size: 12.5px; font-weight: 700; color: var(--blue); text-decoration: none; cursor: pointer; }
+    .card-head a:hover { text-decoration: underline; }
 
     /* Stats */
     .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-    .stat-tile { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; text-align: center; }
-    .stat-tile strong { display: block; font-size: 22px; font-weight: 900; color: var(--ink); }
+    .stat-tile { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; text-align: center; display: grid; gap: 6px; justify-items: center; }
+    .stat-icon { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+    .si-blue { background: #eef4ff; }
+    .si-orange { background: #fff3e0; }
+    .si-purple { background: #f3eeff; }
+    .si-gold { background: #fff8e1; }
+    .stat-tile strong { font-size: 22px; font-weight: 900; color: var(--ink); }
     .stat-tile span { font-size: 11.5px; color: var(--body); font-weight: 600; }
 
     .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     .adventures-grid { grid-template-columns: 2fr 1fr; }
 
     .bio-text { margin: 0; color: var(--body); line-height: 1.6; font-size: 14px; white-space: pre-wrap; }
-    .empty-hint { margin: 0; color: #94a3b8; font-size: 13px; font-style: italic; }
+    .empty-hint { margin: 0; color: #94a3b8; font-size: 13px; font-style: italic; line-height: 1.6; }
     .field-label { display: block; font-size: 11px; font-weight: 800; color: var(--body); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 8px; }
     .lang-block:first-child .field-label { margin-top: 0; }
     .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -306,6 +508,15 @@ interface AdventureCard {
     .hosted-info strong { font-size: 12.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hosted-info span { font-size: 11px; color: var(--body); }
 
+    /* Personal info */
+    .info-list { display: grid; gap: 14px; }
+    .info-item { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .info-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .info-item span { font-size: 12.5px; color: var(--body); font-weight: 600; flex-shrink: 0; }
+    .info-item strong { font-size: 13.5px; color: var(--ink); text-align: right; }
+    .info-item-block { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .info-item-block strong { text-align: left; }
+
     /* Reviews */
     .review-list { display: grid; gap: 14px; }
     .review-item { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -329,22 +540,62 @@ interface AdventureCard {
     .account-item:last-child { border-bottom: none; }
     .account-item svg { color: var(--body); }
 
+    /* Danger zone */
+    .danger-card { border-color: #fecaca; background: #fef2f2; }
+    .danger-card h2 { color: #b91c1c; }
+    .danger-text { margin: 0 0 16px; font-size: 13px; color: #7f1d1d; line-height: 1.6; }
+    .danger-btn { background: #b91c1c; color: #fff; border: none; padding: 11px 20px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; }
+    .danger-btn:hover { background: #991b1b; }
+    .danger-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+    /* Delete modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 300; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal-panel { background: #fff; border-radius: 20px; padding: 28px; max-width: 400px; width: 100%; }
+    .modal-panel h3 { margin: 0 0 8px; color: #b91c1c; }
+    .modal-panel p { margin: 0 0 14px; font-size: 13.5px; color: var(--body); line-height: 1.6; }
+    .confirm-input { width: 100%; height: 46px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; font-size: 14px; font-family: inherit; box-sizing: border-box; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    .error-msg { color: #b91c1c; font-size: 12.5px; margin-top: 8px !important; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { position: static; min-width: 0; }
+      .tab-nav { display: flex; overflow-x: auto; gap: 6px; padding: 8px; min-width: 0; }
+      .tab-btn { white-space: nowrap; flex-shrink: 0; }
+    }
     @media (max-width: 760px) {
       .two-col, .adventures-grid { grid-template-columns: 1fr; }
       .stats-row { grid-template-columns: repeat(2, 1fr); }
-      .header-card { flex-direction: column; align-items: flex-start; }
-      .edit-btn { margin-left: 0; }
+      .banner { height: 140px; border-radius: 0; margin: 0 0 0; }
+      .header-row { padding: 0 16px 0 100px; min-height: 34px; }
+      .avatar { width: 68px; height: 68px; top: -34px; left: 16px; font-size: 26px; }
+      .layout { padding-left: 16px; padding-right: 16px; }
+    }
+    @media (min-width: 761px) {
+      .container.section { padding-left: 0; padding-right: 0; }
+      .header-row { padding-left: 140px; padding-right: 16px; }
+      .avatar { left: 16px; }
+      .layout { padding-left: 16px; padding-right: 16px; }
     }
   `]
 })
 export class ProfileOverviewPageComponent {
   private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
   readonly auth = inject(AuthService);
+
+  readonly tabs = TABS;
+  readonly activeTab = signal<TabId>('overview');
 
   readonly loading = signal(true);
   readonly joinedTrips = signal<Trip[]>([]);
   readonly hostedTrips = signal<Trip[]>([]);
   readonly reviews = signal<UserReview[]>([]);
+
+  readonly showDeleteModal = signal(false);
+  readonly deleting = signal(false);
+  readonly deleteError = signal('');
+  deleteConfirmText = '';
 
   readonly destinations = computed(() => {
     const all = [...this.joinedTrips(), ...this.hostedTrips()];
@@ -373,6 +624,10 @@ export class ProfileOverviewPageComponent {
     });
   }
 
+  setTab(tab: TabId): void {
+    this.activeTab.set(tab);
+  }
+
   avatarBg(name: string): string {
     return avatarColor(name);
   }
@@ -388,5 +643,31 @@ export class ProfileOverviewPageComponent {
   starDisplay(rating: number): string {
     const r = Math.round(rating);
     return '★'.repeat(r) + '☆'.repeat(5 - r);
+  }
+
+  openDeleteModal(): void {
+    this.deleteConfirmText = '';
+    this.deleteError.set('');
+    this.showDeleteModal.set(true);
+  }
+
+  closeDeleteModal(): void {
+    this.showDeleteModal.set(false);
+  }
+
+  confirmDelete(): void {
+    if (this.deleteConfirmText !== 'DELETE' || this.deleting()) return;
+    this.deleting.set(true);
+    this.deleteError.set('');
+    this.api.deleteAccount().subscribe({
+      next: () => {
+        this.auth.clearSession();
+        this.router.navigate(['/']);
+      },
+      error: (err) => {
+        this.deleting.set(false);
+        this.deleteError.set(err?.error?.message || 'Failed to delete account. Please try again.');
+      }
+    });
   }
 }
