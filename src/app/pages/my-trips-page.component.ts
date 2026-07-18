@@ -59,7 +59,7 @@ const UPCOMING_FILTERS: { value: UpcomingFilter; label: string }[] = [
 type HostingFilter = 'all' | 'needs_action' | 'filling_up' | 'fully_booked' | 'draft' | 'starting_soon';
 
 const HOSTING_FILTERS: { value: HostingFilter; label: string }[] = [
-  { value: 'all', label: 'All Hosted Trips' },
+  { value: 'all', label: 'All' },
   { value: 'needs_action', label: 'Needs Action' },
   { value: 'filling_up', label: 'Filling Up' },
   { value: 'fully_booked', label: 'Fully Booked' },
@@ -67,22 +67,47 @@ const HOSTING_FILTERS: { value: HostingFilter; label: string }[] = [
   { value: 'starting_soon', label: 'Starting Soon' }
 ];
 
+type HostingSort = 'most_requests' | 'soonest' | 'latest' | 'most_earnings';
+
+const HOSTING_SORTS: { value: HostingSort; label: string }[] = [
+  { value: 'most_requests', label: 'Most Requests' },
+  { value: 'soonest', label: 'Departure (soonest)' },
+  { value: 'latest', label: 'Departure (latest)' },
+  { value: 'most_earnings', label: 'Highest Earnings' }
+];
+
 type CompletedFilter = 'all' | 'needs_review' | 'hosted' | 'joined';
 
 const COMPLETED_FILTERS: { value: CompletedFilter; label: string }[] = [
-  { value: 'all', label: 'All Completed' },
+  { value: 'all', label: 'All' },
   { value: 'needs_review', label: 'Needs Review' },
   { value: 'hosted', label: 'Hosted' },
   { value: 'joined', label: 'Joined' }
 ];
 
+type CompletedSort = 'recent' | 'oldest' | 'rating';
+
+const COMPLETED_SORTS: { value: CompletedSort; label: string }[] = [
+  { value: 'recent', label: 'Recently Completed' },
+  { value: 'oldest', label: 'Oldest First' },
+  { value: 'rating', label: 'Highest Rated' }
+];
+
 type SavedFilter = 'all' | 'available' | 'sold_out' | 'unbookable';
 
 const SAVED_FILTERS: { value: SavedFilter; label: string }[] = [
-  { value: 'all', label: 'All Saved' },
+  { value: 'all', label: 'All' },
   { value: 'available', label: 'Still Available' },
   { value: 'sold_out', label: 'Sold Out' },
   { value: 'unbookable', label: 'No Longer Bookable' }
+];
+
+type SavedSort = 'recent' | 'starting_soon' | 'price_low';
+
+const SAVED_SORTS: { value: SavedSort; label: string }[] = [
+  { value: 'recent', label: 'Recently Saved' },
+  { value: 'starting_soon', label: 'Starting Soonest' },
+  { value: 'price_low', label: 'Price (lowest)' }
 ];
 
 interface TripStep {
@@ -107,6 +132,10 @@ interface CompletedEntry {
   requestId?: number;
 }
 
+interface SavedTrip extends Trip {
+  savedAt?: string;
+}
+
 const PIN_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11" style="color:#e11d48;flex-shrink:0"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>`;
 const CAL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
 const PERSON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="11" height="11"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>`;
@@ -119,7 +148,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
   template: `
     <section class="container section">
       <div class="section-head">
-        <h1>My trips</h1>
+        <h1>My Trips<ng-container *ngIf="activeTab() !== 'upcoming'"> – {{ tabLabel(activeTab()) }}</ng-container></h1>
         <a *ngIf="auth.isHost()" routerLink="/host/dashboard" class="dash-link">Host Dashboard →</a>
       </div>
 
@@ -154,7 +183,14 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
           </button>
 
           <div class="tab-controls">
-            <label class="sort-select" *ngIf="activeTab() === 'upcoming' || activeTab() === 'hosting'">
+            <div class="search-box" *ngIf="activeTab() === 'hosting' || activeTab() === 'completed' || activeTab() === 'saved'">
+              <span class="search-icon">🔍</span>
+              <input type="text" placeholder="Search trips..." maxlength="120"
+                     [ngModel]="activeTab() === 'hosting' ? hostingSearch() : activeTab() === 'completed' ? completedSearch() : savedSearch()"
+                     (ngModelChange)="onSearchChange($event)" />
+            </div>
+
+            <label class="sort-select" *ngIf="activeTab() === 'upcoming'">
               Sort by:
               <select [ngModel]="sortOrder()" (ngModelChange)="sortOrder.set($event)">
                 <option value="soonest">Departure (soonest)</option>
@@ -167,24 +203,50 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                 <option *ngFor="let f of upcomingFilters" [value]="f.value">{{ f.label }}</option>
               </select>
             </label>
+
             <label class="sort-select" *ngIf="activeTab() === 'hosting'">
-              Filter:
+              Hosting Status:
               <select [ngModel]="hostingFilter()" (ngModelChange)="hostingFilter.set($event)">
                 <option *ngFor="let f of hostingFilters" [value]="f.value">{{ f.label }}</option>
               </select>
             </label>
+            <label class="sort-select" *ngIf="activeTab() === 'hosting'">
+              Sort:
+              <select [ngModel]="hostingSort()" (ngModelChange)="hostingSort.set($event)">
+                <option *ngFor="let s of hostingSorts" [value]="s.value">{{ s.label }}</option>
+              </select>
+            </label>
+
             <label class="sort-select" *ngIf="activeTab() === 'completed'">
-              Filter:
+              Trip Type:
               <select [ngModel]="completedFilter()" (ngModelChange)="completedFilter.set($event)">
                 <option *ngFor="let f of completedFilters" [value]="f.value">{{ f.label }}</option>
               </select>
             </label>
+            <label class="sort-select" *ngIf="activeTab() === 'completed'">
+              Sort:
+              <select [ngModel]="completedSort()" (ngModelChange)="completedSort.set($event)">
+                <option *ngFor="let s of completedSorts" [value]="s.value">{{ s.label }}</option>
+              </select>
+            </label>
+
             <label class="sort-select" *ngIf="activeTab() === 'saved'">
-              Filter:
+              Saved Filters:
               <select [ngModel]="savedFilter()" (ngModelChange)="savedFilter.set($event)">
                 <option *ngFor="let f of savedFilters" [value]="f.value">{{ f.label }}</option>
               </select>
             </label>
+            <label class="sort-select" *ngIf="activeTab() === 'saved'">
+              Sort:
+              <select [ngModel]="savedSort()" (ngModelChange)="savedSort.set($event)">
+                <option *ngFor="let s of savedSorts" [value]="s.value">{{ s.label }}</option>
+              </select>
+            </label>
+
+            <div class="view-toggle" *ngIf="activeTab() === 'hosting' || activeTab() === 'completed' || activeTab() === 'saved'">
+              <button type="button" class="view-btn" [class.active]="currentView() === 'list'" (click)="setView('list')" title="List view">☰</button>
+              <button type="button" class="view-btn" [class.active]="currentView() === 'grid'" (click)="setView('grid')" title="Grid view">▦</button>
+            </div>
           </div>
         </div>
 
@@ -357,94 +419,135 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
         <!-- ── HOSTING ── -->
         <ng-container *ngIf="activeTab() === 'hosting'">
-          <div class="empty-state" *ngIf="activeHostingTrips().length === 0 && cancelledHostingTrips().length === 0">
+        <div class="trips-layout">
+          <aside class="side-col">
+            <div class="side-card overview-card">
+              <div class="side-card-head">Hosting Overview</div>
+              <div class="overview-row">
+                <div class="overview-icon oi-teal">✈️</div>
+                <div><strong>{{ activeHostingTrips().length }}</strong><span>Trips Hosting</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-blue">🧑‍🤝‍🧑</div>
+                <div><strong>{{ hostingConfirmedSeats() }}/{{ hostingTotalSeats() }}</strong><span>Seats Filled</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-orange">⏰</div>
+                <div><strong>{{ hostingPendingRequests() }}</strong><span>Pending Requests</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-green">💰</div>
+                <div><strong>₹{{ hostingEstEarnings() | number }}</strong><span>Est. Earnings</span></div>
+              </div>
+              <a class="button primary full overview-btn" routerLink="/trips/new">Create New Trip</a>
+            </div>
+          </aside>
+
+          <div class="main-col">
+          <div class="empty-state" *ngIf="hostingListTrips().length === 0">
             <div class="empty-icon">🏕️</div>
             <h2>No active trips</h2>
-            <p>You're not hosting any active trips right now.</p>
+            <p>You're not hosting any trips right now.</p>
             <a class="button primary" routerLink="/trips/new">Create a trip</a>
           </div>
 
-          <div class="hosting-stats" *ngIf="activeHostingTrips().length > 0">
-            <div class="hstat"><div class="hstat-icon hi-blue">🎒</div><div><strong>{{ activeHostingTrips().length }}</strong><span>Trips hosting</span></div></div>
-            <div class="hstat"><div class="hstat-icon hi-green">✅</div><div><strong>{{ hostingConfirmedSeats() }}/{{ hostingTotalSeats() }}</strong><span>Confirmed</span></div></div>
-            <div class="hstat"><div class="hstat-icon hi-orange">⏰</div><div><strong>{{ hostingPendingRequests() }}</strong><span>Pending requests</span></div></div>
-            <div class="hstat"><div class="hstat-icon hi-gold">💰</div><div><strong>₹{{ hostingEstEarnings() | number }}</strong><span>Est. earnings</span></div></div>
-          </div>
-
-          <div class="empty-state" *ngIf="activeHostingTrips().length > 0 && filteredHostingTrips().length === 0">
+          <div class="empty-state" *ngIf="hostingListTrips().length > 0 && filteredHostingTrips().length === 0">
             <div class="empty-icon">🔍</div>
             <h2>No trips match this filter</h2>
-            <p>Try a different filter to see more of your hosted trips.</p>
-            <button type="button" class="button primary" (click)="hostingFilter.set('all')">Clear filter</button>
+            <p>Try a different filter or search to see more of your hosted trips.</p>
+            <button type="button" class="button primary" (click)="hostingFilter.set('all'); hostingSearch.set('')">Clear filter</button>
           </div>
 
-          <div class="trip-list host-list" *ngIf="filteredHostingTrips().length > 0">
-            <article class="host-card" *ngFor="let trip of filteredHostingTrips()">
-              <img class="host-thumb" [src]="tripImage(trip)" [alt]="trip.title" />
-              <div class="host-main">
+          <div class="trip-list hx-list" [class.hx-grid]="hostingView() === 'grid'" *ngIf="filteredHostingTrips().length > 0">
+            <article class="hx-card" *ngFor="let trip of visibleHostingTrips()">
+              <div class="hx-thumb-wrap">
+                <img class="hx-thumb" [src]="tripImage(trip)" [alt]="trip.title" />
+                <span class="hx-badge" [class]="'hxb-' + hostingBadgeKind(trip)">{{ hostingBadgeLabel(trip) }}</span>
+              </div>
+              <div class="hx-main">
                 <h3>{{ trip.title }}</h3>
-                <span class="host-daterange">{{ dateRange(trip) }}</span>
-                <div class="host-mid-row">
-                  <span class="status-chip" [class]="'sc-' + trip.status">{{ tripStatusLabel(trip.status, trip.seatsLeft) }}</span>
-                  <span class="seats-text">{{ confirmedSeats(trip) }}/{{ trip.seatsTotal }} Seats</span>
+                <span class="hx-daterange">{{ dateRange(trip) }}</span>
+
+                <ng-container [ngSwitch]="true">
+                  <p class="hx-substatus" *ngSwitchCase="trip.status === 'draft'">Trip not published yet</p>
+                  <p class="hx-substatus hx-substatus-cancelled" *ngSwitchCase="trip.status === 'cancelled'">Trip was cancelled</p>
+                  <ng-container *ngSwitchDefault>
+                    <div class="hx-progress-row">
+                      <span class="hx-progress-label">{{ confirmedSeats(trip) }}/{{ trip.seatsTotal }} Seats Filled</span>
+                    </div>
+                    <div class="hx-progress-track"><div class="hx-progress-fill" [style.width.%]="seatsFilledPct(trip)"></div></div>
+                  </ng-container>
+                </ng-container>
+
+                <div class="hx-pending-row">
+                  <span class="hx-pending-text">{{ pendingCount(trip) }} {{ trip.status === 'draft' || trip.status === 'cancelled' ? 'Request' + (pendingCount(trip) !== 1 ? 's' : '') : 'Pending Request' + (pendingCount(trip) !== 1 ? 's' : '') }}</span>
+                  <span class="member-avatars" *ngIf="pendingTravelerNames(trip).length > 0">
+                    <span class="member-av" *ngFor="let n of pendingTravelerNames(trip).slice(0, 3)" [style.background]="hostAvatarColor(n)">{{ n[0] }}</span>
+                    <span class="member-av member-av-more" *ngIf="pendingTravelerNames(trip).length > 3">+{{ pendingTravelerNames(trip).length - 3 }}</span>
+                  </span>
                 </div>
-                <div class="member-avatars" *ngIf="approvedTravelerNames(trip).length > 0">
-                  <span class="member-av" *ngFor="let n of approvedTravelerNames(trip).slice(0, 3)" [style.background]="hostAvatarColor(n)">{{ n[0] }}</span>
-                  <span class="member-av member-av-more" *ngIf="approvedTravelerNames(trip).length > 3">+{{ approvedTravelerNames(trip).length - 3 }}</span>
+
+                <div class="chips-row">
+                  <span class="vibe-chip">{{ trip.vibe }}</span>
+                  <span *ngIf="trip.category" class="cat-chip cat-{{ trip.category }}">{{ categoryLabel(trip.category) }}</span>
+                  <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
                 </div>
               </div>
-              <div class="host-side">
-                <div class="pending-stat" [class.pending-stat-zero]="pendingCount(trip) === 0">
-                  <span class="star-icon" *ngIf="pendingCount(trip) > 0">⭐</span>
-                  <strong>{{ pendingCount(trip) }}</strong>
-                  <span>Pending Request{{ pendingCount(trip) !== 1 ? 's' : '' }}</span>
+              <div class="hx-side">
+                <div class="hx-earnings">
+                  <strong>{{ trip.status === 'draft' || trip.status === 'cancelled' ? '—' : ('₹' + formatMoney(earningsFor(trip))) }}</strong>
+                  <span>Est. Earnings</span>
                 </div>
-                <div class="host-actions">
-                  <ng-container *ngIf="trip.status === 'draft'; else normalHostActions">
-                    <button type="button" class="button primary small" style="flex:1" (click)="publishTrip(trip.id)">Publish</button>
-                    <button type="button" class="menu-btn" title="More options" routerLink="/host/dashboard">⋮</button>
+                <div class="hx-actions">
+                  <ng-container [ngSwitch]="true">
+                    <ng-container *ngSwitchCase="trip.status === 'draft'">
+                      <a class="button outline small" routerLink="/host/dashboard">Edit Trip</a>
+                      <button type="button" class="button primary small" (click)="publishTrip(trip.id)">Publish Trip</button>
+                    </ng-container>
+                    <ng-container *ngSwitchCase="trip.status === 'cancelled'">
+                      <a class="button outline small" [routerLink]="['/trips', trip.id]">View Details</a>
+                    </ng-container>
+                    <ng-container *ngSwitchDefault>
+                      <a class="button outline small" routerLink="/host/dashboard">Manage Trip</a>
+                      <a class="button primary small" routerLink="/host/dashboard">View Requests</a>
+                    </ng-container>
                   </ng-container>
-                  <ng-template #normalHostActions>
-                    <a class="button outline small" style="flex:1" routerLink="/host/dashboard">Manage</a>
-                    <a class="button primary small" style="flex:1" [routerLink]="['/trips', trip.id, 'chat']">💬 Chat</a>
-                  </ng-template>
                 </div>
               </div>
             </article>
           </div>
 
-          <a class="view-all-link" *ngIf="filteredHostingTrips().length > 0" routerLink="/host/dashboard">View all hosting trips →</a>
-
-          <div *ngIf="cancelledHostingTrips().length > 0" class="cancelled-section">
-            <div class="cancelled-section-hd">Cancelled trips</div>
-            <div class="trip-list">
-              <article class="trip-card card-hosting card-cancelled-host" *ngFor="let trip of cancelledHostingTrips()">
-                <div class="trip-img-col">
-                  <img class="trip-img" [src]="tripImage(trip)" [alt]="trip.title"/>
-                  <span class="tc-status status-cancelled">Cancelled</span>
-                </div>
-                <div class="trip-body">
-                  <div class="trip-body-top">
-                    <div class="trip-info">
-                      <p class="trip-route" [innerHTML]="pinSvg + ' ' + trip.origin + ' → ' + trip.destination"></p>
-                      <h3>{{ trip.title }}</h3>
-                      <div class="trip-metas">
-                        <span class="tmeta" [innerHTML]="calSvg + ' ' + (trip.departureDate | date:'EEE, MMM d, y')"></span>
-                        <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
-                      </div>
-                    </div>
-                    <div class="trip-actions">
-                      <a class="button secondary small" [routerLink]="['/trips', trip.id]">View</a>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            </div>
+          <button type="button" class="load-more-link" *ngIf="visibleHostingTrips().length < filteredHostingTrips().length" (click)="loadMoreHosting()">Load more ↓</button>
           </div>
+        </div>
         </ng-container>
 
         <!-- ── COMPLETED ── -->
         <ng-container *ngIf="activeTab() === 'completed'">
+        <div class="trips-layout">
+          <aside class="side-col">
+            <div class="side-card overview-card">
+              <div class="side-card-head">Completed Summary</div>
+              <div class="overview-row">
+                <div class="overview-icon oi-teal">🎒</div>
+                <div><strong>{{ completedSummary().joined }}</strong><span>Trips Joined</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-orange">🏕️</div>
+                <div><strong>{{ completedSummary().hosted }}</strong><span>Trips Hosted</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-purple">⭐</div>
+                <div><strong>{{ completedSummary().avg | number:'1.1-1' }}</strong><span>Average Rating</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-green">💬</div>
+                <div><strong>{{ completedSummary().reviewed }}</strong><span>Reviews Received</span></div>
+              </div>
+            </div>
+          </aside>
+
+          <div class="main-col">
           <div class="empty-state" *ngIf="completedTrips().length === 0">
             <div class="empty-icon">🗓️</div>
             <h2>No completed trips</h2>
@@ -455,47 +558,71 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
           <div class="empty-state" *ngIf="completedTrips().length > 0 && filteredCompletedTrips().length === 0">
             <div class="empty-icon">🔍</div>
             <h2>No trips match this filter</h2>
-            <p>Try a different filter to see more of your completed trips.</p>
-            <button type="button" class="button primary" (click)="completedFilter.set('all')">Clear filter</button>
+            <p>Try a different filter or search to see more of your completed trips.</p>
+            <button type="button" class="button primary" (click)="completedFilter.set('all'); completedSearch.set('')">Clear filter</button>
           </div>
 
-          <div class="trip-list" *ngIf="filteredCompletedTrips().length > 0">
-            <article class="trip-card card-completed" *ngFor="let entry of filteredCompletedTrips()">
-              <div class="trip-img-col">
-                <img class="trip-img" [src]="tripImage(entry.trip)" [alt]="entry.trip.title"/>
-                <span class="tc-status role-chip" [class.role-host]="entry.role === 'host'">
-                  {{ entry.role === 'host' ? '🏕️ Hosted' : '🎒 Traveled' }}
-                </span>
+          <div class="cx-grid" [class.cx-list-mode]="completedView() === 'list'" *ngIf="filteredCompletedTrips().length > 0">
+            <article class="cx-card" *ngFor="let entry of visibleCompletedTrips()">
+              <div class="cx-thumb-wrap">
+                <img class="cx-thumb" [src]="tripImage(entry.trip)" [alt]="entry.trip.title"/>
+                <span class="cx-badge" [class.cx-badge-host]="entry.role === 'host'">{{ entry.role === 'host' ? 'Hosted' : 'Joined' }}</span>
               </div>
-              <div class="trip-body">
-                <div class="trip-body-top">
-                  <div class="trip-info">
-                    <p class="trip-route" [innerHTML]="pinSvg + ' ' + entry.trip.origin + ' → ' + entry.trip.destination"></p>
-                    <h3>{{ entry.trip.title }}</h3>
-                    <div class="trip-metas">
-                      <span class="tmeta" [innerHTML]="calSvg + ' ' + (entry.trip.departureDate | date:'EEE, MMM d, y')"></span>
-                      <span class="tmeta" *ngIf="entry.role === 'traveler'" [innerHTML]="personSvg + ' ' + entry.trip.host.name"></span>
-                      <span class="tmeta" [innerHTML]="moneySvg + ' ₹' + formatMoney(entry.trip.estimatedSplit) + ' / person'"></span>
-                    </div>
-                    <div class="chips-row">
-                      <span class="vibe-chip">{{ entry.trip.vibe }}</span>
-                      <span *ngIf="entry.trip.category" class="cat-chip cat-{{ entry.trip.category }}">{{ categoryLabel(entry.trip.category) }}</span>
-                      <span [class]="tripBadgeClass(entry.trip.endDate, entry.trip.tripType)">{{ tripBadge(entry.trip.departureDate, entry.trip.endDate, entry.trip.tripType) }}</span>
-                    </div>
-                  </div>
-                  <div class="trip-actions actions-stack">
-                    <a *ngIf="entry.role === 'traveler' && !entry.trip.hasReviewed" class="button primary small" [routerLink]="['/trips', entry.trip.id]">Leave review</a>
-                    <a class="button secondary small" [routerLink]="['/trips', entry.trip.id]">View trip</a>
-                    <span *ngIf="entry.role === 'traveler' && entry.trip.hasReviewed" class="reviewed-tag">✓ Reviewed</span>
-                  </div>
+              <div class="cx-body">
+                <h3>{{ entry.trip.title }}</h3>
+                <span class="cx-daterange">{{ dateRange(entry.trip) }}</span>
+                <span class="cx-price">₹{{ formatMoney(entry.trip.estimatedSplit) }} / person</span>
+                <div class="cx-rating-row">
+                  <span class="cx-rating">★ {{ entry.trip.host.rating }}</span>
+                  <span class="cx-review-count" *ngIf="entry.trip.host.reviewCount">({{ entry.trip.host.reviewCount }} review{{ entry.trip.host.reviewCount !== 1 ? 's' : '' }})</span>
+                </div>
+                <div class="member-avatars" *ngIf="approvedTravelerNames(entry.trip).length > 0">
+                  <span class="member-av" *ngFor="let n of approvedTravelerNames(entry.trip).slice(0, 4)" [style.background]="hostAvatarColor(n)">{{ n[0] }}</span>
+                  <span class="member-av member-av-more" *ngIf="approvedTravelerNames(entry.trip).length > 4">+{{ approvedTravelerNames(entry.trip).length - 4 }}</span>
+                </div>
+                <div class="cx-actions">
+                  <a class="button outline small" [routerLink]="['/trips', entry.trip.id]">View Trip</a>
+                  <a *ngIf="entry.role === 'traveler' && !entry.trip.hasReviewed" class="button primary small" [routerLink]="['/trips', entry.trip.id]">Leave Review</a>
+                  <span *ngIf="entry.role === 'traveler' && entry.trip.hasReviewed" class="reviewed-tag">✓ Reviewed</span>
+                </div>
+                <div class="cx-stars" *ngIf="entry.role === 'traveler' && !entry.trip.hasReviewed" aria-hidden="true">
+                  <span class="cx-star" *ngFor="let s of [1,2,3,4,5]">☆</span>
                 </div>
               </div>
             </article>
           </div>
+
+          <button type="button" class="load-more-link" *ngIf="visibleCompletedTrips().length < filteredCompletedTrips().length" (click)="loadMoreCompleted()">View all completed trips →</button>
+          </div>
+        </div>
         </ng-container>
 
         <!-- ── SAVED ── -->
         <ng-container *ngIf="activeTab() === 'saved'">
+        <div class="trips-layout">
+          <aside class="side-col">
+            <div class="side-card overview-card">
+              <div class="side-card-head">Saved Summary</div>
+              <div class="overview-row">
+                <div class="overview-icon oi-teal">🔖</div>
+                <div><strong>{{ savedSummary().total }}</strong><span>Trips Saved</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-orange">💸</div>
+                <div><strong>0</strong><span>Price Dropped</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-red">⏳</div>
+                <div><strong>{{ savedSummary().fewSeats }}</strong><span>Few Seats Left</span></div>
+              </div>
+              <div class="overview-row">
+                <div class="overview-icon oi-blue">⏰</div>
+                <div><strong>{{ savedSummary().startingSoon }}</strong><span>Starting Soon</span></div>
+              </div>
+            </div>
+          </aside>
+
+          <div class="main-col">
           <div class="empty-state" *ngIf="savedTrips().length === 0">
             <div class="empty-icon">🔖</div>
             <h2>No saved trips</h2>
@@ -506,49 +633,48 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
           <div class="empty-state" *ngIf="savedTrips().length > 0 && filteredSavedTrips().length === 0">
             <div class="empty-icon">🔍</div>
             <h2>No trips match this filter</h2>
-            <p>Try a different filter to see more of your saved trips.</p>
-            <button type="button" class="button primary" (click)="savedFilter.set('all')">Clear filter</button>
+            <p>Try a different filter or search to see more of your saved trips.</p>
+            <button type="button" class="button primary" (click)="savedFilter.set('all'); savedSearch.set('')">Clear filter</button>
           </div>
 
-          <div class="trip-list" *ngIf="filteredSavedTrips().length > 0">
-            <article class="trip-card card-saved" *ngFor="let trip of filteredSavedTrips()">
-              <div class="trip-img-col">
-                <img class="trip-img" [src]="tripImage(trip)" [alt]="trip.title"/>
-                <span class="tc-status status-{{ trip.status }}">{{ tripStatusLabel(trip.status, trip.seatsLeft) }}</span>
+          <div class="trip-list sx-list" [class.sx-grid]="savedView() === 'grid'" *ngIf="filteredSavedTrips().length > 0">
+            <article class="sx-card" *ngFor="let trip of visibleSavedTrips()">
+              <div class="sx-thumb-wrap">
+                <img class="sx-thumb" [src]="tripImage(trip)" [alt]="trip.title"/>
+                <span class="sx-badge" *ngIf="savedBadge(trip) as b" [class]="'sxb-' + b.kind">{{ b.label }}</span>
               </div>
-              <div class="trip-body">
-                <div class="trip-body-top">
-                  <div class="trip-info">
-                    <p class="trip-route" [innerHTML]="pinSvg + ' ' + trip.origin + ' → ' + trip.destination"></p>
-                    <h3>{{ trip.title }}</h3>
-                    <div class="host-row">
-                      <app-avatar class="host-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="20"></app-avatar>
-                      <span class="host-name">Hosted by {{ trip.host.name }}</span>
-                      <span class="host-rating">★ {{ trip.host.rating }}</span>
+              <div class="sx-main">
+                <h3>{{ trip.title }}</h3>
+                <span class="sx-daterange">{{ dateRange(trip) }}</span>
+                <div class="host-row">
+                  <app-avatar class="host-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="18"></app-avatar>
+                  <span class="host-name">Hosted by {{ trip.host.name }}</span>
+                  <span class="host-rating">★ {{ trip.host.rating }}</span>
+                </div>
+              </div>
+              <div class="sx-side">
+                <span class="sx-price">₹{{ formatMoney(trip.estimatedSplit) }} / person</span>
+                <span class="sx-chip sx-chip-low" *ngIf="trip.seatsLeft > 0 && trip.seatsLeft <= 2">{{ trip.seatsLeft }} seat{{ trip.seatsLeft !== 1 ? 's' : '' }} left</span>
+                <span class="sx-chip sx-chip-soon" *ngIf="daysUntil(trip.departureDate) !== null">Starts in {{ daysUntil(trip.departureDate) }} Days</span>
+                <div class="sx-icons">
+                  <button type="button" class="sx-bookmark" title="Remove from saved" (click)="unsave(trip.id)">🔖</button>
+                  <div class="menu-wrap">
+                    <button type="button" class="menu-btn" title="More options" (click)="toggleMenu(trip.id)">⋮</button>
+                    <div class="menu-dropdown" *ngIf="openMenuId() === trip.id">
+                      <button type="button" (click)="shareTrip(trip.id); openMenuId.set(null)">🔗 Share trip</button>
+                      <button type="button" (click)="unsave(trip.id); openMenuId.set(null)">🗑️ Remove from saved</button>
                     </div>
-                    <div class="trip-metas">
-                      <span class="tmeta" [innerHTML]="calSvg + ' ' + (trip.departureDate | date:'EEE, MMM d, y')"></span>
-                      <span class="tmeta" [innerHTML]="moneySvg + ' ₹' + formatMoney(trip.estimatedSplit) + ' / person'"></span>
-                    </div>
-                    <div class="chips-row">
-                      <span class="vibe-chip">{{ trip.vibe }}</span>
-                      <span *ngIf="trip.category" class="cat-chip cat-{{ trip.category }}">{{ categoryLabel(trip.category) }}</span>
-                      <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
-                      <span class="seats-chip" [class.seats-low]="trip.seatsLeft <= 2">{{ trip.seatsLeft }} seat{{ trip.seatsLeft !== 1 ? 's' : '' }} left</span>
-                      <span *ngIf="daysUntil(trip.departureDate) !== null" class="days-chip" [class.days-soon]="daysUntil(trip.departureDate)! <= 3">
-                        {{ daysUntilLabel(trip.departureDate) }}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="trip-actions actions-stack">
-                    <a class="button primary small" [routerLink]="['/trips', trip.id]">View trip</a>
-                    <button class="button danger-outline small" (click)="unsave(trip.id)">Remove</button>
                   </div>
                 </div>
               </div>
             </article>
           </div>
+
+          <button type="button" class="load-more-link" *ngIf="visibleSavedTrips().length < filteredSavedTrips().length" (click)="loadMoreSaved()">View all saved trips →</button>
+          </div>
+        </div>
         </ng-container>
+
       </ng-container>
     </section>
   `,
@@ -711,42 +837,108 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .step-negative .step-text strong { color:#b24331; }
     .step-pending .step-text strong { color:#94a3b8; }
 
-    /* Hosting stats */
-    .hosting-stats { display:flex; gap:0; background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px 20px; margin:0 0 16px; max-width:900px; flex-wrap:wrap; }
-    .hstat { display:flex; align-items:center; gap:10px; padding:0 20px; border-right:1px solid var(--line); }
-    .hstat:last-child { border-right:none; }
-    .hstat:first-child { padding-left:0; }
-    .hstat strong { font-size:20px; font-weight:900; color:var(--ink); display:block; }
-    .hstat span { font-size:11px; color:var(--body); font-weight:600; }
-    .hstat-icon { width:34px; height:34px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
-    .hi-blue { background:#e8faf4; }
-    .hi-green { background:#e8faf4; }
-    .hi-orange { background:#fff3e0; }
-    .hi-gold { background:#e8faf4; }
+    /* Overview sidebar card (Hosting / Completed / Saved) */
+    .overview-card { display:flex; flex-direction:column; }
+    .overview-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+    .overview-row:last-of-type { border-bottom:none; }
+    .overview-row > div:last-child { display:flex; flex-direction:column; min-width:0; }
+    .overview-row strong { font-size:18px; font-weight:900; color:var(--ink); line-height:1.15; }
+    .overview-row span { font-size:11.5px; color:var(--body); font-weight:600; }
+    .overview-icon { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+    .oi-teal   { background:#e8faf4; }
+    .oi-blue   { background:#eef4ff; }
+    .oi-orange { background:#fff3e0; }
+    .oi-green  { background:#e8faf4; }
+    .oi-purple { background:#f3eeff; }
+    .oi-red    { background:#fff0ee; }
+    .overview-btn { margin-top:14px; }
 
-    /* Compact hosting cards */
-    .host-list { gap:12px; max-width:900px; }
-    .host-card { display:flex; align-items:center; gap:16px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px 18px; }
-    .host-thumb { width:64px; height:64px; border-radius:12px; object-fit:cover; flex-shrink:0; }
-    .host-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; }
-    .host-main h3 { margin:0; font-size:15px; }
-    .host-daterange { font-size:12px; color:var(--body); font-weight:600; }
-    .host-mid-row { display:flex; align-items:center; gap:10px; }
-    .status-chip { padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800; }
-    .sc-open, .sc-in_progress { background:#e8faf4; color:#0b5f4b; }
-    .sc-draft { background:#fff3e0; color:#a15c00; }
-    .sc-closed, .sc-sold_out { background:#f3f7fc; color:var(--body); }
-    .seats-text { font-size:12px; color:var(--body); font-weight:600; }
-    .host-side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0; }
-    .pending-stat { display:flex; flex-direction:column; align-items:flex-end; line-height:1.2; }
-    .pending-stat strong { font-size:16px; font-weight:900; color:var(--ink); }
-    .pending-stat span { font-size:10.5px; color:var(--body); font-weight:600; white-space:nowrap; }
-    .pending-stat-zero strong, .pending-stat-zero span { color:#c3c9d4; }
-    .star-icon { font-size:12px; }
-    .host-actions { display:flex; gap:6px; }
-    .host-actions .button { min-width:80px; }
-    .view-all-link { display:block; text-align:center; max-width:900px; margin:16px 0 0; font-size:13.5px; font-weight:700; color:var(--blue); text-decoration:none; }
-    .view-all-link:hover { text-decoration:underline; }
+    /* Toolbar: search + view toggle */
+    .search-box { display:flex; align-items:center; gap:8px; padding:0 12px; height:38px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+    .search-box .search-icon { font-size:12px; opacity:.7; }
+    .search-box input { border:none; outline:none; font-size:13px; font-family:inherit; width:150px; background:none; }
+    .view-toggle { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+    .view-btn { width:36px; height:38px; border:none; background:#fff; color:var(--body); font-size:15px; cursor:pointer; border-left:1px solid var(--line); }
+    .view-btn:first-child { border-left:none; }
+    .view-btn.active { background:var(--soft); color:var(--blue); }
+
+    .load-more-link { display:block; width:100%; text-align:center; background:none; border:none; padding:16px 0 0; font-size:13.5px; font-weight:700; color:var(--blue); cursor:pointer; font-family:inherit; }
+    .load-more-link:hover { text-decoration:underline; }
+
+    /* ── Hosting list cards (hx-) ── */
+    .hx-list { gap:12px; }
+    .hx-list.hx-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(420px,1fr)); gap:16px; }
+    .hx-card { display:flex; gap:16px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:16px; box-shadow:0 4px 20px rgba(20,69,128,.05); }
+    .hx-thumb-wrap { position:relative; flex-shrink:0; width:120px; }
+    .hx-thumb { width:120px; height:104px; border-radius:14px; object-fit:cover; display:block; }
+    .hx-badge { position:absolute; top:8px; left:8px; padding:3px 9px; border-radius:999px; font-size:10px; font-weight:800; }
+    .hxb-open     { background:#e8faf4; color:#0b5f4b; }
+    .hxb-filling  { background:#fff3e0; color:#c2570a; }
+    .hxb-full     { background:#e8f0ff; color:#1269f3; }
+    .hxb-draft    { background:rgba(0,0,0,.55); color:#fff; }
+    .hxb-cancelled{ background:#fff0ee; color:#b24331; }
+    .hx-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+    .hx-main h3 { margin:0; font-size:16px; }
+    .hx-daterange { font-size:12px; color:var(--body); font-weight:600; }
+    .hx-substatus { margin:4px 0 0; font-size:12.5px; font-weight:600; color:var(--body); }
+    .hx-substatus-cancelled { color:#b24331; }
+    .hx-progress-row { margin-top:4px; }
+    .hx-progress-label { font-size:12px; font-weight:700; color:var(--ink); }
+    .hx-progress-track { height:7px; border-radius:999px; background:var(--soft); overflow:hidden; margin-top:4px; }
+    .hx-progress-fill { height:100%; background:#22c58b; border-radius:999px; }
+    .hx-pending-row { display:flex; align-items:center; gap:10px; margin-top:6px; }
+    .hx-pending-text { font-size:12px; font-weight:700; color:#a07800; }
+    .hx-side { display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between; gap:10px; flex-shrink:0; min-width:130px; }
+    .hx-earnings { display:flex; flex-direction:column; align-items:flex-end; line-height:1.2; }
+    .hx-earnings strong { font-size:17px; font-weight:900; color:var(--ink); }
+    .hx-earnings span { font-size:10.5px; color:var(--body); font-weight:600; }
+    .hx-actions { display:flex; flex-direction:column; gap:6px; width:100%; }
+    .hx-actions .button { justify-content:center; }
+
+    /* ── Completed grid cards (cx-) ── */
+    .cx-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px,1fr)); gap:18px; }
+    .cx-grid.cx-list-mode { grid-template-columns:1fr; }
+    .cx-card { background:#fff; border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 4px 20px rgba(20,69,128,.05); display:flex; flex-direction:column; }
+    .cx-list-mode .cx-card { flex-direction:row; }
+    .cx-thumb-wrap { position:relative; }
+    .cx-list-mode .cx-thumb-wrap { width:190px; flex-shrink:0; }
+    .cx-thumb { width:100%; height:150px; object-fit:cover; display:block; }
+    .cx-list-mode .cx-thumb { height:100%; }
+    .cx-badge { position:absolute; top:10px; left:10px; padding:4px 10px; border-radius:999px; font-size:10.5px; font-weight:800; background:#f3eeff; color:#7c5cbf; }
+    .cx-badge.cx-badge-host { background:#e8faf4; color:#0b5f4b; }
+    .cx-body { padding:16px; display:flex; flex-direction:column; gap:4px; flex:1; min-width:0; }
+    .cx-body h3 { margin:0; font-size:15px; }
+    .cx-daterange { font-size:12px; color:var(--body); font-weight:600; }
+    .cx-price { font-size:13px; font-weight:700; color:var(--ink); margin-top:2px; }
+    .cx-rating-row { display:flex; align-items:center; gap:6px; margin-top:2px; }
+    .cx-rating { font-size:12.5px; font-weight:700; color:#e5930a; }
+    .cx-review-count { font-size:11.5px; color:var(--body); }
+    .cx-actions { display:flex; gap:8px; margin-top:8px; }
+    .cx-actions .button { flex:1; justify-content:center; }
+    .cx-stars { display:flex; gap:3px; margin-top:6px; }
+    .cx-star { font-size:16px; color:#d1d5db; }
+
+    /* ── Saved list rows (sx-) ── */
+    .sx-list { gap:12px; }
+    .sx-list.sx-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px,1fr)); gap:16px; }
+    .sx-card { display:flex; align-items:center; gap:16px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:14px 18px; box-shadow:0 4px 20px rgba(20,69,128,.05); }
+    .sx-thumb-wrap { position:relative; flex-shrink:0; }
+    .sx-thumb { width:80px; height:80px; border-radius:14px; object-fit:cover; display:block; }
+    .sx-badge { position:absolute; top:-6px; left:-6px; padding:3px 9px; border-radius:999px; font-size:9.5px; font-weight:800; white-space:nowrap; }
+    .sxb-new  { background:#e8f0ff; color:#1269f3; }
+    .sxb-soon { background:#fff3e0; color:#c2570a; }
+    .sxb-low  { background:#fff0ee; color:#b24331; }
+    .sx-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+    .sx-main h3 { margin:0; font-size:15px; }
+    .sx-daterange { font-size:12px; color:var(--body); font-weight:600; }
+    .sx-side { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0; }
+    .sx-price { font-size:13px; font-weight:700; color:var(--ink); }
+    .sx-chip { padding:3px 10px; border-radius:999px; font-size:10.5px; font-weight:700; }
+    .sx-chip-low { background:#fff3e0; color:#c2570a; }
+    .sx-chip-soon { background:#e8f0ff; color:#1269f3; }
+    .sx-icons { display:flex; align-items:center; gap:6px; margin-top:4px; }
+    .sx-bookmark { width:32px; height:32px; border-radius:10px; border:1.5px solid var(--line); background:#fff; font-size:14px; cursor:pointer; }
+    .sx-bookmark:hover { background:#f4f7fb; }
 
     /* Chips */
     .chips-row { display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin-top:8px; }
@@ -772,10 +964,6 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .status-hint { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--body); }
     .hint-icon { font-size:12px; }
 
-    /* Cancelled section */
-    .cancelled-section { margin-top:24px; }
-    .cancelled-section-hd { font-size:12px; font-weight:700; color:var(--body); text-transform:uppercase; letter-spacing:.06em; margin-bottom:10px; padding:0 2px; }
-
     @keyframes spin { to { transform:rotate(360deg); } }
     .btn-spinner { display:inline-block; width:13px; height:13px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:5px; }
 
@@ -797,14 +985,18 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
       .trip-steps li { flex-direction:column; align-items:center; text-align:center; }
       .trip-steps .step-text { align-items:center; }
       .trip-steps .step-text span { display:none; }
-      .host-card { flex-wrap:wrap; }
-      .host-main { min-width:200px; }
-      .host-side { flex-direction:row-reverse; align-items:center; width:100%; justify-content:space-between; }
-      .host-actions { flex:1; }
-      .pending-stat { align-items:flex-start; }
       .side-col { grid-template-columns:1fr; }
-      .hosting-stats { gap:12px; }
-      .hstat { padding:0 12px; }
+      .hx-list.hx-grid { grid-template-columns:1fr; }
+      .hx-card { flex-wrap:wrap; }
+      .hx-main { min-width:200px; }
+      .hx-side { flex-direction:row-reverse; align-items:center; width:100%; justify-content:space-between; min-width:0; }
+      .hx-actions { flex-direction:row; width:auto; }
+      .cx-grid { grid-template-columns:repeat(auto-fill, minmax(160px,1fr)); }
+      .cx-list-mode .cx-card { flex-direction:column; }
+      .cx-list-mode .cx-thumb-wrap { width:100%; }
+      .sx-card { flex-wrap:wrap; }
+      .sx-side { flex-direction:row-reverse; align-items:center; width:100%; justify-content:space-between; }
+      .search-box input { width:110px; }
     }
   `]
 })
@@ -822,13 +1014,57 @@ export class MyTripsPageComponent {
   readonly error = signal('');
   readonly travelerTrips = signal<TravelerTrip[]>([]);
   readonly hostingTrips = signal<Trip[]>([]);
-  readonly savedTrips = signal<Trip[]>([]);
+  readonly savedTrips = signal<SavedTrip[]>([]);
   readonly activeTab = signal<TabId>('upcoming');
   readonly confirmWithdrawId = signal<number | null>(null);
   readonly withdrawingId = signal<number | null>(null);
   readonly sortOrder = signal<'soonest' | 'latest'>('soonest');
   readonly openMenuId = signal<number | null>(null);
   readonly inviteCopied = signal(false);
+
+  readonly hostingSorts = HOSTING_SORTS;
+  readonly hostingSort = signal<HostingSort>('most_requests');
+  readonly hostingSearch = signal('');
+  readonly hostingView = signal<'list' | 'grid'>('list');
+  readonly hostingVisibleCount = signal(4);
+
+  readonly completedSorts = COMPLETED_SORTS;
+  readonly completedSort = signal<CompletedSort>('recent');
+  readonly completedSearch = signal('');
+  readonly completedView = signal<'list' | 'grid'>('grid');
+  readonly completedVisibleCount = signal(8);
+
+  readonly savedSorts = SAVED_SORTS;
+  readonly savedSort = signal<SavedSort>('recent');
+  readonly savedSearch = signal('');
+  readonly savedView = signal<'list' | 'grid'>('list');
+  readonly savedVisibleCount = signal(4);
+
+  tabLabel(tab: TabId): string {
+    const map: Record<TabId, string> = { upcoming: 'Upcoming', hosting: 'Hosting', completed: 'Completed', saved: 'Saved' };
+    return map[tab];
+  }
+
+  onSearchChange(value: string): void {
+    const tab = this.activeTab();
+    if (tab === 'hosting') this.hostingSearch.set(value);
+    else if (tab === 'completed') this.completedSearch.set(value);
+    else if (tab === 'saved') this.savedSearch.set(value);
+  }
+
+  currentView(): 'list' | 'grid' {
+    const tab = this.activeTab();
+    if (tab === 'hosting') return this.hostingView();
+    if (tab === 'completed') return this.completedView();
+    return this.savedView();
+  }
+
+  setView(mode: 'list' | 'grid'): void {
+    const tab = this.activeTab();
+    if (tab === 'hosting') this.hostingView.set(mode);
+    else if (tab === 'completed') this.completedView.set(mode);
+    else if (tab === 'saved') this.savedView.set(mode);
+  }
 
   toggleMenu(id: number): void {
     this.openMenuId.set(this.openMenuId() === id ? null : id);
@@ -881,7 +1117,11 @@ export class MyTripsPageComponent {
   }
 
   readonly activeHostingTrips = computed(() =>
-    this.sortByDeparture(this.hostingTrips().filter(t => t.status !== 'completed' && t.status !== 'cancelled'))
+    this.sortByDeparture(this.hostingTrips().filter(t => t.status !== 'completed' && t.status !== 'cancelled' && t.status !== 'draft'))
+  );
+
+  readonly hostingListTrips = computed(() =>
+    this.sortByDeparture(this.hostingTrips().filter(t => t.status !== 'completed'))
   );
 
   readonly hostingFilters = HOSTING_FILTERS;
@@ -889,10 +1129,32 @@ export class MyTripsPageComponent {
 
   readonly filteredHostingTrips = computed(() => {
     const filter = this.hostingFilter();
-    const trips = this.activeHostingTrips();
-    if (filter === 'all') return trips;
-    return trips.filter((t) => this.matchesHostingFilter(t, filter));
+    let trips = this.hostingListTrips();
+    if (filter !== 'all') trips = trips.filter((t) => this.matchesHostingFilter(t, filter));
+    const q = this.hostingSearch().trim().toLowerCase();
+    if (q) trips = trips.filter((t) => this.matchesSearch(t, q));
+    return this.sortHosting([...trips]);
   });
+
+  readonly visibleHostingTrips = computed(() => this.filteredHostingTrips().slice(0, this.hostingVisibleCount()));
+
+  private matchesSearch(t: Trip, q: string): boolean {
+    return t.title.toLowerCase().includes(q) || t.destination.toLowerCase().includes(q) || t.origin.toLowerCase().includes(q);
+  }
+
+  private sortHosting(trips: Trip[]): Trip[] {
+    const sort = this.hostingSort();
+    switch (sort) {
+      case 'most_requests': return trips.sort((a, b) => this.pendingCount(b) - this.pendingCount(a));
+      case 'most_earnings': return trips.sort((a, b) => this.earningsFor(b) - this.earningsFor(a));
+      case 'latest': return trips.sort((a, b) => new Date(b.departureDate).getTime() - new Date(a.departureDate).getTime());
+      default: return trips.sort((a, b) => new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime());
+    }
+  }
+
+  loadMoreHosting(): void {
+    this.hostingVisibleCount.update((n) => n + 8);
+  }
 
   private matchesHostingFilter(t: Trip, filter: HostingFilter): boolean {
     switch (filter) {
@@ -972,12 +1234,6 @@ export class MyTripsPageComponent {
     ];
   }
 
-  readonly cancelledHostingTrips = computed(() =>
-    this.hostingTrips()
-      .filter(t => t.status === 'cancelled')
-      .sort((a, b) => new Date(b.departureDate).getTime() - new Date(a.departureDate).getTime())
-  );
-
   readonly completedTrips = computed((): CompletedEntry[] => {
     const hosted: CompletedEntry[] = this.hostingTrips()
       .filter(t => t.status === 'completed')
@@ -996,9 +1252,36 @@ export class MyTripsPageComponent {
 
   readonly filteredCompletedTrips = computed(() => {
     const filter = this.completedFilter();
+    let entries = this.completedTrips();
+    if (filter !== 'all') entries = entries.filter((e) => this.matchesCompletedFilter(e, filter));
+    const q = this.completedSearch().trim().toLowerCase();
+    if (q) entries = entries.filter((e) => this.matchesSearch(e.trip, q));
+    return this.sortCompleted([...entries]);
+  });
+
+  readonly visibleCompletedTrips = computed(() => this.filteredCompletedTrips().slice(0, this.completedVisibleCount()));
+
+  private sortCompleted(entries: CompletedEntry[]): CompletedEntry[] {
+    const sort = this.completedSort();
+    switch (sort) {
+      case 'oldest': return entries.sort((a, b) => new Date(a.trip.departureDate).getTime() - new Date(b.trip.departureDate).getTime());
+      case 'rating': return entries.sort((a, b) => Number(b.trip.host.rating) - Number(a.trip.host.rating));
+      default: return entries.sort((a, b) => new Date(b.trip.departureDate).getTime() - new Date(a.trip.departureDate).getTime());
+    }
+  }
+
+  loadMoreCompleted(): void {
+    this.completedVisibleCount.update((n) => n + 8);
+  }
+
+  readonly completedSummary = computed(() => {
     const entries = this.completedTrips();
-    if (filter === 'all') return entries;
-    return entries.filter((e) => this.matchesCompletedFilter(e, filter));
+    const hosted = entries.filter(e => e.role === 'host').length;
+    const joined = entries.filter(e => e.role === 'traveler').length;
+    const reviewed = entries.filter(e => e.role === 'traveler' && e.trip.hasReviewed).length;
+    const ratings = entries.map(e => Number(e.trip.host.rating)).filter(r => r > 0);
+    const avg = ratings.length > 0 ? ratings.reduce((s, r) => s + r, 0) / ratings.length : 0;
+    return { hosted, joined, reviewed, avg };
   });
 
   private matchesCompletedFilter(e: CompletedEntry, filter: CompletedFilter): boolean {
@@ -1015,10 +1298,42 @@ export class MyTripsPageComponent {
 
   readonly filteredSavedTrips = computed(() => {
     const filter = this.savedFilter();
-    const trips = this.savedTrips();
-    if (filter === 'all') return trips;
-    return trips.filter((t) => this.matchesSavedFilter(t, filter));
+    let trips = this.savedTrips();
+    if (filter !== 'all') trips = trips.filter((t) => this.matchesSavedFilter(t, filter));
+    const q = this.savedSearch().trim().toLowerCase();
+    if (q) trips = trips.filter((t) => this.matchesSearch(t, q));
+    return this.sortSaved([...trips]);
   });
+
+  readonly visibleSavedTrips = computed(() => this.filteredSavedTrips().slice(0, this.savedVisibleCount()));
+
+  private sortSaved(trips: SavedTrip[]): SavedTrip[] {
+    const sort = this.savedSort();
+    switch (sort) {
+      case 'starting_soon': return trips.sort((a, b) => (this.daysUntil(a.departureDate) ?? 9999) - (this.daysUntil(b.departureDate) ?? 9999));
+      case 'price_low': return trips.sort((a, b) => Number(a.estimatedSplit) - Number(b.estimatedSplit));
+      default: return trips.sort((a, b) => new Date(b.savedAt || b.departureDate).getTime() - new Date(a.savedAt || a.departureDate).getTime());
+    }
+  }
+
+  loadMoreSaved(): void {
+    this.savedVisibleCount.update((n) => n + 8);
+  }
+
+  readonly savedSummary = computed(() => {
+    const trips = this.savedTrips();
+    const fewSeats = trips.filter(t => t.seatsLeft > 0 && t.seatsLeft <= 2).length;
+    const startingSoon = trips.filter(t => this.daysUntil(t.departureDate) !== null && this.daysUntil(t.departureDate)! <= 14).length;
+    return { total: trips.length, fewSeats, startingSoon };
+  });
+
+  savedBadge(trip: SavedTrip): { kind: string; label: string } | null {
+    if (trip.savedAt && (Date.now() - new Date(trip.savedAt).getTime()) < 3 * 86400000) return { kind: 'new', label: 'Newly Added' };
+    const days = this.daysUntil(trip.departureDate);
+    if (days !== null && days <= 14) return { kind: 'soon', label: 'Starting Soon' };
+    if (trip.seatsLeft > 0 && trip.seatsLeft <= 2) return { kind: 'low', label: `${trip.seatsLeft} Seat${trip.seatsLeft !== 1 ? 's' : ''} Left` };
+    return null;
+  }
 
   private matchesSavedFilter(t: Trip, filter: SavedFilter): boolean {
     switch (filter) {
@@ -1038,7 +1353,7 @@ export class MyTripsPageComponent {
       next: ({ traveler, hosting, saved }) => {
         this.travelerTrips.set(traveler as TravelerTrip[]);
         this.hostingTrips.set(hosting);
-        this.savedTrips.set(saved as Trip[]);
+        this.savedTrips.set(saved as SavedTrip[]);
         this.loading.set(false);
       },
       error: () => {
@@ -1099,6 +1414,37 @@ export class MyTripsPageComponent {
 
   approvedTravelerNames(trip: Trip): string[] {
     return (trip.requests ?? []).filter(r => r.status === 'approved').map(r => r.travelerName);
+  }
+
+  pendingTravelerNames(trip: Trip): string[] {
+    return (trip.requests ?? []).filter(r => r.status === 'pending').map(r => r.travelerName);
+  }
+
+  seatsFilledPct(trip: Trip): number {
+    const total = Number(trip.seatsTotal) || 1;
+    return Math.max(0, Math.min(100, Math.round((this.confirmedSeats(trip) / total) * 100)));
+  }
+
+  earningsFor(trip: Trip): number {
+    return this.confirmedSeats(trip) * Number(trip.estimatedSplit);
+  }
+
+  hostingBadgeKind(trip: Trip): string {
+    if (trip.status === 'draft') return 'draft';
+    if (trip.status === 'cancelled') return 'cancelled';
+    if (trip.seatsLeft <= 0) return 'full';
+    if (trip.seatsLeft <= 2) return 'filling';
+    return 'open';
+  }
+
+  hostingBadgeLabel(trip: Trip): string {
+    switch (this.hostingBadgeKind(trip)) {
+      case 'draft': return 'Draft';
+      case 'cancelled': return 'Cancelled';
+      case 'full': return 'Fully Booked';
+      case 'filling': return 'Filling Fast';
+      default: return 'Open';
+    }
   }
 
   publishTrip(tripId: number): void {
