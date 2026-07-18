@@ -27,7 +27,7 @@ import { AuthService } from '../services/auth.service';
 
         <label>
           <span>Trip title</span>
-          <input [(ngModel)]="form.title" name="title" required placeholder="e.g. Chill drive to Coorg this weekend!"
+          <input [(ngModel)]="form.title" name="title" required maxlength="180" placeholder="e.g. Chill drive to Coorg this weekend!"
                  #titleField="ngModel" [class.input-error]="titleField.invalid && titleField.touched" />
           <span class="field-error" *ngIf="titleField.touched && titleField.errors?.['required']">Title is required.</span>
         </label>
@@ -36,14 +36,14 @@ import { AuthService } from '../services/auth.service';
           <label>
             <span>Origin</span>
             <span class="field-error" *ngIf="origin.touched && origin.errors?.['required']">Origin is required.</span>
-            <input [(ngModel)]="form.origin" name="origin" required placeholder="e.g. Bangalore"
+            <input [(ngModel)]="form.origin" name="origin" required maxlength="120" placeholder="e.g. Bangalore"
                    #origin="ngModel" [class.input-error]="origin.invalid && origin.touched" />
           </label>
 
           <label>
             <span>Destination</span>
             <span class="field-error" *ngIf="destination.touched && destination.errors?.['required']">Destination is required.</span>
-            <input [(ngModel)]="form.destination" name="destination" required placeholder="e.g. Coorg"
+            <input [(ngModel)]="form.destination" name="destination" required maxlength="120" placeholder="e.g. Coorg"
                    #destination="ngModel" [class.input-error]="destination.invalid && destination.touched" />
           </label>
 
@@ -86,7 +86,8 @@ import { AuthService } from '../services/auth.service';
             <span>Total seats</span>
             <span class="field-error" *ngIf="seats.touched && seats.errors?.['required']">Number of seats is required.</span>
             <span class="field-error" *ngIf="seats.touched && seats.errors?.['min']">Must be at least 1 seat.</span>
-            <input [(ngModel)]="form.seatsTotal" name="seatsTotal" type="number" required min="1"
+            <span class="field-error" *ngIf="seats.touched && seats.errors?.['max']">Cannot exceed 20 seats.</span>
+            <input [(ngModel)]="form.seatsTotal" name="seatsTotal" type="number" required min="1" max="20" step="1"
                    placeholder="e.g. 4"
                    #seats="ngModel" [class.input-error]="seats.invalid && seats.touched" />
           </label>
@@ -95,9 +96,10 @@ import { AuthService } from '../services/auth.service';
             <span>Estimated split per person (Rs)</span>
             <span class="field-error" *ngIf="split.touched && split.errors?.['required']">Estimated split is required.</span>
             <span class="field-error" *ngIf="split.touched && split.errors?.['min']">Amount must be greater than 0.</span>
+            <span class="field-error" *ngIf="split.touched && split.errors?.['max']">Cannot exceed ₹5,00,000.</span>
             <div class="input-prefix-wrap">
               <span class="input-prefix">Rs</span>
-              <input [(ngModel)]="form.estimatedSplit" name="estimatedSplit" type="number" required min="1"
+              <input [(ngModel)]="form.estimatedSplit" name="estimatedSplit" type="number" required min="1" max="500000"
                      placeholder="e.g. 1200"
                      #split="ngModel" [class.input-error]="split.invalid && split.touched" />
             </div>
@@ -163,7 +165,7 @@ import { AuthService } from '../services/auth.service';
         <label>
           <span>Meeting point</span>
           <span class="field-error" *ngIf="meetingPt.touched && meetingPt.errors?.['required']">Meeting point is required.</span>
-          <input [(ngModel)]="form.meetingPoint" name="meetingPoint" required
+          <input [(ngModel)]="form.meetingPoint" name="meetingPoint" required maxlength="180"
                  placeholder="e.g. Hebbal flyover, near petrol pump"
                  #meetingPt="ngModel" [class.input-error]="meetingPt.invalid && meetingPt.touched" />
         </label>
@@ -171,7 +173,7 @@ import { AuthService } from '../services/auth.service';
         <label>
           <span>Description</span>
           <span class="field-error" *ngIf="desc.touched && desc.errors?.['required']">Please add a short description for travelers.</span>
-          <textarea [(ngModel)]="form.description" name="description" rows="4" required
+          <textarea [(ngModel)]="form.description" name="description" rows="4" required maxlength="5000"
                     placeholder="Describe the route, stops, and what travelers should expect…"
                     #desc="ngModel" [class.input-error]="desc.invalid && desc.touched"></textarea>
         </label>

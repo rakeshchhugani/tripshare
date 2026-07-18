@@ -109,12 +109,12 @@ const FAQS = [
 
               <label>
                 <span>Your name</span>
-                <input [(ngModel)]="form.name" name="name" required placeholder="Full name" #nameField="ngModel" [class.input-error]="nameField.invalid && nameField.touched" />
+                <input [(ngModel)]="form.name" name="name" required maxlength="255" placeholder="Full name" #nameField="ngModel" [class.input-error]="nameField.invalid && nameField.touched" />
               </label>
 
               <label>
                 <span>Email address</span>
-                <input [(ngModel)]="form.email" name="email" type="email" required placeholder="you@example.com" #emailField="ngModel" [class.input-error]="emailField.invalid && emailField.touched" />
+                <input [(ngModel)]="form.email" name="email" type="email" required email maxlength="255" placeholder="you@example.com" #emailField="ngModel" [class.input-error]="emailField.invalid && emailField.touched" />
               </label>
 
               <label>
@@ -132,7 +132,7 @@ const FAQS = [
 
               <label>
                 <span>Message</span>
-                <textarea [(ngModel)]="form.message" name="message" required rows="5" placeholder="Describe your issue or question in detail..." #msgField="ngModel" [class.input-error]="msgField.invalid && msgField.touched"></textarea>
+                <textarea [(ngModel)]="form.message" name="message" required rows="5" maxlength="5000" placeholder="Describe your issue or question in detail..." #msgField="ngModel" [class.input-error]="msgField.invalid && msgField.touched"></textarea>
               </label>
 
               <p class="error-msg" *ngIf="error()">{{ error() }}</p>

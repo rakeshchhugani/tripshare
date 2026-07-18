@@ -123,7 +123,7 @@ const STATUS_LABEL: Record<string, string> = {
                 <option *ngFor="let r of reportReasons" [value]="r.value">{{ r.label }}</option>
               </select>
               <label class="report-label">Details (optional)</label>
-              <textarea class="report-textarea" rows="3" [ngModel]="reportDetails()" (ngModelChange)="reportDetails.set($event)" placeholder="Anything else we should know?"></textarea>
+              <textarea class="report-textarea" rows="3" maxlength="1000" [ngModel]="reportDetails()" (ngModelChange)="reportDetails.set($event)" placeholder="Anything else we should know?"></textarea>
               <label class="report-checkbox">
                 <input type="checkbox" [ngModel]="reportAlsoBlock()" (ngModelChange)="reportAlsoBlock.set($event)">
                 Also block this user

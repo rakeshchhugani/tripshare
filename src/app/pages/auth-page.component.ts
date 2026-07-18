@@ -121,12 +121,12 @@ import { AuthService } from '../services/auth.service';
           </div>
 
           <form (ngSubmit)="saveProfile()">
-            <label><span>Full name</span><input [(ngModel)]="form.name" name="name" /></label>
+            <label><span>Full name</span><input [(ngModel)]="form.name" name="name" maxlength="120" /></label>
             <label><span>Email</span><input [value]="auth.user()!.email" name="email" disabled /></label>
             <label>
               <span>Phone</span>
               <div class="phone-verify-row">
-                <input [(ngModel)]="phoneInput" name="phone" (ngModelChange)="onPhoneInputChange()" />
+                <input [(ngModel)]="phoneInput" name="phone" maxlength="20" (ngModelChange)="onPhoneInputChange()" />
                 <span class="phone-verified-badge" *ngIf="isPhoneVerified()">✓ Verified</span>
                 <button type="button" class="button outline small" *ngIf="!isPhoneVerified() && !otpStep()" [disabled]="sendingOtp() || !phoneInput" (click)="sendOtp()">
                   {{ sendingOtp() ? 'Sending…' : 'Verify' }}
@@ -142,16 +142,16 @@ import { AuthService } from '../services/auth.service';
               </div>
               <p class="otp-error" *ngIf="otpError()">{{ otpError() }}</p>
             </label>
-            <label><span>City</span><input [(ngModel)]="form.city" name="city" /></label>
-            <label><span>Bio</span><textarea [(ngModel)]="form.bio" name="bio" rows="3" placeholder="Tell hosts and travelers a bit about yourself"></textarea></label>
+            <label><span>City</span><input [(ngModel)]="form.city" name="city" maxlength="80" /></label>
+            <label><span>Bio</span><textarea [(ngModel)]="form.bio" name="bio" rows="3" maxlength="2000" placeholder="Tell hosts and travelers a bit about yourself"></textarea></label>
             <label>
               <span>Languages</span>
-              <input [(ngModel)]="languagesInput" name="languages" placeholder="e.g. Hindi, English" />
+              <input [(ngModel)]="languagesInput" name="languages" maxlength="500" placeholder="e.g. Hindi, English" />
               <p class="field-hint">Comma-separated.</p>
             </label>
             <label>
               <span>Interests</span>
-              <input [(ngModel)]="interestsInput" name="interests" placeholder="e.g. Road Trips, Hiking, Photography" />
+              <input [(ngModel)]="interestsInput" name="interests" maxlength="500" placeholder="e.g. Road Trips, Hiking, Photography" />
               <p class="field-hint">Comma-separated. Shown on your host profile.</p>
             </label>
             <label>
@@ -164,7 +164,7 @@ import { AuthService } from '../services/auth.service';
             </label>
             <label *ngIf="form.role === 'host' || form.role === 'both'">
               <span>Vehicle (optional)</span>
-              <input [(ngModel)]="form.vehicleInfo" name="vehicleInfo" placeholder="e.g. White Swift Dzire" />
+              <input [(ngModel)]="form.vehicleInfo" name="vehicleInfo" maxlength="255" placeholder="e.g. White Swift Dzire" />
               <p class="field-hint">Shown to travelers considering your trips.</p>
             </label>
             <div class="field-block">
@@ -280,7 +280,7 @@ import { AuthService } from '../services/auth.service';
                 <span>Full name</span>
                 <span class="field-error" *ngIf="regName.touched && regName.errors?.['required']">Name is required.</span>
                 <span class="field-error" *ngIf="regName.touched && regName.errors?.['minlength']">Name must be at least 2 characters.</span>
-                <input [(ngModel)]="registerForm.name" name="regName" required minlength="2"
+                <input [(ngModel)]="registerForm.name" name="regName" required minlength="2" maxlength="120"
                        placeholder="e.g. Priya Sharma"
                        #regName="ngModel" [class.input-error]="regName.invalid && regName.touched" />
               </label>
@@ -289,7 +289,7 @@ import { AuthService } from '../services/auth.service';
                 <span>Email</span>
                 <span class="field-error" *ngIf="regEmail.touched && regEmail.errors?.['required']">Email is required.</span>
                 <span class="field-error" *ngIf="regEmail.touched && regEmail.errors?.['email']">Enter a valid email address.</span>
-                <input [(ngModel)]="registerForm.email" name="regEmail" type="email" required email
+                <input [(ngModel)]="registerForm.email" name="regEmail" type="email" required email maxlength="180"
                        placeholder="you@example.com"
                        #regEmail="ngModel" [class.input-error]="regEmail.invalid && regEmail.touched" />
               </label>
@@ -298,8 +298,8 @@ import { AuthService } from '../services/auth.service';
                 <span>Phone</span>
                 <span class="field-error" *ngIf="regPhone.touched && regPhone.errors?.['required']">Phone number is required.</span>
                 <span class="field-error" *ngIf="regPhone.touched && regPhone.errors?.['pattern']">Enter a valid phone number (at least 10 digits).</span>
-                <input [(ngModel)]="registerForm.phone" name="regPhone" required
-                       pattern="^[+]?[0-9][0-9 \-]{9,}$"
+                <input [(ngModel)]="registerForm.phone" name="regPhone" required maxlength="20"
+                       pattern="^[+]?[0-9][0-9 \-]{9,14}$"
                        #regPhone="ngModel" [class.input-error]="regPhone.invalid && regPhone.touched"
                        placeholder="+91 98765 43210" />
               </label>
@@ -308,7 +308,7 @@ import { AuthService } from '../services/auth.service';
                 <span>City</span>
                 <span class="field-error" *ngIf="regCity.touched && regCity.errors?.['required']">City is required.</span>
                 <span class="field-error" *ngIf="regCity.touched && regCity.errors?.['minlength']">Enter a valid city name.</span>
-                <input [(ngModel)]="registerForm.city" name="regCity" required minlength="2"
+                <input [(ngModel)]="registerForm.city" name="regCity" required minlength="2" maxlength="80"
                        placeholder="e.g. Bengaluru"
                        #regCity="ngModel" [class.input-error]="regCity.invalid && regCity.touched" />
               </label>
@@ -335,10 +335,11 @@ import { AuthService } from '../services/auth.service';
               <label class="input-field">
                 <span>Password</span>
                 <span class="field-error" *ngIf="regPassword.touched && regPassword.errors?.['required']">Password is required.</span>
-                <span class="field-error" *ngIf="regPassword.touched && regPassword.errors?.['minlength']">Password must be at least 8 characters.</span>
+                <span class="field-error" *ngIf="regPassword.touched && regPassword.errors?.['pattern']">Password must be at least 8 characters and include a letter and a number.</span>
                 <input [(ngModel)]="registerForm.password" name="regPassword" type="password"
-                       required minlength="8" placeholder="Minimum 8 characters"
+                       required maxlength="72" pattern="(?=.*[A-Za-z])(?=.*\d).{8,}" placeholder="Minimum 8 characters, with a letter and a number"
                        #regPassword="ngModel" [class.input-error]="regPassword.invalid && regPassword.touched" />
+                <span class="field-hint" *ngIf="!regPassword.invalid || !regPassword.touched">Use 8+ characters with at least one letter and one number.</span>
               </label>
 
               <button class="button primary full" type="submit" [disabled]="registering()">

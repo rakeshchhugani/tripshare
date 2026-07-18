@@ -36,18 +36,19 @@ import { ApiService } from '../services/api.service';
 
           <label>
             <span>New password</span>
-            <input [(ngModel)]="password" name="password" type="password" required
-                   minlength="8" placeholder="Minimum 8 characters" [disabled]="loading()" />
+            <input [(ngModel)]="password" name="password" type="password" required maxlength="72"
+                   placeholder="Minimum 8 characters, with a letter and a number" [disabled]="loading()" />
+            <p class="field-hint">Use 8+ characters with at least one letter and one number.</p>
           </label>
 
           <label>
             <span>Confirm new password</span>
-            <input [(ngModel)]="confirm" name="confirm" type="password" required
+            <input [(ngModel)]="confirm" name="confirm" type="password" required maxlength="72"
                    placeholder="Repeat password" [disabled]="loading()" />
           </label>
 
           <button class="button primary full" type="submit"
-                  [disabled]="loading() || password.length < 8 || password !== confirm">
+                  [disabled]="loading() || !isStrongPassword(password) || password !== confirm">
             <span *ngIf="loading()" class="btn-spinner"></span>
             {{ loading() ? 'Updating...' : 'Update password' }}
           </button>
@@ -95,12 +96,21 @@ export class ResetPasswordPageComponent {
   readonly error = signal('');
   readonly done = signal(false);
 
+  private readonly passwordRe = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
+
+  isStrongPassword(password: string): boolean {
+    return this.passwordRe.test(password);
+  }
+
   submit(): void {
     if (this.password !== this.confirm) {
       this.error.set('Passwords do not match.');
       return;
     }
-    if (this.password.length < 8) return;
+    if (!this.isStrongPassword(this.password)) {
+      this.error.set('Password must be at least 8 characters and include a letter and a number.');
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
     this.api.resetPassword(this.token, this.password).subscribe({

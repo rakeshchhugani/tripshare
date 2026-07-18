@@ -393,7 +393,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                     <div class="stars-row">
                       <button *ngFor="let s of starNums" type="button" class="star-btn" [class.star-on]="travelerRating >= s" (click)="travelerRating = s">★</button>
                     </div>
-                    <textarea [(ngModel)]="travelerComment" name="travelerComment" rows="2" placeholder="Comment (optional)"></textarea>
+                    <textarea [(ngModel)]="travelerComment" name="travelerComment" rows="2" maxlength="2000" placeholder="Comment (optional)"></textarea>
                     <p class="request-error" *ngIf="reviewError()">{{ reviewError() }}</p>
                     <div class="inline-rate-actions">
                       <button class="button primary small" type="button" (click)="submitTravelerReview()" [disabled]="submittingReview() || travelerRating === 0">{{ submittingReview() ? 'Submitting...' : 'Submit' }}</button>
@@ -405,6 +405,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <div class="empty-seats-group" *ngIf="trip()!.seatsLeft > 0 && trip()!.status !== 'completed' && trip()!.status !== 'in_progress'">
                   <div class="empty-circles">
                     <div class="member-avatar-empty" *ngFor="let _ of emptySeats()"></div>
+                    <div class="member-avatar-empty member-avatar-overflow" *ngIf="emptySeatsOverflow() > 0">+{{ emptySeatsOverflow() }}</div>
                   </div>
                   <span class="seats-left-text">{{ trip()!.seatsLeft }} Seat{{ trip()!.seatsLeft !== 1 ? 's' : '' }} Left</span>
                 </div>
@@ -446,10 +447,11 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <h4>Add expense</h4>
                 <div class="expense-form-grid">
                   <select [(ngModel)]="newExpenseType" name="expenseType"><option value="" disabled>Type</option><option *ngFor="let t of expenseTypes" [value]="t">{{ t }}</option></select>
-                  <input [(ngModel)]="newExpenseAmount" name="expenseAmount" type="number" min="1" placeholder="Amount (Rs)" />
-                  <input [(ngModel)]="newExpenseNotes" name="expenseNotes" placeholder="Notes (optional)" />
+                  <input [(ngModel)]="newExpenseAmount" name="expenseAmount" type="number" min="1" max="1000000" placeholder="Amount (Rs)" />
+                  <input [(ngModel)]="newExpenseNotes" name="expenseNotes" maxlength="255" placeholder="Notes (optional)" />
                   <button class="button primary" type="submit">Add</button>
                 </div>
+                <p class="request-error" *ngIf="expenseError()">{{ expenseError() }}</p>
               </form>
             </div>
 
@@ -592,8 +594,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                   <form class="bk-join-form request-card" (ngSubmit)="submitRequest()">
                     <p class="bk-join-heading">Request to join</p>
                     <p class="request-error" *ngIf="requestError()">{{ requestError() }}</p>
-                    <textarea [(ngModel)]="intro" name="intro" rows="3" placeholder="Short intro — who you are and why you want to join"></textarea>
-                    <input [(ngModel)]="pickupPreference" name="pickupPreference" placeholder="Pickup preference (e.g. Hebbal, or flexible)" />
+                    <textarea [(ngModel)]="intro" name="intro" rows="3" maxlength="2000" placeholder="Short intro — who you are and why you want to join"></textarea>
+                    <input [(ngModel)]="pickupPreference" name="pickupPreference" maxlength="180" placeholder="Pickup preference (e.g. Hebbal, or flexible)" />
                     <button class="bk-join-btn" type="submit" [disabled]="submittingRequest()">
                       <span *ngIf="submittingRequest()" class="btn-spinner"></span>
                       {{ submittingRequest() ? 'Sending...' : 'Join This Trip' }}
@@ -628,8 +630,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <form *ngIf="showRerequestForm()" class="bk-join-form" (ngSubmit)="submitRequest()">
                   <p class="bk-join-heading">Request to join again</p>
                   <p class="request-error" *ngIf="requestError()">{{ requestError() }}</p>
-                  <textarea [(ngModel)]="intro" name="intro" rows="3" placeholder="Short intro — who you are and why you want to join"></textarea>
-                  <input [(ngModel)]="pickupPreference" name="pickupPreference" placeholder="Pickup preference" />
+                  <textarea [(ngModel)]="intro" name="intro" rows="3" maxlength="2000" placeholder="Short intro — who you are and why you want to join"></textarea>
+                  <input [(ngModel)]="pickupPreference" name="pickupPreference" maxlength="180" placeholder="Pickup preference" />
                   <div style="display:flex;gap:10px">
                     <button class="bk-join-btn" type="submit" style="flex:1" [disabled]="submittingRequest()">
                       <span *ngIf="submittingRequest()" class="btn-spinner"></span>
@@ -676,7 +678,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                   <div class="stars-row">
                     <button *ngFor="let s of starNums" type="button" class="star-btn" [class.star-on]="hostRating >= s" (click)="hostRating = s">★</button>
                   </div>
-                  <textarea [(ngModel)]="hostReviewComment" name="hostReviewComment" rows="3" placeholder="Comment (optional)"></textarea>
+                  <textarea [(ngModel)]="hostReviewComment" name="hostReviewComment" rows="3" maxlength="2000" placeholder="Comment (optional)"></textarea>
                   <p class="request-error" *ngIf="reviewError()">{{ reviewError() }}</p>
                   <button class="button primary full" type="button" (click)="submitHostReview()" [disabled]="submittingReview() || hostRating === 0">
                     {{ submittingReview() ? 'Submitting...' : 'Submit review' }}
@@ -1099,6 +1101,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .empty-seats-group { display:flex; flex-direction:column; align-items:center; gap:6px; }
     .empty-circles { display:flex; gap:10px; }
     .member-avatar-empty { width:52px; height:52px; border-radius:50%; border:2px dashed var(--line); }
+    .member-avatar-overflow { display:flex; align-items:center; justify-content:center; border-style:solid; background:var(--soft); color:var(--body); font-size:13px; font-weight:800; }
     .seats-left-text { font-size:12px; font-weight:700; color:var(--blue); text-align:center; }
     /* rate form */
     .rated-badge { padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#e8faf4; color:#0b5f4b; }
@@ -1732,6 +1735,7 @@ export class TripDetailPageComponent implements OnDestroy {
   newExpenseAmount = '';
   newExpenseNotes = '';
   readonly expenseTypes = ['Fuel', 'Tolls', 'Food', 'Stay', 'Other'];
+  readonly expenseError = signal('');
 
   readonly currentUserRole = computed<'host' | 'member' | 'pending' | 'rejected' | 'withdrawn' | 'none'>(() => {
     const user = this.auth.user();
@@ -1758,9 +1762,17 @@ export class TripDetailPageComponent implements OnDestroy {
     return this.approvedMembers().length >= trip.seatsTotal;
   });
 
-  readonly emptySeats = computed(() => {
+  private readonly MAX_EMPTY_SEAT_CIRCLES = 6;
+
+  readonly emptySeatsOverflow = computed(() => {
     const left = this.trip()?.seatsLeft ?? 0;
-    return Array(Math.max(0, Math.min(left, 8))).fill(0);
+    return Math.max(0, left - this.MAX_EMPTY_SEAT_CIRCLES);
+  });
+
+  readonly emptySeats = computed(() => {
+    const left = Math.max(0, this.trip()?.seatsLeft ?? 0);
+    const visible = this.emptySeatsOverflow() > 0 ? this.MAX_EMPTY_SEAT_CIRCLES - 1 : Math.min(left, this.MAX_EMPTY_SEAT_CIRCLES);
+    return Array(visible).fill(0);
   });
 
   readonly daysUntilDeparture = computed((): number => {
@@ -2119,20 +2131,30 @@ export class TripDetailPageComponent implements OnDestroy {
 
   submitExpense(): void {
     const activeTrip = this.trip();
-    if (!activeTrip || !this.newExpenseType || !this.newExpenseAmount) return;
+    this.expenseError.set('');
+    if (!activeTrip || !this.newExpenseType || !this.newExpenseAmount) {
+      this.expenseError.set('Please select a type and enter an amount.');
+      return;
+    }
 
     const amount = Number(this.newExpenseAmount);
-    if (!amount || amount <= 0) return;
+    if (!amount || amount <= 0 || amount > 1000000) {
+      this.expenseError.set('Amount must be a positive number up to ₹10,00,000.');
+      return;
+    }
 
     this.api.addExpense(String(activeTrip.id), {
       expenseType: this.newExpenseType,
       amount,
       notes: this.newExpenseNotes
-    }).subscribe((expense) => {
-      this.expenses.update((list) => [...list, expense]);
-      this.newExpenseType = '';
-      this.newExpenseAmount = '';
-      this.newExpenseNotes = '';
+    }).subscribe({
+      next: (expense) => {
+        this.expenses.update((list) => [...list, expense]);
+        this.newExpenseType = '';
+        this.newExpenseAmount = '';
+        this.newExpenseNotes = '';
+      },
+      error: (err) => this.expenseError.set(err?.error?.message || 'Failed to add expense.')
     });
   }
 

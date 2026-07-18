@@ -18,7 +18,7 @@ import { ApiService } from '../services/api.service';
           <p class="error-msg" *ngIf="error()">{{ error() }}</p>
           <label>
             <span>Email address</span>
-            <input [(ngModel)]="email" name="email" type="email" required
+            <input [(ngModel)]="email" name="email" type="email" required maxlength="180"
                    placeholder="you@example.com" [disabled]="loading()" />
           </label>
           <button class="button primary full" type="submit" [disabled]="loading() || !email.trim()">
@@ -78,9 +78,15 @@ export class ForgotPasswordPageComponent {
   readonly error = signal('');
   readonly sent = signal(false);
 
+  private readonly emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   submit(): void {
     const trimmed = this.email.trim();
     if (!trimmed) return;
+    if (!this.emailRe.test(trimmed)) {
+      this.error.set('Please enter a valid email address.');
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
     this.api.forgotPassword(trimmed).subscribe({
