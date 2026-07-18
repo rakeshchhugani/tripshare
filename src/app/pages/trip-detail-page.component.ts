@@ -6,12 +6,13 @@ import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Geolocation } from '@capacitor/geolocation';
-import { ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
+import { ArrivalConfirmationStatus, ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
+import { effectiveTripBadge, tripHealthCopy, tripHealthTier, tripStatusLabel } from '../utils/trip-status.util';
 
 function travelPhoto(destination: string, title = '', category?: string | null): string {
   const t = `${destination} ${title}`.toLowerCase();
@@ -535,19 +536,54 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <span class="urg-dot"></span>{{ urgencyLabel() }}
               </div>
 
-              <!-- Host overdue banner -->
-              <div class="bk-overdue-banner" *ngIf="isDepartureOverdue() && currentUserRole() === 'host'">
-                <div class="bk-overdue-icon">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+              <!-- Trip Health card: visible to host + members whenever the trip is in an exception state -->
+              <div class="trip-health-card" *ngIf="tripHealth() as health" [class]="'th-' + currentTripBadge()">
+                <div class="th-body">
+                  <strong>{{ health.title }}</strong>
+                  <p>{{ health.body }}</p>
                 </div>
-                <div class="bk-overdue-body">
-                  <strong>Departure date passed</strong>
-                  <p>Your trip is still listed as open. Please update the status so travelers know what's happening.</p>
-                  <div class="bk-overdue-actions">
-                    <button class="bk-overdue-btn bk-overdue-start" (click)="updateTripStatus('in_progress')">Mark as Started</button>
-                    <button class="bk-overdue-btn bk-overdue-cancel" (click)="updateTripStatus('cancelled')">Cancel Trip</button>
+                <div class="bk-overdue-actions" *ngIf="currentTripBadge() === 'awaiting_host' && currentUserRole() === 'host'">
+                  <button class="bk-overdue-btn bk-overdue-start" (click)="updateTripStatus('in_progress')">Mark as Started</button>
+                  <button class="bk-overdue-btn bk-overdue-cancel" (click)="updateTripStatus('cancelled')">Cancel Trip</button>
+                </div>
+              </div>
+
+              <!-- Verification Response card: approved travelers confirm whether the host arrived -->
+              <div class="bk-notice review-prompt" *ngIf="showArrivalPrompt()">
+                <ng-container *ngIf="!arrivalConfirmation()?.myResponse; else votedTpl">
+                  <strong>Has the host arrived?</strong>
+                  <p>Please let us know so we can confirm what happened with this trip.</p>
+                  <p class="request-error" *ngIf="arrivalError()">{{ arrivalError() }}</p>
+                  <div class="arrival-vote-row">
+                    <button type="button" class="button primary small" [disabled]="submittingArrival()" (click)="submitArrivalResponse('arrived')">Yes, host arrived</button>
+                    <button type="button" class="button danger-outline small" [disabled]="submittingArrival()" (click)="submitArrivalResponse('no_show')">No, host didn't arrive</button>
                   </div>
-                </div>
+                </ng-container>
+                <ng-template #votedTpl>
+                  <strong>Thanks for confirming</strong>
+                  <p>You said the host {{ arrivalConfirmation()!.myResponse === 'arrived' ? 'arrived' : 'did not arrive' }}. We'll notify everyone once this is resolved.</p>
+                </ng-template>
+                <p class="arrival-tally" *ngIf="arrivalConfirmation() as ac">{{ ac.arrivedCount + ac.noShowCount }} of {{ ac.minRequired }} needed responses so far.</p>
+              </div>
+
+              <!-- No-show reason picker: host explains / disputes a Host No-show verdict -->
+              <div class="bk-notice review-prompt" *ngIf="showNoShowReasonForm()">
+                <strong>What happened?</strong>
+                <p>Participants reported you didn't arrive for this trip. Submitting a reason moves this to Under Review.</p>
+                <select [(ngModel)]="noShowReason" name="noShowReason">
+                  <option value="" disabled>Select a reason</option>
+                  <option value="vehicle_breakdown">Vehicle breakdown</option>
+                  <option value="medical_emergency">Medical emergency</option>
+                  <option value="weather_issue">Weather issue</option>
+                  <option value="accident">Accident</option>
+                  <option value="cancelled_forgot_update">Cancelled but forgot to update</option>
+                  <option value="other">Other</option>
+                </select>
+                <textarea [(ngModel)]="noShowDetails" name="noShowDetails" rows="3" maxlength="500" placeholder="Add any details (optional)"></textarea>
+                <p class="request-error" *ngIf="noShowReasonError()">{{ noShowReasonError() }}</p>
+                <button class="button primary full" type="button" [disabled]="submittingNoShowReason() || !noShowReason" (click)="submitNoShowReasonForm()">
+                  {{ submittingNoShowReason() ? 'Submitting...' : 'Submit' }}
+                </button>
               </div>
 
               <!-- Status notices (sold out, in progress, completed, cancelled) -->
@@ -948,7 +984,12 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hi-in_progress { background:rgba(18,105,243,.35); color:#fff; border:1px solid rgba(18,105,243,.55); }
     .hi-completed { background:rgba(124,92,191,.35); color:#fff; border:1px solid rgba(124,92,191,.55); }
     .hi-cancelled { background:rgba(178,67,49,.35); color:#fff; border:1px solid rgba(178,67,49,.55); }
-    .hi-overdue { background:rgba(178,67,49,.4); color:#fff; border:1px solid rgba(178,67,49,.6); }
+    .hi-awaiting_host { background:rgba(240,197,80,.35); color:#fff; border:1px solid rgba(240,197,80,.6); }
+    .hi-pending_verification { background:rgba(240,197,80,.35); color:#fff; border:1px solid rgba(240,197,80,.6); }
+    .hi-host_no_show { background:rgba(178,67,49,.4); color:#fff; border:1px solid rgba(178,67,49,.6); }
+    .hi-under_review { background:rgba(240,197,80,.35); color:#fff; border:1px solid rgba(240,197,80,.6); }
+    .hi-outcome_unknown { background:rgba(148,163,184,.35); color:#fff; border:1px solid rgba(148,163,184,.55); }
+    .hi-expired { background:rgba(148,163,184,.35); color:#fff; border:1px solid rgba(148,163,184,.55); }
 
     /* ── Page body ── */
     .page-body { display:grid; grid-template-columns:1fr 300px; gap:24px; align-items:start; padding-top:24px; padding-bottom:60px; }
@@ -1210,6 +1251,21 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-overdue-start { background:var(--blue); color:#fff; }
     .bk-overdue-cancel { background:#fff0ee; color:#b24331; border:1.5px solid #f5c5be; }
     .bk-overdue-btn:hover { opacity:.85; }
+
+    /* Trip Health card — visible to host + members whenever the trip is in an exception state */
+    .trip-health-card { padding:12px; border-radius:12px; display:grid; gap:10px; border:1.5px solid; }
+    .trip-health-card .th-body strong { font-size:13px; font-weight:700; display:block; margin-bottom:3px; }
+    .trip-health-card .th-body p { margin:0; font-size:12px; color:var(--body); line-height:1.5; }
+    .trip-health-card.th-awaiting_host, .trip-health-card.th-pending_verification, .trip-health-card.th-under_review { background:#fff8e1; border-color:#f0c550; }
+    .trip-health-card.th-awaiting_host .th-body strong, .trip-health-card.th-pending_verification .th-body strong, .trip-health-card.th-under_review .th-body strong { color:#a07800; }
+    .trip-health-card.th-host_no_show { background:#fff0ee; border-color:#f5c5be; }
+    .trip-health-card.th-host_no_show .th-body strong { color:#b24331; }
+    .trip-health-card.th-outcome_unknown, .trip-health-card.th-expired { background:#f3f4f6; border-color:#d1d5db; }
+    .trip-health-card.th-outcome_unknown .th-body strong, .trip-health-card.th-expired .th-body strong { color:#6b7280; }
+    .arrival-vote-row { display:flex; gap:8px; }
+    .arrival-vote-row .button { flex:1; }
+    .arrival-tally { margin:0; font-size:11px; color:var(--body); }
+
     .bk-notice { padding:12px; border-radius:12px; background:#fff5ec; display:grid; gap:8px; }
     .bk-notice strong { font-size:13px; font-weight:700; display:block; }
     .bk-notice p { margin:0; font-size:12px; color:var(--body); line-height:1.5; }
@@ -1219,6 +1275,12 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-notice.pending-state strong { color:#f0ad4e; }
     .bk-notice.overdue-notice { background:#fff8e1; border:1px solid #f0c550; }
     .bk-notice.overdue-notice strong { color:#a06600; }
+    .bk-notice.awaiting_host-notice, .bk-notice.pending_verification-notice, .bk-notice.under_review-notice { background:#fff8e1; border:1px solid #f0c550; }
+    .bk-notice.awaiting_host-notice strong, .bk-notice.pending_verification-notice strong, .bk-notice.under_review-notice strong { color:#a06600; }
+    .bk-notice.host_no_show-notice { background:#fff0ee; border:1px solid #f5c5be; }
+    .bk-notice.host_no_show-notice strong { color:#b24331; }
+    .bk-notice.outcome_unknown-notice, .bk-notice.expired-notice { background:#f3f4f6; border:1px solid #d1d5db; }
+    .bk-notice.outcome_unknown-notice strong, .bk-notice.expired-notice strong { color:#6b7280; }
     .bk-notice.rejected-state { background:#fff0ee; border:1px solid #f5c5be; }
     .bk-notice.rejected-state strong { color:#b24331; }
     .bk-notice.withdrawn-state { background:#f3f4f6; border:1px solid #d1d5db; }
@@ -1510,6 +1572,21 @@ export class TripDetailPageComponent implements OnDestroy {
   hostReviewComment = '';
   travelerRating = 0;
   travelerComment = '';
+
+  readonly arrivalConfirmation = signal<ArrivalConfirmationStatus | null>(null);
+  readonly submittingArrival = signal(false);
+  readonly arrivalError = signal('');
+  readonly submittingNoShowReason = signal(false);
+  readonly noShowReasonError = signal('');
+  noShowReason = '';
+  noShowDetails = '';
+
+  readonly currentTripBadge = computed(() => this.deriveTripBadge(this.trip()?.status ?? '', this.trip()?.seatsLeft ?? 0));
+  readonly tripHealth = computed(() => tripHealthCopy(this.currentTripBadge()));
+  readonly showArrivalPrompt = computed(() => this.currentTripBadge() === 'pending_verification' && this.currentUserRole() === 'member');
+  readonly showNoShowReasonForm = computed(() =>
+    this.currentTripBadge() === 'host_no_show' && this.currentUserRole() === 'host' && !this.trip()?.noShowReasonSubmittedAt
+  );
 
   readonly genderBlocked = computed(() => {
     const pref = this.trip()?.genderPreference;
@@ -1909,6 +1986,12 @@ export class TripDetailPageComponent implements OnDestroy {
           this.loading.set(false);
           if (this.auth.isAuthenticated()) {
             this.api.isTripSaved(trip.id).subscribe(r => this.isSaved.set(r.saved));
+            if (trip.verificationState === 'waiting' && Number(trip.host?.id) !== Number(this.auth.user()?.id)) {
+              this.api.getArrivalConfirmationStatus(trip.id).subscribe({
+                next: (status) => this.arrivalConfirmation.set(status),
+                error: () => {}
+              });
+            }
           }
           this.api.getTrips().pipe(catchError(() => of<Trip[]>([]))).subscribe(all => {
             const related = all
@@ -2167,30 +2250,68 @@ export class TripDetailPageComponent implements OnDestroy {
     });
   }
 
+  submitArrivalResponse(response: 'arrived' | 'no_show'): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.submittingArrival.set(true);
+    this.arrivalError.set('');
+    this.api.submitArrivalConfirmation(trip.id, response).subscribe({
+      next: (result) => {
+        this.submittingArrival.set(false);
+        this.trip.update((t) => t ? { ...t, verificationState: result.verificationState, outcome: result.outcome } : t);
+        this.api.getArrivalConfirmationStatus(trip.id).subscribe({
+          next: (status) => this.arrivalConfirmation.set(status),
+          error: () => {}
+        });
+      },
+      error: (err) => {
+        this.submittingArrival.set(false);
+        this.arrivalError.set(err?.error?.message || 'Failed to submit your response.');
+      }
+    });
+  }
+
+  submitNoShowReasonForm(): void {
+    const trip = this.trip();
+    if (!trip || !this.noShowReason) return;
+    this.submittingNoShowReason.set(true);
+    this.noShowReasonError.set('');
+    this.api.submitNoShowReason(trip.id, { reason: this.noShowReason, details: this.noShowDetails }).subscribe({
+      next: () => {
+        this.submittingNoShowReason.set(false);
+        this.trip.update((t) => t ? { ...t, noShowReasonSubmittedAt: new Date().toISOString(), outcome: 'under_review' } : t);
+      },
+      error: (err) => {
+        this.submittingNoShowReason.set(false);
+        this.noShowReasonError.set(err?.error?.message || 'Failed to submit reason.');
+      }
+    });
+  }
+
+  private deriveTripBadge(status: string, seatsLeft: number): string {
+    return effectiveTripBadge({
+      status,
+      seatsLeft,
+      outcome: this.trip()?.outcome,
+      verificationState: this.trip()?.verificationState,
+      isDepartureOverdue: this.isDepartureOverdue(),
+    });
+  }
+
   displayStatus(status: string, seatsLeft: number): string {
-    if (status === 'open' && this.isDepartureOverdue()) return 'overdue';
-    if (status === 'open' && seatsLeft <= 0) return 'sold_out';
-    return status;
+    return this.deriveTripBadge(status, seatsLeft);
   }
 
   statusLabel(status: string, seatsLeft: number): string {
-    const s = this.displayStatus(status, seatsLeft);
-    const map: Record<string, string> = {
-      open: 'Trip is Open',
-      sold_out: 'Sold Out',
-      overdue: 'Departure Passed',
-      in_progress: 'In Progress',
-      completed: 'Completed',
-      closed: 'Closed',
-      cancelled: 'Cancelled',
-    };
-    return map[s] ?? s.replace('_', ' ');
+    return tripStatusLabel(this.deriveTripBadge(status, seatsLeft));
   }
 
   noticeForStatus(status: string, seatsLeft: number): { title: string; body: string; cls: string } | null {
     const role = this.currentUserRole();
     if (role !== 'none' && role !== 'withdrawn') return null;
-    if (status === 'open' && this.isDepartureOverdue()) return { title: 'Departure time passed', body: 'This trip was scheduled to depart already, but the host hasn\'t updated its status yet. It may have started or been delayed.', cls: 'overdue-notice' };
+    const badge = this.deriveTripBadge(status, seatsLeft);
+    const healthCopy = tripHealthCopy(badge);
+    if (healthCopy) return { title: healthCopy.title, body: healthCopy.body, cls: `${badge}-notice` };
     if (status === 'open' && (this.isFull() || seatsLeft <= 0)) return { title: 'Trip full', body: 'All traveler seats are filled. This trip is no longer accepting join requests.', cls: 'sold-out-notice' };
     if (status === 'in_progress') return { title: 'Trip in progress', body: 'This trip has already started and is no longer accepting new members.', cls: 'progress-notice' };
     if (status === 'completed') return { title: 'Trip completed', body: 'This trip has ended.', cls: 'completed-notice' };

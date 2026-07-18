@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AppNotification, AuthResponse, ChatMessage, Conversation, DirectMessage, HostDashboard, ImageReview, JoinRequest, LandingData, PublicUser, Review, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
+import { AppNotification, ArrivalConfirmationStatus, AuthResponse, ChatMessage, Conversation, DirectMessage, HostDashboard, HostReliability, ImageReview, JoinRequest, LandingData, PublicUser, Review, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
 import { environment } from '../../environments/environment';
 
 export const mediaBaseUrl = environment.apiUrl.replace(/\/api$/, '');
@@ -89,6 +89,22 @@ export class ApiService {
 
   updateTrip(tripId: string | number, payload: Record<string, unknown>): Observable<Trip> {
     return this.http.patch<Trip>(`${this.baseUrl}/trips/${tripId}`, payload);
+  }
+
+  submitArrivalConfirmation(tripId: number | string, response: 'arrived' | 'no_show'): Observable<{ verificationState: string; outcome: string | null; myResponse: string }> {
+    return this.http.post<{ verificationState: string; outcome: string | null; myResponse: string }>(`${this.baseUrl}/trips/${tripId}/arrival-confirmation`, { response });
+  }
+
+  getArrivalConfirmationStatus(tripId: number | string): Observable<ArrivalConfirmationStatus> {
+    return this.http.get<ArrivalConfirmationStatus>(`${this.baseUrl}/trips/${tripId}/arrival-confirmation`);
+  }
+
+  submitNoShowReason(tripId: number | string, payload: { reason: string; details?: string }): Observable<{ disputed: boolean }> {
+    return this.http.post<{ disputed: boolean }>(`${this.baseUrl}/trips/${tripId}/no-show-reason`, payload);
+  }
+
+  getHostReliability(userId: number | string): Observable<HostReliability> {
+    return this.http.get<HostReliability>(`${this.baseUrl}/users/${userId}/reliability`);
   }
 
   getMyTrips(): Observable<(Trip & { requestStatus: string; requestId: number; hasReviewed: boolean; memberCount: number; travelers: { name: string; avatarUrl: string | null }[] })[]> {

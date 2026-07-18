@@ -90,6 +90,32 @@ export interface Trip {
   messages?: ChatMessage[];
   customImageUrl?: string | null;
   pendingImageUrl?: string | null;
+  outcome?: string | null;
+  verificationState?: string;
+  verificationPromptSentAt?: string | null;
+  autoCompletedAt?: string | null;
+  completionPromptSentAt?: string | null;
+  noShowReason?: string | null;
+  noShowReasonDetails?: string | null;
+  noShowReasonSubmittedAt?: string | null;
+  postponedAt?: string | null;
+}
+
+export interface ArrivalConfirmationStatus {
+  myResponse: 'arrived' | 'no_show' | null;
+  arrivedCount: number;
+  noShowCount: number;
+  minRequired: number;
+  approvedCount: number;
+  verificationState: string;
+  outcome: string | null;
+}
+
+export interface HostReliability {
+  completedTrips: number;
+  cancelledTrips: number;
+  verifiedNoShows: number;
+  reliabilityScore: number | null;
 }
 
 export interface JoinRequest {

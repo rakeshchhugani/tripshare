@@ -8,6 +8,7 @@ import { Trip } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { AvatarComponent } from '../components/avatar.component';
+import { effectiveTripBadge, tripStatusLabel as sharedTripStatusLabel } from '../utils/trip-status.util';
 
 const AVATAR_COLORS = ['#1269f3', '#0b5f4b', '#b0388a', '#e56c0a', '#7c3aed', '#047857'];
 
@@ -877,6 +878,9 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .hxb-full     { background:#e8f0ff; color:#1269f3; }
     .hxb-draft    { background:rgba(0,0,0,.55); color:#fff; }
     .hxb-cancelled{ background:#fff0ee; color:#b24331; }
+    .hxb-awaiting_host, .hxb-pending_verification, .hxb-under_review { background:#fff8e1; color:#a07800; }
+    .hxb-host_no_show { background:#fff0ee; color:#b24331; }
+    .hxb-outcome_unknown, .hxb-expired { background:#f3f4f6; color:#6b7280; }
     .hx-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
     .hx-main h3 { margin:0; font-size:16px; }
     .hx-daterange { font-size:12px; color:var(--body); font-weight:600; }
@@ -1429,7 +1433,13 @@ export class MyTripsPageComponent {
     return this.confirmedSeats(trip) * Number(trip.estimatedSplit);
   }
 
+  private static readonly EXCEPTION_BADGES = new Set([
+    'awaiting_host', 'pending_verification', 'host_no_show', 'under_review', 'outcome_unknown', 'expired'
+  ]);
+
   hostingBadgeKind(trip: Trip): string {
+    const shared = effectiveTripBadge({ status: trip.status, seatsLeft: trip.seatsLeft, outcome: trip.outcome, verificationState: trip.verificationState });
+    if (MyTripsPageComponent.EXCEPTION_BADGES.has(shared)) return shared;
     if (trip.status === 'draft') return 'draft';
     if (trip.status === 'cancelled') return 'cancelled';
     if (trip.seatsLeft <= 0) return 'full';
@@ -1438,7 +1448,9 @@ export class MyTripsPageComponent {
   }
 
   hostingBadgeLabel(trip: Trip): string {
-    switch (this.hostingBadgeKind(trip)) {
+    const kind = this.hostingBadgeKind(trip);
+    if (MyTripsPageComponent.EXCEPTION_BADGES.has(kind)) return sharedTripStatusLabel(kind);
+    switch (kind) {
       case 'draft': return 'Draft';
       case 'cancelled': return 'Cancelled';
       case 'full': return 'Fully Booked';

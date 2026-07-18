@@ -8,6 +8,7 @@ import { AvatarComponent } from '../components/avatar.component';
 import { AuthService } from '../services/auth.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
+import { effectiveTripBadge, tripStatusLabel } from '../utils/trip-status.util';
 
 const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#047857'];
 
@@ -292,7 +293,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
           <article class="trip-card past-card" *ngFor="let trip of pastTrips(dash.trips)">
             <div class="trip-img-col">
               <img class="trip-img" [src]="tripImg(trip)" [alt]="trip.title"/>
-              <span class="tc-status" [class]="'status-' + trip.status">{{ STATUS_LABELS[trip.status] }}</span>
+              <span class="tc-status" [class]="'status-' + displayStatus(trip)">{{ statusLabel(trip) }}</span>
             </div>
             <div class="trip-body">
               <div class="trip-body-top">
@@ -460,6 +461,9 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
     .status-draft       { background: rgba(0,0,0,.45); color: #fff; }
     .status-approved    { background: #e8faf4; color: #0b5f4b; }
     .status-pending     { background: #fff8e1; color: #a07800; }
+    .status-awaiting_host, .status-pending_verification, .status-under_review { background: #fff8e1; color: #a07800; }
+    .status-host_no_show { background: #fff0ee; color: #b24331; }
+    .status-outcome_unknown, .status-expired { background: #f3f7fc; color: var(--body); }
 
     /* ── SUCCESS BUTTON ── */
     .button.success { background: #0b5f4b; color: #fff; }
@@ -632,12 +636,12 @@ export class HostDashboardPageComponent implements OnDestroy {
     return result;
   }
 
-  displayStatus(trip: { status: string; seatsLeft: number }): string {
-    if (trip.status === 'open' && trip.seatsLeft <= 0) return 'sold_out';
-    return trip.status;
+  displayStatus(trip: { status: string; seatsLeft: number; outcome?: string | null; verificationState?: string }): string {
+    return effectiveTripBadge({ status: trip.status, seatsLeft: trip.seatsLeft, outcome: trip.outcome, verificationState: trip.verificationState });
   }
 
-  statusLabel(trip: { status: string; seatsLeft: number }): string {
-    return STATUS_LABELS[this.displayStatus(trip)] ?? this.displayStatus(trip);
+  statusLabel(trip: { status: string; seatsLeft: number; outcome?: string | null; verificationState?: string }): string {
+    const badge = this.displayStatus(trip);
+    return STATUS_LABELS[badge] ?? tripStatusLabel(badge);
   }
 }

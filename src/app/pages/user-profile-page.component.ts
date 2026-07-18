@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { PublicUser, UserReview, Trip } from '../models';
+import { HostReliability, PublicUser, UserReview, Trip } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { AvatarComponent } from '../components/avatar.component';
@@ -166,6 +166,11 @@ const STATUS_LABEL: Record<string, string> = {
             <div class="stat-icon si-gold">⭐</div>
             <strong class="rating-val">{{ p.rating | number:'1.1-1' }}</strong>
             <span>{{ starDisplay(p.rating) }}</span>
+          </div>
+          <div class="stat-item" *ngIf="reliability() as rel" [title]="rel.verifiedNoShows > 0 ? rel.verifiedNoShows + ' verified no-show(s)' : 'No verified no-shows'">
+            <div class="stat-icon si-green">✅</div>
+            <strong>{{ rel.reliabilityScore }}%</strong>
+            <span>Reliability</span>
           </div>
         </div>
 
@@ -360,6 +365,7 @@ const STATUS_LABEL: Record<string, string> = {
     .si-orange { background: #fff3e0; }
     .si-purple { background: #f3eeff; }
     .si-gold { background: #fff8e1; }
+    .si-green { background: #e8faf4; }
     .stat-item strong { font-size: 20px; font-weight: 900; color: var(--ink); line-height: 1; }
     .stat-item span { font-size: 11px; color: var(--body); font-weight: 600; white-space: nowrap; }
     .rating-val { color: #e5930a !important; }
@@ -483,6 +489,7 @@ export class UserProfilePageComponent {
   readonly reviews = signal<UserReview[]>([]);
   readonly hostedTrips = signal<Trip[]>([]);
   readonly traveledCount = signal(0);
+  readonly reliability = signal<HostReliability | null>(null);
   readonly loading = signal(true);
   readonly messaging = signal(false);
   readonly isBlocked = signal(false);
@@ -575,6 +582,7 @@ export class UserProfilePageComponent {
       this.reviews.set([]);
       this.hostedTrips.set([]);
       this.traveledCount.set(0);
+      this.reliability.set(null);
 
       forkJoin({
         profile: this.api.getUser(id),
@@ -587,6 +595,10 @@ export class UserProfilePageComponent {
           this.hostedTrips.set(trips.hosted as Trip[]);
           this.traveledCount.set(trips.traveledCount);
           this.loading.set(false);
+          this.api.getHostReliability(profile.id).subscribe({
+            next: (rel) => this.reliability.set(rel.reliabilityScore !== null ? rel : null),
+            error: () => {}
+          });
           if (this.auth.isAuthenticated() && this.auth.user()?.id !== profile.id) {
             this.api.getMyBlockedUsers().subscribe({
               next: (blocks) => this.isBlocked.set(blocks.some((b) => b.id === profile.id)),
