@@ -7,6 +7,7 @@ import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail
 import { sendPushToTokens } from '../utils/push.js';
 import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
+import { isValidEmail, isStrongPassword, isValidPhone, isNonEmptyString, isPositiveNumber, validateTripPayload, EXPENSE_TYPES } from '../utils/validation.js';
 
 const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
 const upload = multer({
@@ -133,6 +134,12 @@ export function createApiRouter(service, sessions) {
 
   router.post('/trips', requireAuth, async (req, res, next) => {
     try {
+      const isDraft = req.body.status === 'draft';
+      const validationError = validateTripPayload(req.body, { partial: isDraft });
+      if (validationError) {
+        res.status(400).json({ message: validationError });
+        return;
+      }
       res.status(201).json(await service.createTrip({ ...req.body, hostUserId: req.auth.userId }));
     } catch (error) {
       next(error);
@@ -207,6 +214,27 @@ export function createApiRouter(service, sessions) {
 
   router.post('/trips/:tripId/requests', requireAuth, async (req, res, next) => {
     try {
+      if (!isNonEmptyString(req.body.intro, 2000) || !isNonEmptyString(req.body.pickupPreference, 180)) {
+        res.status(400).json({ message: 'An intro and pickup preference are required (pickup preference must be 180 characters or fewer).' });
+        return;
+      }
+      const trip = await service.getTripById(req.params.tripId);
+      if (!trip) {
+        res.status(404).json({ message: 'Trip not found.' });
+        return;
+      }
+      if (Number(trip.host.id) === Number(req.auth.userId)) {
+        res.status(400).json({ message: 'You cannot request to join your own trip.' });
+        return;
+      }
+      if (trip.status !== 'open') {
+        res.status(400).json({ message: 'This trip is not currently open for requests.' });
+        return;
+      }
+      if (trip.seatsLeft <= 0) {
+        res.status(400).json({ message: 'This trip is fully booked.' });
+        return;
+      }
       const hostContact = await service.getTripHostContact(req.params.tripId);
       if (hostContact && await service.isBlockedEitherWay(req.auth.userId, hostContact.hostUserId)) {
         res.status(403).json({ message: 'Unable to request this trip.' });
@@ -243,18 +271,39 @@ export function createApiRouter(service, sessions) {
     }
   });
 
-  router.post('/trips/:tripId/expenses', requireAuth, async (req, res, next) => {
-    try {
-      res.status(201).json(await service.addExpense(req.params.tripId, req.body));
-    } catch (error) {
-      next(error);
-    }
-  });
-
   async function isTripParticipant(tripId, userId) {
     const participantIds = await service.getTripParticipantUserIds(tripId);
     return participantIds.map(Number).includes(Number(userId));
   }
+
+  async function getTripIfHost(tripId, userId) {
+    const trip = await service.getTripById(tripId);
+    if (!trip || Number(trip.host.id) !== Number(userId)) return null;
+    return trip;
+  }
+
+  router.post('/trips/:tripId/expenses', requireAuth, async (req, res, next) => {
+    try {
+      if (!(await getTripIfHost(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Only the host can add expenses to this trip.' });
+        return;
+      }
+      const amount = Number(req.body.amount);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
+        res.status(400).json({ message: 'Amount must be a positive number up to ₹10,00,000.' });
+        return;
+      }
+      const expenseType = String(req.body.expenseType || '');
+      if (!EXPENSE_TYPES.includes(expenseType)) {
+        res.status(400).json({ message: 'A valid expense type is required.' });
+        return;
+      }
+      const notes = String(req.body.notes || '').slice(0, 255);
+      res.status(201).json(await service.addExpense(req.params.tripId, { expenseType, amount, notes }));
+    } catch (error) {
+      next(error);
+    }
+  });
 
   router.get('/trips/:tripId/messages', requireAuth, async (req, res, next) => {
     try {
@@ -328,6 +377,20 @@ export function createApiRouter(service, sessions) {
 
   router.patch('/trips/:tripId', requireAuth, async (req, res, next) => {
     try {
+      const existing = await service.getTripById(req.params.tripId);
+      if (!existing) {
+        res.status(404).json({ message: 'Trip not found' });
+        return;
+      }
+      if (Number(existing.host.id) !== Number(req.auth.userId)) {
+        res.status(403).json({ message: 'Only the host can edit this trip.' });
+        return;
+      }
+      const validationError = validateTripPayload(req.body, { partial: true });
+      if (validationError) {
+        res.status(400).json({ message: validationError });
+        return;
+      }
       const trip = await service.updateTrip(req.params.tripId, req.body);
       if (!trip) {
         res.status(404).json({ message: 'Trip not found' });
@@ -378,9 +441,19 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  const TRIP_STATUSES = ['draft', 'open', 'in_progress', 'completed', 'cancelled', 'closed'];
+
   router.patch('/trips/:tripId/status', requireAuth, async (req, res, next) => {
     try {
       const { status } = req.body;
+      if (!TRIP_STATUSES.includes(status)) {
+        res.status(400).json({ message: 'Invalid trip status.' });
+        return;
+      }
+      if (!(await getTripIfHost(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Only the host can change this trip\'s status.' });
+        return;
+      }
       // Fetch member contacts before updating (after update, approved list may change)
       const cancelContacts = status === 'cancelled'
         ? await service.getTripCancelContacts(req.params.tripId)
@@ -443,6 +516,35 @@ export function createApiRouter(service, sessions) {
 
   router.patch('/me', requireAuth, async (req, res, next) => {
     try {
+      const { name, city, bio, vehicleInfo, languages, interests, role } = req.body;
+      if (name !== undefined && !isNonEmptyString(name, 120)) {
+        res.status(400).json({ message: 'Name must be 1-120 characters.' });
+        return;
+      }
+      if (city !== undefined && city !== null && String(city).length > 80) {
+        res.status(400).json({ message: 'City must be 80 characters or fewer.' });
+        return;
+      }
+      if (bio !== undefined && bio !== null && String(bio).length > 2000) {
+        res.status(400).json({ message: 'Bio must be 2000 characters or fewer.' });
+        return;
+      }
+      if (vehicleInfo !== undefined && vehicleInfo !== null && String(vehicleInfo).length > 255) {
+        res.status(400).json({ message: 'Vehicle info must be 255 characters or fewer.' });
+        return;
+      }
+      if (languages !== undefined && languages !== null && (!Array.isArray(languages) || languages.length > 20)) {
+        res.status(400).json({ message: 'Languages must be a list of up to 20 items.' });
+        return;
+      }
+      if (interests !== undefined && interests !== null && (!Array.isArray(interests) || interests.length > 20)) {
+        res.status(400).json({ message: 'Interests must be a list of up to 20 items.' });
+        return;
+      }
+      if (role && !['host', 'traveler', 'both'].includes(role)) {
+        res.status(400).json({ message: 'Invalid role.' });
+        return;
+      }
       const newRole = req.body.role;
       if (newRole === 'traveler') {
         const currentUser = await service.getCurrentUser(req.auth.userId);
@@ -601,6 +703,12 @@ export function createApiRouter(service, sessions) {
       }
       if (status === 'withdrawn' && new Date(info.departureDate) <= new Date()) {
         res.status(400).json({ message: 'Cannot withdraw after the trip departure date.' }); return;
+      }
+      if (status === 'approved' && info.status !== 'approved') {
+        const trip = await service.getTripById(info.tripId);
+        if (!trip || trip.seatsLeft <= 0) {
+          res.status(400).json({ message: 'This trip is already fully booked.' }); return;
+        }
       }
 
       const updated = await service.updateRequestStatus(req.params.requestId, status);
@@ -783,6 +891,35 @@ export function createApiRouter(service, sessions) {
 
   router.post('/auth/register', async (req, res, next) => {
     try {
+      const { name, email, phone, city, password, role, gender } = req.body;
+      if (!isNonEmptyString(name, 120)) {
+        res.status(400).json({ message: 'Name is required and must be 120 characters or fewer.' });
+        return;
+      }
+      if (!isValidEmail(email)) {
+        res.status(400).json({ message: 'A valid email address is required.' });
+        return;
+      }
+      if (!isValidPhone(phone)) {
+        res.status(400).json({ message: 'A valid phone number is required.' });
+        return;
+      }
+      if (!isNonEmptyString(city, 80)) {
+        res.status(400).json({ message: 'City is required and must be 80 characters or fewer.' });
+        return;
+      }
+      if (!isStrongPassword(password)) {
+        res.status(400).json({ message: 'Password must be at least 8 characters and include a letter and a number.' });
+        return;
+      }
+      if (role && !['host', 'traveler', 'both'].includes(role)) {
+        res.status(400).json({ message: 'Invalid role.' });
+        return;
+      }
+      if (gender && !['female', 'male', 'prefer_not_to_say'].includes(gender)) {
+        res.status(400).json({ message: 'Invalid gender value.' });
+        return;
+      }
       const user = await service.register(req.body);
       const token = await sessions.create(user.id);
       // Send verification email (non-blocking — don't fail registration if email fails)
@@ -938,8 +1075,12 @@ export function createApiRouter(service, sessions) {
   router.post('/trips/:tripId/reviews', requireAuth, async (req, res, next) => {
     try {
       const { revieweeUserId, rating, comment } = req.body;
-      if (!revieweeUserId || !rating || rating < 1 || rating > 5) {
-        res.status(400).json({ message: 'revieweeUserId and rating (1–5) are required.' });
+      if (!revieweeUserId || !Number.isInteger(Number(rating)) || rating < 1 || rating > 5) {
+        res.status(400).json({ message: 'revieweeUserId and a whole-number rating (1–5) are required.' });
+        return;
+      }
+      if (comment !== undefined && comment !== null && String(comment).length > 2000) {
+        res.status(400).json({ message: 'Comment must be 2000 characters or fewer.' });
         return;
       }
       const result = await service.submitReview(req.params.tripId, req.auth.userId, revieweeUserId, rating, comment);
@@ -1041,8 +1182,8 @@ export function createApiRouter(service, sessions) {
   router.post('/auth/reset-password', async (req, res, next) => {
     try {
       const { token, password } = req.body;
-      if (!token || !password || password.length < 8) {
-        res.status(400).json({ message: 'A valid token and a password of at least 8 characters are required.' });
+      if (!token || !isStrongPassword(password)) {
+        res.status(400).json({ message: 'A valid token and a password of at least 8 characters, including a letter and a number, are required.' });
         return;
       }
       const user = await service.resetPasswordByToken(token, password);
@@ -1119,6 +1260,10 @@ export function createApiRouter(service, sessions) {
         res.status(400).json({ message: 'A valid reason is required.' });
         return;
       }
+      if (details !== undefined && details !== null && String(details).length > 1000) {
+        res.status(400).json({ message: 'Details must be 1000 characters or fewer.' });
+        return;
+      }
       const report = await service.createReport({
         reporterUserId: req.auth.userId,
         reportedUserId: reportedUserId ? Number(reportedUserId) : null,
@@ -1174,8 +1319,20 @@ export function createApiRouter(service, sessions) {
   router.post('/contact', async (req, res, next) => {
     try {
       const { name, email, subject, message } = req.body;
-      if (!name || !email || !subject || !message) {
-        res.status(400).json({ message: 'All fields are required.' });
+      if (!isNonEmptyString(name, 255)) {
+        res.status(400).json({ message: 'Name is required and must be 255 characters or fewer.' });
+        return;
+      }
+      if (!isValidEmail(email)) {
+        res.status(400).json({ message: 'A valid email address is required.' });
+        return;
+      }
+      if (!isNonEmptyString(subject, 255)) {
+        res.status(400).json({ message: 'Subject is required and must be 255 characters or fewer.' });
+        return;
+      }
+      if (!isNonEmptyString(message, 5000)) {
+        res.status(400).json({ message: 'Message is required and must be 5000 characters or fewer.' });
         return;
       }
       await service.submitContactMessage({ name, email, subject, message });

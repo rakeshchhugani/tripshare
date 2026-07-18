@@ -432,7 +432,7 @@ export function createMysqlRepository(config) {
           (host_user_id, title, origin, destination, departure_date, departure_time, end_date, trip_type, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, category, rules, itinerary, tags, status)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          payload.hostUserId || 1,
+          payload.hostUserId,
           payload.title || `${payload.origin} to ${payload.destination} Shared Trip`,
           payload.origin,
           payload.destination,
@@ -506,7 +506,7 @@ export function createMysqlRepository(config) {
     },
 
     async createJoinRequest(tripId, payload) {
-      const travelerId = payload.travelerId || 3;
+      const travelerId = payload.travelerId;
       const [[existing]] = await pool.query(
         `SELECT id FROM trip_requests WHERE trip_id = ? AND traveler_user_id = ? AND status = 'withdrawn' LIMIT 1`,
         [tripId, travelerId]
@@ -955,6 +955,13 @@ export function createMysqlRepository(config) {
       if (!fields.length) return this.getTripById(tripId);
       values.push(tripId);
       await pool.query(`UPDATE trips SET ${fields.join(', ')} WHERE id = ?`, values);
+      if (payload.seatsTotal !== undefined) {
+        // Keep seats_left accurate whenever the total seat count changes
+        await pool.query(
+          `UPDATE trips SET seats_left = seats_total - (SELECT COUNT(*) FROM trip_requests WHERE trip_id = ? AND status = 'approved') WHERE id = ?`,
+          [tripId, tripId]
+        );
+      }
       return this.getTripById(tripId);
     },
 
