@@ -169,6 +169,29 @@ export function createMysqlRepository(config) {
     INDEX idx_ir_target (type, target_id)
   )`).catch(console.error);
 
+  // Trip lifecycle automation: outcome/verification tracking (Awaiting Host, Host No-show, etc.)
+  pool.query(`ALTER TABLE trips ADD COLUMN outcome VARCHAR(20) NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN verification_state VARCHAR(20) NOT NULL DEFAULT 'not_required'`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN verification_prompt_sent_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN auto_completed_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN completion_prompt_sent_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN outcome_set_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN no_show_reason VARCHAR(30) NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN no_show_reason_details VARCHAR(500) NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN no_show_reason_submitted_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN postponed_at TIMESTAMP NULL`).catch(() => {});
+
+  pool.query(`CREATE TABLE IF NOT EXISTS trip_arrival_confirmations (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    trip_id INT NOT NULL,
+    user_id INT NOT NULL,
+    response VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_confirmation (trip_id, user_id),
+    INDEX idx_tac_trip (trip_id)
+  )`).catch(console.error);
+
   // Seed sample reviews for the landing page if the table is empty
   pool.query(`
     INSERT IGNORE INTO reviews (trip_id, reviewer_user_id, reviewee_user_id, rating, comment)
@@ -370,6 +393,16 @@ export function createMysqlRepository(config) {
           t.itinerary,
           t.tags,
           t.custom_image_url AS customImageUrl,
+          t.outcome,
+          t.verification_state AS verificationState,
+          t.verification_prompt_sent_at AS verificationPromptSentAt,
+          t.auto_completed_at AS autoCompletedAt,
+          t.completion_prompt_sent_at AS completionPromptSentAt,
+          t.outcome_set_at AS outcomeSetAt,
+          t.no_show_reason AS noShowReason,
+          t.no_show_reason_details AS noShowReasonDetails,
+          t.no_show_reason_submitted_at AS noShowReasonSubmittedAt,
+          t.postponed_at AS postponedAt,
           u.full_name AS hostName,
           u.rating AS hostRating,
           u.is_verified AS hostVerified,
@@ -657,6 +690,158 @@ export function createMysqlRepository(config) {
       await pool.query(`UPDATE trips SET ${column} = NOW() WHERE id = ?`, [tripId]);
     },
 
+    // ── Trip lifecycle automation (Awaiting Host / Host No-show verification / auto-complete) ──
+
+    async getTripsPastGraceAwaitingAction() {
+      const [rows] = await pool.query(
+        `SELECT t.id, t.title, t.host_user_id AS hostUserId,
+          (SELECT COUNT(*) FROM trip_requests WHERE trip_id = t.id AND status = 'approved') AS approvedCount
+         FROM trips t
+         WHERE t.status = 'open'
+           AND t.verification_state = 'not_required'
+           AND t.outcome IS NULL
+           AND TIMESTAMP(t.departure_date, t.departure_time) <= NOW() - INTERVAL 60 MINUTE`
+      );
+      return rows;
+    },
+
+    async expireTripNoParticipants(tripId) {
+      await pool.query(
+        `UPDATE trips SET status = 'completed', outcome = 'expired', outcome_set_at = NOW(), auto_completed_at = NOW()
+         WHERE id = ? AND status = 'open'`,
+        [tripId]
+      );
+    },
+
+    async kickoffVerification(tripId) {
+      await pool.query(
+        `UPDATE trips SET status = 'completed', verification_state = 'waiting', verification_prompt_sent_at = NOW()
+         WHERE id = ? AND status = 'open'`,
+        [tripId]
+      );
+    },
+
+    async getTripsNeedingVerificationRecompute() {
+      const [rows] = await pool.query(
+        `SELECT id FROM trips WHERE verification_state = 'waiting'`
+      );
+      return rows.map((r) => r.id);
+    },
+
+    async getVerificationContext(tripId) {
+      const [[row]] = await pool.query(
+        `SELECT t.status, t.outcome, t.verification_state AS verificationState,
+          t.verification_prompt_sent_at AS verificationPromptSentAt,
+          (SELECT COUNT(*) FROM trip_requests WHERE trip_id = t.id AND status = 'approved') AS approvedCount
+         FROM trips t WHERE t.id = ? LIMIT 1`,
+        [tripId]
+      );
+      return row || null;
+    },
+
+    async submitArrivalConfirmation(tripId, userId, response) {
+      await pool.query(
+        `INSERT INTO trip_arrival_confirmations (trip_id, user_id, response) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE response = VALUES(response), updated_at = NOW()`,
+        [tripId, userId, response]
+      );
+    },
+
+    async getArrivalConfirmations(tripId) {
+      const [rows] = await pool.query(
+        `SELECT user_id AS userId, response FROM trip_arrival_confirmations WHERE trip_id = ?`,
+        [tripId]
+      );
+      return rows;
+    },
+
+    async markVerificationVerdict(tripId, outcome) {
+      await pool.query(
+        `UPDATE trips SET outcome = ?, outcome_set_at = NOW(), verification_state = 'completed' WHERE id = ?`,
+        [outcome, tripId]
+      );
+    },
+
+    async clearVerification(tripId) {
+      await pool.query(
+        `UPDATE trips SET verification_state = 'not_required', verification_prompt_sent_at = NULL WHERE id = ?`,
+        [tripId]
+      );
+    },
+
+    async setOutcome(tripId, outcome) {
+      await pool.query(`UPDATE trips SET outcome = ?, outcome_set_at = NOW() WHERE id = ?`, [outcome, tripId]);
+    },
+
+    async submitNoShowReason(tripId, hostUserId, reason, details) {
+      const [[trip]] = await pool.query(
+        `SELECT outcome, outcome_set_at AS outcomeSetAt FROM trips WHERE id = ? AND host_user_id = ? LIMIT 1`,
+        [tripId, hostUserId]
+      );
+      if (!trip || trip.outcome !== 'host_no_show') return null;
+      await pool.query(
+        `UPDATE trips SET no_show_reason = ?, no_show_reason_details = ?, no_show_reason_submitted_at = NOW()
+         WHERE id = ? AND host_user_id = ?`,
+        [reason, details || null, tripId, hostUserId]
+      );
+      const withinDisputeWindow = new Date() <= new Date(new Date(trip.outcomeSetAt).getTime() + 7 * 24 * 60 * 60 * 1000);
+      if (withinDisputeWindow) {
+        await this.markVerificationVerdict(tripId, 'under_review');
+        return { disputed: true };
+      }
+      return { disputed: false };
+    },
+
+    async getTripsForCompletionPrompt() {
+      const [rows] = await pool.query(
+        `SELECT id, host_user_id AS hostUserId, title FROM trips
+         WHERE status = 'in_progress' AND completion_prompt_sent_at IS NULL
+           AND NOW() >= TIMESTAMP(COALESCE(end_date, departure_date), '23:59:59')`
+      );
+      return rows;
+    },
+
+    async markCompletionPromptSent(tripId) {
+      await pool.query(`UPDATE trips SET completion_prompt_sent_at = NOW() WHERE id = ?`, [tripId]);
+    },
+
+    async getTripsForAutoComplete() {
+      const [rows] = await pool.query(
+        `SELECT id, host_user_id AS hostUserId, title FROM trips
+         WHERE status = 'in_progress' AND completion_prompt_sent_at IS NOT NULL
+           AND NOW() >= completion_prompt_sent_at + INTERVAL 24 HOUR`
+      );
+      return rows;
+    },
+
+    async autoCompleteTrip(tripId) {
+      await pool.query(
+        `UPDATE trips SET status = 'completed', outcome = 'successful', outcome_set_at = NOW(), auto_completed_at = NOW()
+         WHERE id = ? AND status = 'in_progress'`,
+        [tripId]
+      );
+    },
+
+    async getHostReliability(hostUserId) {
+      const [[row]] = await pool.query(
+        `SELECT
+          COUNT(CASE WHEN outcome = 'successful' THEN 1 END) AS successfulCount,
+          COUNT(CASE WHEN outcome = 'host_no_show' THEN 1 END) AS verifiedNoShows,
+          COUNT(CASE WHEN status = 'cancelled' THEN 1 END) AS cancelledCount
+         FROM trips WHERE host_user_id = ?`,
+        [hostUserId]
+      );
+      const successful = Number(row.successfulCount);
+      const noShows = Number(row.verifiedNoShows);
+      const denom = successful + noShows;
+      return {
+        completedTrips: successful,
+        cancelledTrips: Number(row.cancelledCount),
+        verifiedNoShows: noShows,
+        reliabilityScore: denom > 0 ? Math.round((successful / denom) * 100) : null
+      };
+    },
+
     async blockUser(blockerUserId, blockedUserId) {
       await pool.query(
         'INSERT IGNORE INTO user_blocks (blocker_user_id, blocked_user_id) VALUES (?, ?)',
@@ -915,7 +1100,10 @@ export function createMysqlRepository(config) {
 
     async updateTrip(tripId, payload) {
       // Lock core route/date fields for in-progress trips
-      const [[cur]] = await pool.query('SELECT status FROM trips WHERE id = ? LIMIT 1', [tripId]);
+      const [[cur]] = await pool.query(
+        'SELECT status, verification_state AS verificationState FROM trips WHERE id = ? LIMIT 1',
+        [tripId]
+      );
       if (cur?.status === 'in_progress') {
         delete payload.origin;
         delete payload.destination;
@@ -923,8 +1111,18 @@ export function createMysqlRepository(config) {
         delete payload.departureTime;
       }
 
+      // Changing the departure date/time while the trip is mid-verification (or was auto-closed
+      // awaiting a verdict) is a postponement — reopen the trip against the new date and clear
+      // whatever exceptional state it was in, rather than letting stale votes/timers carry over.
+      const isPostponing = (payload.departureDate !== undefined || payload.departureTime !== undefined)
+        && cur?.verificationState && cur.verificationState !== 'not_required';
+
       const fields = [];
       const values = [];
+      if (isPostponing) {
+        fields.push('status = ?', 'verification_state = ?', 'verification_prompt_sent_at = NULL', 'outcome = NULL', 'outcome_set_at = NULL', 'postponed_at = NOW()');
+        values.push('open', 'not_required');
+      }
       if (payload.title !== undefined) { fields.push('title = ?'); values.push(payload.title); }
       if (payload.origin !== undefined) { fields.push('origin = ?'); values.push(payload.origin); }
       if (payload.destination !== undefined) { fields.push('destination = ?'); values.push(payload.destination); }

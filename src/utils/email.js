@@ -131,6 +131,32 @@ export async function sendTripCancelledEmail(toEmail, memberName, tripTitle, ori
   });
 }
 
+export async function sendHostNoShowEmail(toEmail, memberName, tripTitle, tripUrl) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[email] Host no-show notify → ${toEmail}: ${tripUrl}`);
+    return;
+  }
+  await client.emails.send({
+    from: env.emailFrom,
+    to: toEmail,
+    subject: `Host no-show confirmed: "${tripTitle}"`,
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;">
+        <h2 style="margin:0 0 16px;color:#b24331;">Host no-show confirmed</h2>
+        <p style="margin:0 0 24px;color:#475569;line-height:1.6;">
+          Hi ${memberName}, participants confirmed that the host did not arrive for
+          <strong>"${tripTitle}"</strong>. This trip has been marked as a verified host no-show.
+        </p>
+        <a href="${tripUrl}"
+           style="display:inline-block;padding:14px 28px;background:#1269f3;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">
+          View Trip
+        </a>
+      </div>
+    `
+  });
+}
+
 export async function sendPasswordResetEmail(toEmail, resetUrl) {
   const client = getClient();
   if (!client) {

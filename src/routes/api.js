@@ -3,7 +3,7 @@ import multer from 'multer';
 import sharp from 'sharp';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail, sendWelcomeEmail, sendPasswordChangedEmail, sendTripUpdatedEmail, sendReviewRequestEmail, sendTripReminderEmail, sendReportAlertEmail, sendSosAlertEmail, sendImageReviewSubmittedEmail, sendImageReviewDecisionEmail } from '../utils/email.js';
+import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail, sendWelcomeEmail, sendPasswordChangedEmail, sendTripUpdatedEmail, sendReviewRequestEmail, sendTripReminderEmail, sendReportAlertEmail, sendSosAlertEmail, sendImageReviewSubmittedEmail, sendImageReviewDecisionEmail, sendHostNoShowEmail } from '../utils/email.js';
 import { sendPushToTokens } from '../utils/push.js';
 import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
@@ -71,6 +71,26 @@ export function createApiRouter(service, sessions) {
     if (clients?.size) {
       const payload = `data: ${JSON.stringify({ id, type, title, body, tripId, conversationId, readAt: null, createdAt: new Date().toISOString() })}\n\n`;
       clients.forEach((client) => client.write(payload));
+    }
+  }
+
+  // Shared by the manual "Mark as Completed" action and the auto-complete sweep, so both
+  // paths notify participants identically. `actingUserId` is excluded from notifications
+  // (there's no acting user for the automated sweep, so it defaults to null = notify everyone).
+  async function notifyTripCompleted(trip, actingUserId = null) {
+    const ids = await service.getTripParticipantUserIds(trip.id);
+    const others = ids.filter((id) => Number(id) !== Number(actingUserId));
+    if (others.length) {
+      await pushToUsers(service, others, 'Trip completed', `"${trip.title}" is complete. Leave a review!`, { tripId: trip.id })
+        .catch((err) => console.error('[push] trip complete notify failed:', err?.message ?? err));
+      others.forEach(uid => notifyUser(uid, 'trip_completed', '✅ Trip complete!', `"${trip.title}" is complete. Leave a review for your crew!`, trip.id).catch(() => {}));
+    }
+    const contacts = await service.getTripParticipantContacts(trip.id);
+    const tripUrl = `${env.appBaseUrl}/trips/${trip.id}`;
+    for (const contact of contacts) {
+      if (Number(contact.id) === Number(actingUserId)) continue;
+      sendReviewRequestEmail(contact.email, contact.name, trip.title, tripUrl)
+        .catch((err) => console.error('[email] sendReviewRequestEmail failed:', err?.message ?? err));
     }
   }
 
@@ -282,6 +302,162 @@ export function createApiRouter(service, sessions) {
     return trip;
   }
 
+  const NO_SHOW_REASONS = ['vehicle_breakdown', 'medical_emergency', 'weather_issue', 'accident', 'cancelled_forgot_update', 'other'];
+  const VERIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const NO_SHOW_DISPUTE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+  // Minimum arrival-confirmation responses needed before a verdict can be reached, scaled to
+  // group size so one voice can't decide for a large group, but small groups aren't stuck
+  // waiting on a unanimous response either.
+  function computeMinResponses(approvedCount) {
+    if (approvedCount <= 0) return 0;
+    if (approvedCount <= 3) return approvedCount <= 1 ? 1 : 2;
+    if (approvedCount <= 5) return 3;
+    return Math.ceil(approvedCount / 2);
+  }
+
+  async function recomputeVerificationVerdict(tripId) {
+    const ctx = await service.getVerificationContext(tripId);
+    if (!ctx || ctx.verificationState !== 'waiting') return;
+
+    const responses = await service.getArrivalConfirmations(tripId);
+    const arrived = responses.filter((r) => r.response === 'arrived').length;
+    const noShow = responses.filter((r) => r.response === 'no_show').length;
+    const minRequired = computeMinResponses(ctx.approvedCount);
+    const total = arrived + noShow;
+    const deadlinePassed = ctx.verificationPromptSentAt
+      && (Date.now() - new Date(ctx.verificationPromptSentAt).getTime()) >= VERIFICATION_WINDOW_MS;
+
+    if (total < minRequired) {
+      if (!deadlinePassed) return;
+      await service.markVerificationVerdict(tripId, 'outcome_unknown');
+      const trip = await service.getTripById(tripId);
+      const ids = await service.getTripParticipantUserIds(tripId);
+      pushToUsers(service, ids, 'Outcome unknown', `We couldn't verify what happened with "${trip.title}". No penalty either way.`, { tripId })
+        .catch((err) => console.error('[push] outcome-unknown notify failed:', err?.message ?? err));
+      ids.forEach((uid) => notifyUser(uid, 'trip_outcome_unknown', 'Outcome unknown', `We couldn't verify whether "${trip.title}" happened. No penalty either way.`, tripId).catch(() => {}));
+      return;
+    }
+
+    if (arrived > noShow) {
+      await service.markVerificationVerdict(tripId, 'successful');
+      const trip = await service.getTripById(tripId);
+      const ids = await service.getTripParticipantUserIds(tripId);
+      pushToUsers(service, ids, 'Trip confirmed', `Participants confirmed "${trip.title}" happened as planned.`, { tripId })
+        .catch((err) => console.error('[push] verified-successful notify failed:', err?.message ?? err));
+      ids.forEach((uid) => notifyUser(uid, 'trip_verified_successful', '✅ Trip confirmed', `Participants confirmed "${trip.title}" happened as planned.`, tripId).catch(() => {}));
+    } else if (noShow > arrived) {
+      await service.markVerificationVerdict(tripId, 'host_no_show');
+      const trip = await service.getTripById(tripId);
+      const ids = await service.getTripParticipantUserIds(tripId);
+      pushToUsers(service, ids, 'Host no-show confirmed', `"${trip.title}" was marked as a host no-show.`, { tripId })
+        .catch((err) => console.error('[push] host-no-show notify failed:', err?.message ?? err));
+      ids.forEach((uid) => notifyUser(uid, 'trip_host_no_show', '🚫 Host no-show confirmed', `"${trip.title}" was marked as a host no-show.`, tripId).catch(() => {}));
+      service.getTripParticipantContacts(tripId).then((contacts) => {
+        const tripUrl = `${env.appBaseUrl}/trips/${tripId}`;
+        for (const contact of contacts) {
+          if (Number(contact.id) === Number(trip.host.id)) continue;
+          sendHostNoShowEmail(contact.email, contact.name, trip.title, tripUrl)
+            .catch((err) => console.error('[email] sendHostNoShowEmail failed:', err?.message ?? err));
+        }
+      }).catch(() => {});
+    } else {
+      await service.markVerificationVerdict(tripId, 'under_review');
+      const trip = await service.getTripById(tripId);
+      notifyUser(trip.host.id, 'trip_under_review', 'Conflicting responses', `Participants gave conflicting reports on "${trip.title}" — it's under review, no penalty yet.`, tripId).catch(() => {});
+    }
+  }
+
+  router.post('/trips/:tripId/arrival-confirmation', requireAuth, async (req, res, next) => {
+    try {
+      const { response } = req.body;
+      if (!['arrived', 'no_show'].includes(response)) {
+        res.status(400).json({ message: "Response must be 'arrived' or 'no_show'." });
+        return;
+      }
+      const trip = await service.getTripById(req.params.tripId);
+      if (!trip) { res.status(404).json({ message: 'Trip not found.' }); return; }
+      if (Number(trip.host.id) === Number(req.auth.userId) || !(await isTripParticipant(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Only approved travelers can confirm arrival.' });
+        return;
+      }
+      if (trip.verificationState !== 'waiting') {
+        res.status(400).json({ message: 'This trip is not currently awaiting arrival confirmation.' });
+        return;
+      }
+      await service.submitArrivalConfirmation(req.params.tripId, req.auth.userId, response);
+      await recomputeVerificationVerdict(req.params.tripId);
+      const updated = await service.getVerificationContext(req.params.tripId);
+      res.json({ verificationState: updated.verificationState, outcome: updated.outcome, myResponse: response });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/arrival-confirmation', requireAuth, async (req, res, next) => {
+    try {
+      if (!(await isTripParticipant(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
+      const ctx = await service.getVerificationContext(req.params.tripId);
+      if (!ctx) { res.status(404).json({ message: 'Trip not found.' }); return; }
+      const responses = await service.getArrivalConfirmations(req.params.tripId);
+      const mine = responses.find((r) => Number(r.userId) === Number(req.auth.userId));
+      res.json({
+        myResponse: mine ? mine.response : null,
+        arrivedCount: responses.filter((r) => r.response === 'arrived').length,
+        noShowCount: responses.filter((r) => r.response === 'no_show').length,
+        minRequired: computeMinResponses(ctx.approvedCount),
+        approvedCount: ctx.approvedCount,
+        verificationState: ctx.verificationState,
+        outcome: ctx.outcome
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/no-show-reason', requireAuth, async (req, res, next) => {
+    try {
+      const { reason, details } = req.body;
+      if (!NO_SHOW_REASONS.includes(reason)) {
+        res.status(400).json({ message: 'A valid reason is required.' });
+        return;
+      }
+      if (details !== undefined && details !== null && String(details).length > 500) {
+        res.status(400).json({ message: 'Details must be 500 characters or fewer.' });
+        return;
+      }
+      if (!(await getTripIfHost(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Only the host can submit this.' });
+        return;
+      }
+      const result = await service.submitNoShowReason(req.params.tripId, req.auth.userId, reason, details);
+      if (!result) {
+        res.status(400).json({ message: 'This trip is not currently marked as a host no-show.' });
+        return;
+      }
+      res.json(result);
+      if (result.disputed) {
+        service.getTripParticipantUserIds(req.params.tripId).then((ids) => {
+          const others = ids.filter((id) => Number(id) !== Number(req.auth.userId));
+          others.forEach((uid) => notifyUser(uid, 'trip_no_show_disputed', 'Host disputed the no-show', 'The host has provided an explanation and this case is now under review.', parseInt(req.params.tripId)).catch(() => {}));
+        }).catch(() => {});
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/users/:userId/reliability', async (req, res, next) => {
+    try {
+      res.json(await service.getHostReliability(req.params.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post('/trips/:tripId/expenses', requireAuth, async (req, res, next) => {
     try {
       if (!(await getTripIfHost(req.params.tripId, req.auth.userId))) {
@@ -386,6 +562,15 @@ export function createApiRouter(service, sessions) {
         res.status(403).json({ message: 'Only the host can edit this trip.' });
         return;
       }
+      // Trips auto-closed while a Host No-show verdict is still pending (verification 'waiting')
+      // or disputed ('under_review') stay editable so the host can postpone to a new date —
+      // only a genuinely resolved completion/cancellation is locked.
+      const isResolvedTerminal = existing.status === 'cancelled'
+        || (existing.status === 'completed' && existing.verificationState !== 'waiting' && existing.outcome !== 'under_review');
+      if (isResolvedTerminal) {
+        res.status(400).json({ message: `This trip is ${existing.status} and can no longer be edited.` });
+        return;
+      }
       const validationError = validateTripPayload(req.body, { partial: true });
       if (validationError) {
         res.status(400).json({ message: validationError });
@@ -463,6 +648,11 @@ export function createApiRouter(service, sessions) {
         res.status(404).json({ message: 'Trip not found' });
         return;
       }
+      // A host manually setting the status always overrides the Awaiting-Host/no-show
+      // verification pipeline — direct action beats a crowdsourced guess.
+      await service.clearVerification(req.params.tripId);
+      if (status === 'cancelled') await service.setOutcome(req.params.tripId, 'cancelled_by_host');
+      if (status === 'completed') await service.setOutcome(req.params.tripId, 'successful');
       res.json(trip);
       // Notify approved members if cancelled (non-blocking)
       if (status === 'cancelled' && cancelContacts.length > 0) {
@@ -492,22 +682,7 @@ export function createApiRouter(service, sessions) {
       }
       // Notify all participants when trip is completed (unlocks reviews)
       if (status === 'completed') {
-        service.getTripParticipantUserIds(req.params.tripId).then((ids) => {
-          const others = ids.filter((id) => Number(id) !== Number(req.auth.userId));
-          if (others.length) {
-            pushToUsers(service, others, 'Trip completed', `"${trip.title}" is complete. Leave a review!`, { tripId: req.params.tripId })
-              .catch((err) => console.error('[push] trip complete notify failed:', err?.message ?? err));
-            others.forEach(uid => notifyUser(uid, 'trip_completed', '✅ Trip complete!', `"${trip.title}" is complete. Leave a review for your crew!`, parseInt(req.params.tripId)).catch(() => {}));
-          }
-        }).catch(() => {});
-        service.getTripParticipantContacts(req.params.tripId).then((contacts) => {
-          const tripUrl = `${env.appBaseUrl}/trips/${req.params.tripId}`;
-          for (const contact of contacts) {
-            if (Number(contact.id) === Number(req.auth.userId)) continue;
-            sendReviewRequestEmail(contact.email, contact.name, trip.title, tripUrl)
-              .catch((err) => console.error('[email] sendReviewRequestEmail failed:', err?.message ?? err));
-          }
-        }).catch(() => {});
+        notifyTripCompleted(trip, req.auth.userId).catch(() => {});
       }
     } catch (error) {
       next(error);
@@ -1379,6 +1554,46 @@ export function createApiRouter(service, sessions) {
         await service.markReminderSent(trip.id, 'short');
         results.sentShort++;
       }
+
+      // 3. Departure grace period passed: auto-close 0-participant trips, kick off
+      //    arrival-confirmation verification for everyone else.
+      const pastGrace = await service.getTripsPastGraceAwaitingAction();
+      for (const trip of pastGrace) {
+        if (Number(trip.approvedCount) === 0) {
+          await service.expireTripNoParticipants(trip.id);
+          notifyUser(trip.hostUserId, 'trip_expired', 'Trip expired', `"${trip.title}" had no travelers and was automatically closed.`, trip.id).catch(() => {});
+        } else {
+          await service.kickoffVerification(trip.id);
+          const ids = await service.getTripParticipantUserIds(trip.id);
+          const travelerIds = ids.filter((id) => Number(id) !== Number(trip.hostUserId));
+          pushToUsers(service, travelerIds, 'Has the host arrived?', `Please confirm whether the host showed up for "${trip.title}".`, { tripId: trip.id })
+            .catch((err) => console.error('[push] verification kickoff notify failed:', err?.message ?? err));
+          travelerIds.forEach((uid) => notifyUser(uid, 'host_arrival_check', 'Has the host arrived?', `Please confirm whether the host showed up for "${trip.title}".`, trip.id).catch(() => {}));
+          notifyUser(trip.hostUserId, 'trip_verification_kickoff', 'Participants are confirming your arrival', `Your participants are being asked to confirm whether you arrived for "${trip.title}". You can still start or cancel the trip yourself at any time.`, trip.id).catch(() => {});
+        }
+      }
+      results.pastGrace = pastGrace.length;
+
+      // 4. Recompute verdicts for trips still awaiting verification (catches the 24h timeout).
+      const pendingIds = await service.getTripsNeedingVerificationRecompute();
+      for (const id of pendingIds) await recomputeVerificationVerdict(id);
+      results.verificationRecomputed = pendingIds.length;
+
+      // 5. Nudge the host once a trip's end date has passed with no completion.
+      const needsPrompt = await service.getTripsForCompletionPrompt();
+      for (const trip of needsPrompt) {
+        await service.markCompletionPromptSent(trip.id);
+        notifyUser(trip.hostUserId, 'trip_completion_prompt', 'Mark this trip as completed?', `Looks like "${trip.title}" has ended. Mark it as completed.`, trip.id).catch(() => {});
+      }
+      results.completionPrompted = needsPrompt.length;
+
+      // 6. Auto-complete if the host still hasn't acted 24h after that nudge.
+      const needsAutoComplete = await service.getTripsForAutoComplete();
+      for (const trip of needsAutoComplete) {
+        await service.autoCompleteTrip(trip.id);
+        notifyTripCompleted(trip, null).catch(() => {});
+      }
+      results.autoCompleted = needsAutoComplete.length;
 
       res.json(results);
     } catch (error) {

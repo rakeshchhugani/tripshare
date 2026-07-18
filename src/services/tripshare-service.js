@@ -301,5 +301,69 @@ export function createTripshareService(repository) {
     rejectImageReview(id, adminUserId, reason) {
       return repository.rejectImageReview(id, adminUserId, reason);
     },
+
+    getTripsPastGraceAwaitingAction() {
+      return repository.getTripsPastGraceAwaitingAction();
+    },
+
+    expireTripNoParticipants(tripId) {
+      return repository.expireTripNoParticipants(tripId);
+    },
+
+    kickoffVerification(tripId) {
+      return repository.kickoffVerification(tripId);
+    },
+
+    getTripsNeedingVerificationRecompute() {
+      return repository.getTripsNeedingVerificationRecompute();
+    },
+
+    getVerificationContext(tripId) {
+      return repository.getVerificationContext(tripId);
+    },
+
+    submitArrivalConfirmation(tripId, userId, response) {
+      return repository.submitArrivalConfirmation(tripId, userId, response);
+    },
+
+    getArrivalConfirmations(tripId) {
+      return repository.getArrivalConfirmations(tripId);
+    },
+
+    markVerificationVerdict(tripId, outcome) {
+      return repository.markVerificationVerdict(tripId, outcome);
+    },
+
+    clearVerification(tripId) {
+      return repository.clearVerification(tripId);
+    },
+
+    setOutcome(tripId, outcome) {
+      return repository.setOutcome(tripId, outcome);
+    },
+
+    submitNoShowReason(tripId, hostUserId, reason, details) {
+      return repository.submitNoShowReason(tripId, hostUserId, reason, details);
+    },
+
+    getTripsForCompletionPrompt() {
+      return repository.getTripsForCompletionPrompt();
+    },
+
+    markCompletionPromptSent(tripId) {
+      return repository.markCompletionPromptSent(tripId);
+    },
+
+    getTripsForAutoComplete() {
+      return repository.getTripsForAutoComplete();
+    },
+
+    autoCompleteTrip(tripId) {
+      return repository.autoCompleteTrip(tripId);
+    },
+
+    getHostReliability(hostUserId) {
+      return repository.getHostReliability(hostUserId);
+    },
   };
 }
