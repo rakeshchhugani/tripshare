@@ -344,7 +344,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <h3>Trip Members</h3>
                 <span class="seats-badge" [class.seats-badge-full]="isFull()">
                   <ng-container *ngIf="trip()!.status === 'completed' || trip()!.status === 'in_progress'">{{ approvedMembers().length + 1 }} traveler{{ approvedMembers().length + 1 !== 1 ? 's' : '' }}</ng-container>
-                  <ng-container *ngIf="trip()!.status !== 'completed' && trip()!.status !== 'in_progress'">{{ approvedMembers().length + 1 }} / {{ trip()!.seatsTotal + 1 }} seats taken</ng-container>
+                  <ng-container *ngIf="trip()!.status !== 'completed' && trip()!.status !== 'in_progress'">{{ approvedMembers().length }} / {{ trip()!.seatsTotal }} seats taken</ng-container>
                 </span>
               </div>
               <div class="members-row">
@@ -2309,9 +2309,8 @@ export class TripDetailPageComponent implements OnDestroy {
   noticeForStatus(status: string, seatsLeft: number): { title: string; body: string; cls: string } | null {
     const role = this.currentUserRole();
     if (role !== 'none' && role !== 'withdrawn') return null;
-    const badge = this.deriveTripBadge(status, seatsLeft);
-    const healthCopy = tripHealthCopy(badge);
-    if (healthCopy) return { title: healthCopy.title, body: healthCopy.body, cls: `${badge}-notice` };
+    // Lifecycle states (awaiting_host, pending_verification, etc.) are already surfaced by the
+    // Trip Health card above for every viewer — don't repeat the same copy here for guests too.
     if (status === 'open' && (this.isFull() || seatsLeft <= 0)) return { title: 'Trip full', body: 'All traveler seats are filled. This trip is no longer accepting join requests.', cls: 'sold-out-notice' };
     if (status === 'in_progress') return { title: 'Trip in progress', body: 'This trip has already started and is no longer accepting new members.', cls: 'progress-notice' };
     if (status === 'completed') return { title: 'Trip completed', body: 'This trip has ended.', cls: 'completed-notice' };
