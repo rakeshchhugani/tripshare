@@ -600,7 +600,7 @@ const HERO_PHOTOS = [
       position: relative;
       z-index: 2;
       min-height: 100vh;
-      padding: 84px 64px 48px;
+      padding: 48px 64px;
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
@@ -613,6 +613,7 @@ const HERO_PHOTOS = [
     .auth-art-copy {
       position: relative;
       z-index: 2;
+      margin-top: 28px;
     }
     .auth-art-topbar {
       position: relative; z-index: 2;
