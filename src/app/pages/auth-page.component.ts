@@ -676,7 +676,7 @@ const HERO_PHOTOS = [
     /* Feature icon row */
     .auth-feat-row {
       position: relative; z-index: 2;
-      margin-top: 22px;
+      margin-top: 44px;
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
     }
     .auth-feat { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
