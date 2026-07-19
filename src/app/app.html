@@ -42,8 +42,6 @@
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
       <a routerLink="/discover" routerLinkActive="active">Discover</a>
       <a routerLink="/my-trips" routerLinkActive="active" *ngIf="auth.isAuthenticated()">My Trips</a>
-      <a routerLink="/messages" routerLinkActive="active" *ngIf="auth.isAuthenticated()">Messages</a>
-      <a routerLink="/host/create" routerLinkActive="active" *ngIf="auth.isHost()">Host a Trip</a>
       <a routerLink="/host/dashboard" routerLinkActive="active" *ngIf="auth.isHost()">Dashboard</a>
       <a routerLink="/me" routerLinkActive="active" *ngIf="auth.isAuthenticated()" (click)="closeDropdown()">Profile</a>
     </nav>
