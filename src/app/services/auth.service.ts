@@ -9,7 +9,7 @@ const USER_KEY = 'coroute_user';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly api = inject(ApiService);
-  readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY));
+  readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY));
   readonly user = signal<User | null>(this.readUser());
   readonly isAuthenticated = computed(() => !!this.token() && !!this.user());
   readonly isEmailVerified = computed(() => this.user()?.emailVerified !== false);
@@ -18,8 +18,8 @@ export class AuthService {
     return role === 'host' || role === 'both';
   });
 
-  login(payload: { email: string; password: string }) {
-    return this.api.login(payload).pipe(tap((response) => this.persistSession(response)));
+  login(payload: { email: string; password: string }, remember = true) {
+    return this.api.login(payload).pipe(tap((response) => this.persistSession(response, remember)));
   }
 
   register(payload: { name: string; email: string; phone: string; city: string; password: string; role?: string; gender?: string }) {
@@ -51,17 +51,21 @@ export class AuthService {
     this.user.set(null);
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
   }
 
-  private persistSession(response: AuthResponse) {
+  private persistSession(response: AuthResponse, remember = true) {
     this.token.set(response.token);
     this.user.set(response.user);
-    localStorage.setItem(TOKEN_KEY, response.token);
-    localStorage.setItem(USER_KEY, JSON.stringify(response.user));
+    // "Remember me" off -> session storage only, cleared when the browser/tab closes
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem(TOKEN_KEY, response.token);
+    storage.setItem(USER_KEY, JSON.stringify(response.user));
   }
 
   private readUser(): User | null {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
     if (!raw) return null;
     try {
       return JSON.parse(raw) as User;

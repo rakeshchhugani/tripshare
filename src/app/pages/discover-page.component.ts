@@ -6,6 +6,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Trip, JoinRequest } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { effectiveTripBadge, tripStatusLabel } from '../utils/trip-status.util';
 
 const CATEGORIES = [
   { id: 'all',       label: 'All',       icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>` },
@@ -59,6 +60,12 @@ const BUDGET_PRESETS = [
   { label: '₹1k–2k',   value: 2000 },
   { label: '₹2k–5k',   value: 5000 },
   { label: 'Any',       value: 0    },
+];
+const STATUS_FILTERS = [
+  { value: 'open',        label: 'Upcoming'   },
+  { value: 'in_progress', label: 'In Progress' },
+  { value: 'completed',   label: 'Completed'  },
+  { value: 'cancelled',   label: 'Cancelled'  },
 ];
 
 @Component({
@@ -212,7 +219,7 @@ const BUDGET_PRESETS = [
           <a *ngFor="let t of filteredTrips()" class="tc" [routerLink]="['/trips', t.id]">
             <div class="tc-img" [style.backgroundImage]="'url(' + tripImage(t) + ')'">
               <div class="tc-img-ov"></div>
-              <span class="tc-badge" [ngClass]="seatBadge(t).cls">{{ seatBadge(t).label }}</span>
+              <span class="tc-badge" [ngClass]="tripDisplayBadge(t).cls">{{ tripDisplayBadge(t).label }}</span>
               <button class="tc-heart" [class.tc-heart-saved]="savedIds().has(t.id)" [class.heart-pop]="animatingIds().has(t.id)" (click)="toggleSave(t.id, $event)">
                 <svg width="13" height="13" viewBox="0 0 24 24" [attr.fill]="savedIds().has(t.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
@@ -243,6 +250,7 @@ const BUDGET_PRESETS = [
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.45;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 {{ t.departureDate | date:'EEE, MMM d, y' }}
                 <span [class]="tripBadgeClass(t.endDate, t.tripType)">{{ tripBadge(t.departureDate, t.endDate, t.tripType) }}</span>
+                <span class="tc-countdown" *ngIf="t.status === 'open' && daysUntilLabel(t)">{{ daysUntilLabel(t) }}</span>
               </p>
               <div class="tc-tags">
                 <span class="tc-tag">{{ t.travelMode }}</span>
@@ -343,6 +351,13 @@ const BUDGET_PRESETS = [
     <label class="fl">Who can join</label>
     <div class="pill-row">
       <button *ngFor="let g of genderOpts" class="pill" [class.active]="gender() === g.value" (click)="gender.set(gender() === g.value ? '' : g.value)">{{ g.label }}</button>
+    </div>
+  </div>
+  <!-- Trip status -->
+  <div class="fg">
+    <label class="fl">Trip status</label>
+    <div class="pill-row">
+      <button *ngFor="let s of statusFilters" class="pill" [class.active]="statusFilter() === s.value" (click)="statusFilter.set(statusFilter() === s.value ? '' : s.value)">{{ s.label }}</button>
     </div>
   </div>
   <!-- Toggles -->
@@ -495,6 +510,11 @@ const BUDGET_PRESETS = [
     .b-fire  { background: rgba(229,108,10,.9); color: #fff; }
     .b-hot   { background: rgba(168,85,247,.9); color: #fff; }
     .b-full  { background: rgba(0,0,0,.65); color: #fff; }
+    .b-done     { background: rgba(21,128,61,.9); color: #fff; }
+    .b-progress { background: rgba(37,99,235,.9); color: #fff; }
+    .b-cancelled { background: rgba(220,38,38,.88); color: #fff; }
+    .b-warn     { background: rgba(217,119,6,.9); color: #fff; }
+    .b-neutral  { background: rgba(75,85,99,.85); color: #fff; }
 
     /* ── DESTINATION CARD ── */
     .dc {
@@ -559,6 +579,7 @@ const BUDGET_PRESETS = [
     .dur-day      { background:#eff6ff; color:#1d4ed8; }
     .dur-oneway   { background:#f5f3ff; color:#7c3aed; }
     .dur-multi    { background:#f0fdf4; color:#15803d; }
+    .tc-countdown { font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:999px; white-space:nowrap; background:#eef2ff; color:#1269f3; }
 
     .tc-foot {
       display: flex; justify-content: space-between; align-items: center;
@@ -759,6 +780,7 @@ export class DiscoverPageComponent {
   readonly modes        = MODES;
   readonly genderOpts   = GENDERS;
   readonly budgetPresets = BUDGET_PRESETS;
+  readonly statusFilters = STATUS_FILTERS;
   readonly today        = new Date().toISOString().split('T')[0];
 
   readonly trips         = signal<Trip[]>([]);
@@ -773,6 +795,7 @@ export class DiscoverPageComponent {
   readonly maxBudget     = signal(0);
   readonly openOnly      = signal(true);
   readonly verifiedOnly  = signal(false);
+  readonly statusFilter  = signal('');
   readonly sortBy        = signal('newest');
   readonly activeCategory = signal('all');
   readonly showFilters   = signal(false);
@@ -790,6 +813,7 @@ export class DiscoverPageComponent {
     !this.openOnly(),
     this.verifiedOnly(),
     this.tripTypeFilter(),
+    this.statusFilter(),
   ].filter(Boolean).length);
 
   readonly hasActiveFilters = computed(() =>
@@ -838,6 +862,7 @@ export class DiscoverPageComponent {
       if (this.toDate()   && trip.departureDate.slice(0, 10) > this.toDate())   return false;
       if (this.maxBudget() > 0 && trip.estimatedSplit > this.maxBudget()) return false;
       if (this.tripTypeFilter() && trip.tripType !== this.tripTypeFilter()) return false;
+      if (this.statusFilter() && trip.status !== this.statusFilter()) return false;
 
       const cat = this.activeCategory();
       if (cat !== 'all' && trip.category !== cat) return false;
@@ -877,6 +902,10 @@ export class DiscoverPageComponent {
     }
     if (!this.openOnly())    f.push({ key: 'openOnly',    label: 'Incl. full/past' });
     if (this.verifiedOnly()) f.push({ key: 'verifiedOnly', label: 'Verified only'  });
+    if (this.statusFilter()) {
+      const s = STATUS_FILTERS.find(x => x.value === this.statusFilter());
+      if (s) f.push({ key: 'statusFilter', label: s.label });
+    }
     return f;
   });
 
@@ -940,6 +969,39 @@ export class DiscoverPageComponent {
     return { label: `${trip.seatsLeft} seats`, cls: 'b-open' };
   }
 
+  /**
+   * Trips that are still genuinely open show the seat-availability badge (as before).
+   * Anything else (completed, in-progress, cancelled, closed, or in the no-show
+   * verification pipeline) shows its actual lifecycle status instead — otherwise, with
+   * "Open seats only" off, a completed trip just displays a stale/meaningless seat count.
+   */
+  tripDisplayBadge(trip: Trip): { label: string; cls: string } {
+    const overdue = trip.status === 'open' && !!trip.departureDate &&
+      new Date(`${trip.departureDate}T${trip.departureTime || '00:00:00'}`).getTime() < Date.now();
+    const kind = effectiveTripBadge({
+      status: trip.status,
+      seatsLeft: trip.seatsLeft,
+      outcome: trip.outcome,
+      verificationState: trip.verificationState,
+      isDepartureOverdue: overdue,
+    });
+    if (kind === 'open' || kind === 'sold_out') return this.seatBadge(trip);
+    return { label: tripStatusLabel(kind), cls: this.lifecycleBadgeClass(kind) };
+  }
+
+  private lifecycleBadgeClass(kind: string): string {
+    switch (kind) {
+      case 'completed':     return 'b-done';
+      case 'in_progress':   return 'b-progress';
+      case 'cancelled':
+      case 'host_no_show':  return 'b-cancelled';
+      case 'awaiting_host':
+      case 'pending_verification':
+      case 'under_review':  return 'b-warn';
+      default:               return 'b-neutral';
+    }
+  }
+
   fillPct(t: Trip): number {
     if (!t.seatsTotal || t.seatsTotal <= 0) return 0;
     return Math.round(((t.seatsTotal - t.seatsLeft) / t.seatsTotal) * 100);
@@ -954,6 +1016,14 @@ export class DiscoverPageComponent {
     if (t.seatsLeft <= 3 || pct >= 0.6) return 'high';
     if (pct >= 0.3 || days <= 10) return 'medium';
     return null;
+  }
+
+  daysUntilLabel(t: Trip): string {
+    const days = Math.ceil((new Date(`${t.departureDate}T${t.departureTime || '00:00:00'}`).getTime() - Date.now()) / 86400000);
+    if (days < 0) return '';
+    if (days === 0) return 'Starts today';
+    if (days === 1) return 'Starts tomorrow';
+    return `Starts in ${days} days`;
   }
 
   tripBadge(departureDate: string, endDate?: string | null, tripType?: string): string {
@@ -995,7 +1065,8 @@ export class DiscoverPageComponent {
     ({ query: () => this.query.set(''), vibe: () => this.vibe.set(''), gender: () => this.gender.set(''),
        mode: () => this.mode.set(''), fromDate: () => this.fromDate.set(''), toDate: () => this.toDate.set(''),
        maxBudget: () => this.maxBudget.set(0), openOnly: () => this.openOnly.set(true),
-       verifiedOnly: () => this.verifiedOnly.set(false) } as Record<string, () => void>)[key]?.();
+       verifiedOnly: () => this.verifiedOnly.set(false),
+       statusFilter: () => this.statusFilter.set('') } as Record<string, () => void>)[key]?.();
   }
 
   scrollToGrid(): void {
@@ -1006,7 +1077,7 @@ export class DiscoverPageComponent {
     this.query.set(''); this.vibe.set(''); this.gender.set(''); this.mode.set('');
     this.fromDate.set(''); this.toDate.set(''); this.maxBudget.set(0);
     this.openOnly.set(true); this.verifiedOnly.set(false);
-    this.tripTypeFilter.set('');
+    this.tripTypeFilter.set(''); this.statusFilter.set('');
     this.activeCategory.set('all'); this.showFilters.set(false);
   }
 

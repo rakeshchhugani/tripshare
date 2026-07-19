@@ -501,11 +501,18 @@
     display: none;
   }
 
-  /* Notification panel must not overflow the viewport on mobile */
+  /* .notif-wrap (the bell button) is the nearest positioned ancestor, and it's
+     tiny — so absolute positioning with left+right pinned computes width against
+     that tiny box, not the screen, collapsing the panel. Switch to fixed so the
+     panel is positioned against the actual viewport instead. */
   .notif-panel {
-    right: 0;
-    left: auto;
-    max-width: calc(100vw - 16px);
+    position: fixed;
+    top: 70px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - 90px);
   }
 
   /* Pad page body so content clears the bottom nav */
