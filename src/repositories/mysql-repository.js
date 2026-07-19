@@ -294,6 +294,8 @@ export function createMysqlRepository(config) {
           t.vibe,
           t.travel_mode AS travelMode,
           t.status,
+          t.outcome,
+          t.verification_state AS verificationState,
           t.gender_preference AS genderPreference,
           t.category,
           t.description,
