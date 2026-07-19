@@ -202,7 +202,7 @@ export function createMysqlRepository(config) {
         (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 0) ORDER BY u.id LIMIT 1 OFFSET 0) AS reviewer_id,
         (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 0)                                  AS host_id,
         5 AS rating,
-        'Met my best travel buddies on TripShare. Transparent costs, great vibe check, and the host was super responsive.' AS comment
+        'Met my best travel buddies on CoRoute. Transparent costs, great vibe check, and the host was super responsive.' AS comment
       UNION ALL SELECT
         (SELECT t.id FROM trips t ORDER BY t.id LIMIT 1 OFFSET 0),
         (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 0) ORDER BY u.id LIMIT 1 OFFSET 1),
@@ -214,7 +214,7 @@ export function createMysqlRepository(config) {
         (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 1) ORDER BY u.id LIMIT 1 OFFSET 0),
         (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 1),
         5,
-        'Hosted my first trip through TripShare. The approval flow was smooth, chat kept everyone in sync, and splitting costs was completely hassle-free.'
+        'Hosted my first trip through CoRoute. The approval flow was smooth, chat kept everyone in sync, and splitting costs was completely hassle-free.'
       UNION ALL SELECT
         (SELECT t.id FROM trips t ORDER BY t.id LIMIT 1 OFFSET 1),
         (SELECT u.id FROM users u WHERE u.id != (SELECT host_user_id FROM trips ORDER BY id LIMIT 1 OFFSET 1) ORDER BY u.id LIMIT 1 OFFSET 1),
