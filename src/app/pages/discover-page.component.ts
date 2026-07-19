@@ -298,7 +298,9 @@ const STATUS_FILTERS = [
       </div>
       <div class="fsh-foot">
         <button class="btn-ghost" (click)="clearAll()">Clear all</button>
-        <button class="btn-primary" (click)="showFilters.set(false)">Show {{ filteredTrips().length }} trips</button>
+        <button class="btn-primary" [disabled]="filteredTrips().length === 0" (click)="showFilters.set(false)">
+          {{ filteredTrips().length === 0 ? 'No trips match' : 'Show ' + filteredTrips().length + ' trips' }}
+        </button>
       </div>
     </div>
   </div>
@@ -708,6 +710,7 @@ const STATUS_FILTERS = [
     }
     .btn-ghost { flex: 1; padding: 11px; border-radius: 12px; border: 1.5px solid #ddd; background: #fff; font-size: .88rem; font-weight: 600; color: #555; cursor: pointer; }
     .btn-primary { flex: 2; padding: 11px; border-radius: 12px; border: none; background: #1269f3; color: #fff; font-size: .88rem; font-weight: 700; cursor: pointer; }
+    .btn-primary:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; }
 
     /* ── DESKTOP ── */
     @media (min-width: 761px) {

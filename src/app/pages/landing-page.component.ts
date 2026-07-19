@@ -546,7 +546,7 @@ function avatarColor(name: string): string {
     </section>
 
     <!-- ── POPULAR DESTINATIONS ── -->
-    <section class="section">
+    <section class="section" *ngIf="destinations().length > 0">
       <div class="sec-hd container">
         <h2>Popular destinations</h2>
       </div>

@@ -418,7 +418,7 @@ const HERO_PHOTOS = [
               {{ signingIn() ? 'Logging in...' : 'Login' }}
               <svg *ngIf="!signingIn()" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
-            <a class="skip-link" routerLink="/discover">Explore without Login</a>
+            <a class="skip-link" routerLink="/">Explore without Login</a>
           </form>
 
           <div class="auth-benefits-box" *ngIf="mode === 'login'">
