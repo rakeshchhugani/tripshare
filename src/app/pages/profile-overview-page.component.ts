@@ -96,10 +96,13 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
               </span>
             </div>
             <div class="meta-row">
-              <span class="stars">{{ starDisplay(u.rating) }}</span>
-              <span class="rating-num">{{ u.rating }}</span>
-              <span class="dot" *ngIf="reviews().length">·</span>
-              <a *ngIf="reviews().length" (click)="setTab('trips')">{{ reviews().length }} review{{ reviews().length !== 1 ? 's' : '' }}</a>
+              <ng-container *ngIf="reviews().length > 0; else noRatingYet">
+                <span class="stars">{{ starDisplay(u.rating) }}</span>
+                <span class="rating-num">{{ u.rating }}</span>
+                <span class="dot">·</span>
+                <a (click)="setTab('trips')">{{ reviews().length }} review{{ reviews().length !== 1 ? 's' : '' }}</a>
+              </ng-container>
+              <ng-template #noRatingYet><span class="rating-num no-rating">No ratings yet</span></ng-template>
               <span class="dot" *ngIf="u.city">·</span>
               <span *ngIf="u.city">{{ u.city }}</span>
               <span class="dot" *ngIf="u.memberSince">·</span>
@@ -181,7 +184,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
                 </div>
                 <div class="stat-tile">
                   <div class="stat-icon si-gold">⭐</div>
-                  <strong>{{ u.rating }}</strong>
+                  <strong>{{ reviews().length > 0 ? u.rating : '—' }}</strong>
                   <span>Avg rating</span>
                 </div>
               </div>
@@ -211,7 +214,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
                   </div>
                   <div class="snap-item">
                     <span class="snap-label">Avg rating</span>
-                    <strong>{{ u.rating }}</strong>
+                    <strong>{{ reviews().length > 0 ? u.rating : '—' }}</strong>
                   </div>
                 </div>
               </div>
@@ -511,7 +514,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     .edit-btn { background: rgba(255,255,255,.92); border-color: transparent; }
     .header-row { position: relative; padding: 0 4px 0 124px; margin-bottom: 20px; min-height: 44px; }
     .avatar-wrap { position: absolute; top: -44px; left: 4px; }
-    .avatar { display: block; width: 88px; height: 88px; font-size: 34px; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+    .avatar { display: block; width: 96px; height: 96px; font-size: 34px; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
     .camera-btn { position: absolute; bottom: 2px; right: 2px; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 1.5px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.15); display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; }
     .camera-btn:disabled { opacity: .6; cursor: not-allowed; }
     .pending-avatar-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #fff8e1; color: #a07800; font-size: 11px; font-weight: 800; margin-bottom: 6px; }
@@ -528,6 +531,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     .stars { color: #f5a623; letter-spacing: 1px; }
     .stars.small { font-size: 12px; }
     .rating-num { font-weight: 800; color: var(--ink); }
+    .rating-num.no-rating { font-weight: 600; color: #999; }
     .dot { opacity: .5; }
 
     /* Layout */
