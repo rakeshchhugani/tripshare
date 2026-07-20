@@ -474,12 +474,19 @@ function avatarColor(name: string): string {
                 <a class="ap-btn" [routerLink]="['/trips', t.id]">View this trip →</a>
               </div>
             </ng-container>
-            <ng-container *ngIf="!hiwTrip()">
+            <ng-container *ngIf="!hiwTrip() && !landing()">
               <div class="ap-sk-img"></div>
               <div class="ap-body">
                 <div class="ap-sk-line w70"></div>
                 <div class="ap-sk-line w50"></div>
                 <div class="ap-sk-line w40"></div>
+              </div>
+            </ng-container>
+            <ng-container *ngIf="!hiwTrip() && landing()">
+              <div class="ap-empty">
+                <div class="ap-empty-icon">🧭</div>
+                <p>No live trips right now.</p>
+                <a class="ap-btn" routerLink="/host/create">Be the first to host →</a>
               </div>
             </ng-container>
           </div>
@@ -1175,6 +1182,10 @@ function avatarColor(name: string): string {
     .ap-hname { display: block; font-size: 12px; font-weight: 700; color: #111; }
     .ap-rating { display: block; font-size: 10.5px; color: #888; }
     .ap-btn { margin-top: 6px; width: 100%; padding: 11px; border: none; border-radius: 12px; background: #1269f3; color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
+    .ap-empty { padding: 48px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+    .ap-empty-icon { font-size: 32px; }
+    .ap-empty p { margin: 0; font-size: 14px; color: #777; font-weight: 600; }
+    .ap-empty .ap-btn { width: auto; padding: 10px 20px; margin-top: 4px; }
     .ap-sk-img { width: 100%; height: 170px; background: linear-gradient(90deg,#f0f0f0 25%,#e4e4e4 50%,#f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
     .ap-sk-line { height: 14px; border-radius: 8px; background: linear-gradient(90deg,#f0f0f0 25%,#e4e4e4 50%,#f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; margin-bottom: 10px; }
     .w70 { width: 70%; } .w50 { width: 50%; } .w40 { width: 40%; }
