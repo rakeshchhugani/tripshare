@@ -1230,8 +1230,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     @keyframes surg-pulse { 0%,100% { transform:scale(1); opacity:1; } 50% { transform:scale(1.5); opacity:.4; } }
 
     /* Big green CTA button */
-    .bk-join-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:12px 16px; background:#16a34a; color:#fff !important; border:none; border-radius:12px; font-size:14px; font-weight:800; cursor:pointer; text-decoration:none; transition:background .15s; box-sizing:border-box; }
-    .bk-join-btn:hover:not(:disabled) { background:#15803d; }
+    .bk-join-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:12px 16px; background:#1269f3; color:#fff !important; border:none; border-radius:999px; font-size:14px; font-weight:800; cursor:pointer; text-decoration:none; transition:background .15s, box-shadow .15s; box-sizing:border-box; box-shadow:0 4px 14px rgba(18,105,243,.3); }
+    .bk-join-btn:hover:not(:disabled) { background:#0d55cc; box-shadow:0 6px 18px rgba(18,105,243,.4); }
     .bk-join-btn:disabled { opacity:.7; cursor:not-allowed; }
 
     /* Status confirmation line */
