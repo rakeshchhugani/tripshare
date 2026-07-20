@@ -535,7 +535,7 @@ const HERO_PHOTOS = [
                 <span class="field-error" *ngIf="regPassword.touched && regPassword.errors?.['pattern']">Password must be at least 8 characters and include a letter and a number.</span>
                 <div class="input-icon-wrap">
                   <input [(ngModel)]="registerForm.password" name="regPassword" [type]="showRegPassword() ? 'text' : 'password'"
-                         required maxlength="72" pattern="(?=.*[A-Za-z])(?=.*\d).{8,}" placeholder="Minimum 8 characters, with a letter and a number"
+                         required maxlength="72" pattern="(?=.*[A-Za-z])(?=.*\\d).{8,}" placeholder="Minimum 8 characters, with a letter and a number"
                          class="has-trail-btn"
                          #regPassword="ngModel" [class.input-error]="regPassword.invalid && regPassword.touched" />
                   <button type="button" class="input-trail-btn" (click)="showRegPassword.set(!showRegPassword())">{{ showRegPassword() ? 'Hide' : 'Show' }}</button>
