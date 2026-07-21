@@ -204,8 +204,13 @@ export function createApiRouter(service, sessions) {
         let imageUrl;
         try {
           imageUrl = await saveResizedImage(req.file.buffer, 'trips', trip.id);
-        } catch {
-          res.status(400).json({ message: 'That file could not be processed as an image' });
+        } catch (err) {
+          console.error('[upload] trip image saveResizedImage failed:', err);
+          if (err?.code) {
+            res.status(500).json({ message: 'Failed to save the image. Please try again shortly.' });
+          } else {
+            res.status(400).json({ message: 'That file could not be processed as an image' });
+          }
           return;
         }
         const reviewId = await service.createImageReview({
@@ -777,8 +782,13 @@ export function createApiRouter(service, sessions) {
         let imageUrl;
         try {
           imageUrl = await saveResizedImage(req.file.buffer, 'avatars', req.auth.userId);
-        } catch {
-          res.status(400).json({ message: 'That file could not be processed as an image' });
+        } catch (err) {
+          console.error('[upload] avatar saveResizedImage failed:', err);
+          if (err?.code) {
+            res.status(500).json({ message: 'Failed to save the image. Please try again shortly.' });
+          } else {
+            res.status(400).json({ message: 'That file could not be processed as an image' });
+          }
           return;
         }
         const reviewId = await service.createImageReview({
