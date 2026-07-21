@@ -374,7 +374,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                     <div class="member-details">
                       <a class="member-name" [routerLink]="['/users', member.travelerId]">{{ member.travelerName }}</a>
                       <span class="member-role-lbl">Traveler</span>
-                      <ng-container *ngIf="trip()!.status === 'completed' && currentUserRole() === 'host'">
+                      <ng-container *ngIf="currentTripBadge() === 'completed' && currentUserRole() === 'host'">
                         <button *ngIf="!hasRatedTraveler(member.travelerId) && ratingForTraveler() !== member.travelerId" class="button outline small rate-btn" type="button" (click)="ratingForTraveler.set(member.travelerId); travelerRating = 0; travelerComment = '';">Rate</button>
                         <span *ngIf="hasRatedTraveler(member.travelerId)" class="rated-badge">Rated ✓</span>
                       </ng-container>
@@ -706,8 +706,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <a class="button secondary small full" [routerLink]="['/host/dashboard']">View dashboard</a>
               </ng-container>
 
-              <!-- Review prompt (member, completed) -->
-              <div *ngIf="trip()!.status === 'completed' && currentUserRole() === 'member'" class="bk-notice review-prompt">
+              <!-- Review prompt (member, genuinely completed — not mid-verification/no-show/disputed) -->
+              <div *ngIf="currentTripBadge() === 'completed' && currentUserRole() === 'member'" class="bk-notice review-prompt">
                 <ng-container *ngIf="!hasReviewedHost(); else hostRatedTpl">
                   <strong>Rate your experience</strong>
                   <p>How was your trip with {{ trip()!.host.name }}?</p>
@@ -2258,7 +2258,13 @@ export class TripDetailPageComponent implements OnDestroy {
     this.api.submitArrivalConfirmation(trip.id, response).subscribe({
       next: (result) => {
         this.submittingArrival.set(false);
-        this.trip.update((t) => t ? { ...t, verificationState: result.verificationState, outcome: result.outcome } : t);
+        // Refetch the full trip rather than merging the response — the confirmation endpoint
+        // only returns verificationState/outcome, not status, and status is what actually
+        // changes here (e.g. resumes to in_progress once arrival is confirmed).
+        this.api.getTrip(String(trip.id)).subscribe({
+          next: (updated) => this.trip.set(updated),
+          error: () => this.trip.update((t) => t ? { ...t, verificationState: result.verificationState, outcome: result.outcome } : t)
+        });
         this.api.getArrivalConfirmationStatus(trip.id).subscribe({
           next: (status) => this.arrivalConfirmation.set(status),
           error: () => {}
