@@ -670,7 +670,7 @@ export function createMysqlRepository(config) {
          FROM trips
          WHERE status IN ('open', 'in_progress')
            AND reminder_24h_sent_at IS NULL
-           AND TIMESTAMP(departure_date, departure_time) BETWEEN NOW() + INTERVAL 23 HOUR AND NOW() + INTERVAL 25 HOUR`
+           AND TIMESTAMP(departure_date, departure_time) BETWEEN CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') + INTERVAL 23 HOUR AND CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') + INTERVAL 25 HOUR`
       );
       return rows;
     },
@@ -682,7 +682,7 @@ export function createMysqlRepository(config) {
          FROM trips
          WHERE status IN ('open', 'in_progress')
            AND reminder_short_sent_at IS NULL
-           AND TIMESTAMP(departure_date, departure_time) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 3 HOUR`
+           AND TIMESTAMP(departure_date, departure_time) BETWEEN CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') + INTERVAL 2 HOUR AND CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') + INTERVAL 3 HOUR`
       );
       return rows;
     },
@@ -702,7 +702,7 @@ export function createMysqlRepository(config) {
          WHERE t.status = 'open'
            AND t.verification_state = 'not_required'
            AND t.outcome IS NULL
-           AND TIMESTAMP(t.departure_date, t.departure_time) <= NOW() - INTERVAL 60 MINUTE`
+           AND TIMESTAMP(t.departure_date, t.departure_time) <= CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') - INTERVAL 60 MINUTE`
       );
       return rows;
     },
@@ -798,7 +798,7 @@ export function createMysqlRepository(config) {
       const [rows] = await pool.query(
         `SELECT id, host_user_id AS hostUserId, title FROM trips
          WHERE status = 'in_progress' AND completion_prompt_sent_at IS NULL
-           AND NOW() >= TIMESTAMP(COALESCE(end_date, departure_date), '23:59:59')`
+           AND CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') >= TIMESTAMP(COALESCE(end_date, departure_date), '23:59:59')`
       );
       return rows;
     },
