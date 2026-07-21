@@ -470,6 +470,10 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
                     <span>Change password</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                   </a>
+                  <button type="button" class="account-item account-item-btn" (click)="logout()">
+                    <span>Sign out</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  </button>
                 </div>
               </div>
               <div class="card danger-card">
@@ -643,6 +647,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     .account-item { display: flex; align-items: center; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 600; }
     .account-item:last-child { border-bottom: none; }
     .account-item svg { color: var(--body); }
+    .account-item-btn { width: 100%; background: none; border: none; border-bottom: 1px solid var(--line); font: inherit; text-align: left; cursor: pointer; }
 
     /* Danger zone */
     .danger-card { border-color: #fecaca; background: #fef2f2; }
@@ -841,6 +846,11 @@ export class ProfileOverviewPageComponent {
     this.deleteConfirmText = '';
     this.deleteError.set('');
     this.showDeleteModal.set(true);
+  }
+
+  logout(): void {
+    this.auth.logout().subscribe({ error: () => this.auth.clearSession() });
+    this.router.navigate(['/']);
   }
 
   closeDeleteModal(): void {
