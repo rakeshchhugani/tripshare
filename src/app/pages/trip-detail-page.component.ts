@@ -2315,13 +2315,15 @@ export class TripDetailPageComponent implements OnDestroy {
   noticeForStatus(status: string, seatsLeft: number): { title: string; body: string; cls: string } | null {
     const role = this.currentUserRole();
     if (role !== 'none' && role !== 'withdrawn') return null;
-    // Lifecycle states (awaiting_host, pending_verification, etc.) are already surfaced by the
-    // Trip Health card above for every viewer — don't repeat the same copy here for guests too.
-    if (status === 'open' && (this.isFull() || seatsLeft <= 0)) return { title: 'Trip full', body: 'All traveler seats are filled. This trip is no longer accepting join requests.', cls: 'sold-out-notice' };
-    if (status === 'in_progress') return { title: 'Trip in progress', body: 'This trip has already started and is no longer accepting new members.', cls: 'progress-notice' };
-    if (status === 'completed') return { title: 'Trip completed', body: 'This trip has ended.', cls: 'completed-notice' };
-    if (status === 'closed') return { title: 'Trip closed', body: 'The host has closed this trip to new requests.', cls: 'closed-notice' };
-    if (status === 'cancelled') return { title: 'Trip cancelled', body: 'This trip has been cancelled by the host.', cls: 'cancelled-notice' };
+    // Lifecycle states (awaiting_host, pending_verification, host_no_show, etc.) are already
+    // surfaced by the Trip Health card above for every viewer — checking the derived badge
+    // instead of raw status keeps this from repeating stale/contradictory copy for those cases.
+    const badge = this.deriveTripBadge(status, seatsLeft);
+    if (badge === 'sold_out') return { title: 'Trip full', body: 'All traveler seats are filled. This trip is no longer accepting join requests.', cls: 'sold-out-notice' };
+    if (badge === 'in_progress') return { title: 'Trip in progress', body: 'This trip has already started and is no longer accepting new members.', cls: 'progress-notice' };
+    if (badge === 'completed') return { title: 'Trip completed', body: 'This trip has ended.', cls: 'completed-notice' };
+    if (badge === 'closed') return { title: 'Trip closed', body: 'The host has closed this trip to new requests.', cls: 'closed-notice' };
+    if (badge === 'cancelled') return { title: 'Trip cancelled', body: 'This trip has been cancelled by the host.', cls: 'cancelled-notice' };
     return null;
   }
 
