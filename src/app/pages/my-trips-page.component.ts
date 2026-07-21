@@ -1206,10 +1206,12 @@ export class MyTripsPageComponent {
 
   tripSteps(trip: TravelerTrip): TripStep[] {
     const now = new Date();
-    const dep = new Date(trip.departureDate);
-    const end = trip.endDate ? new Date(trip.endDate) : dep;
+    const dep = new Date(`${trip.departureDate}T${trip.departureTime}`);
     const started = now >= dep;
-    const completed = trip.status === 'completed' || now > end;
+    // "now past midnight of the end date" treated actual completion as a given — a day trip was
+    // shown as completed for essentially its whole departure day, regardless of real status. Use
+    // the same derived badge every other completion check on this trip relies on instead.
+    const completed = effectiveTripBadge({ status: trip.status, seatsLeft: trip.seatsLeft, outcome: trip.outcome, verificationState: trip.verificationState }) === 'completed';
     const requestedStep: TripStep = { label: 'Requested', date: trip.requestedAt, state: 'done' };
 
     if (trip.requestStatus === 'pending') {
