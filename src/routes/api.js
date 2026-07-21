@@ -340,12 +340,14 @@ export function createApiRouter(service, sessions) {
     }
 
     if (arrived > noShow) {
-      await service.markVerificationVerdict(tripId, 'successful');
+      // Confirmed arrival means the host showed up late, not that the trip is over — resume it
+      // as in_progress so the normal end-of-trip completion nudge/auto-complete flow still applies.
+      await service.markVerificationVerdict(tripId, 'successful', 'in_progress');
       const trip = await service.getTripById(tripId);
       const ids = await service.getTripParticipantUserIds(tripId);
-      pushToUsers(service, ids, 'Trip confirmed', `Participants confirmed "${trip.title}" happened as planned.`, { tripId })
+      pushToUsers(service, ids, 'Host confirmed', `Participants confirmed the host arrived for "${trip.title}" — trip is underway.`, { tripId })
         .catch((err) => console.error('[push] verified-successful notify failed:', err?.message ?? err));
-      ids.forEach((uid) => notifyUser(uid, 'trip_verified_successful', '✅ Trip confirmed', `Participants confirmed "${trip.title}" happened as planned.`, tripId).catch(() => {}));
+      ids.forEach((uid) => notifyUser(uid, 'trip_verified_successful', '✅ Host confirmed', `Participants confirmed the host arrived for "${trip.title}" — trip is underway.`, tripId).catch(() => {}));
     } else if (noShow > arrived) {
       await service.markVerificationVerdict(tripId, 'host_no_show');
       const trip = await service.getTripById(tripId);

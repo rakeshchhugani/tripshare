@@ -757,10 +757,10 @@ export function createMysqlRepository(config) {
       return rows;
     },
 
-    async markVerificationVerdict(tripId, outcome) {
+    async markVerificationVerdict(tripId, outcome, status = 'completed') {
       await pool.query(
-        `UPDATE trips SET outcome = ?, outcome_set_at = NOW(), verification_state = 'completed' WHERE id = ?`,
-        [outcome, tripId]
+        `UPDATE trips SET status = ?, outcome = ?, outcome_set_at = NOW(), verification_state = 'completed' WHERE id = ?`,
+        [status, outcome, tripId]
       );
     },
 
