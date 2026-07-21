@@ -59,7 +59,8 @@ import { AuthService } from '../services/auth.service';
           <label>
             <span>Departure time</span>
             <span class="field-error" *ngIf="depTime.touched && depTime.errors?.['required']">Departure time is required.</span>
-            <input [(ngModel)]="form.departureTime" name="departureTime" type="time" required
+            <span class="field-error" *ngIf="depTime.touched && depTime.errors?.['min']">Departure time cannot be in the past for a same-day trip.</span>
+            <input [(ngModel)]="form.departureTime" name="departureTime" type="time" required [min]="minDepartureTime"
                    #depTime="ngModel" [class.input-error]="depTime.invalid && depTime.touched" />
           </label>
 
@@ -441,6 +442,12 @@ export class CreateTripPageComponent {
     return d.toISOString().split('T')[0];
   }
 
+  get minDepartureTime(): string | null {
+    if (this.form.departureDate !== this.today) return null;
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+
   onDepartureDateChange(): void {
     if (this.form.endDate && this.form.departureDate) {
       if (new Date(this.form.endDate) <= new Date(this.form.departureDate)) {
@@ -452,6 +459,9 @@ export class CreateTripPageComponent {
   private validateDates(): string | null {
     if (!this.form.departureDate) return null;
     if (this.form.departureDate < this.today) return 'Departure date cannot be in the past.';
+    if (this.form.departureDate === this.today && this.form.departureTime && this.form.departureTime <= this.minDepartureTime!) {
+      return 'Departure time cannot be in the past for a same-day trip.';
+    }
     if (this.form.tripType === 'multi_day') {
       if (!this.form.endDate) return 'Return date is required for multi-day trips.';
       if (this.form.endDate <= this.form.departureDate) return 'Return date must be after the departure date.';

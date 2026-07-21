@@ -73,7 +73,8 @@ import { AuthService } from '../services/auth.service';
           <label>
             <span>Departure time</span>
             <span class="field-error" *ngIf="depTime.touched && depTime.errors?.['required']">Departure time is required.</span>
-            <input [(ngModel)]="form.departureTime" name="departureTime" type="time" required
+            <span class="field-error" *ngIf="depTime.touched && depTime.errors?.['min']">Departure time cannot be in the past for a same-day trip.</span>
+            <input [(ngModel)]="form.departureTime" name="departureTime" type="time" required [min]="minDepartureTime"
                    [disabled]="isInProgress()"
                    #depTime="ngModel" [class.input-error]="depTime.invalid && depTime.touched" [class.field-locked]="isInProgress()" />
           </label>
@@ -503,6 +504,12 @@ export class EditTripPageComponent {
     return d.toISOString().split('T')[0];
   }
 
+  get minDepartureTime(): string | null {
+    if (this.isInProgress() || this.form.departureDate !== this.today) return null;
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+
   get maxTripDay(): number {
     if (!this.form.departureDate || !this.form.endDate) return 1;
     const dep = new Date(this.form.departureDate);
@@ -537,6 +544,9 @@ export class EditTripPageComponent {
     if (!this.form.departureDate) return null;
     if (!this.isInProgress() && this.form.departureDate < this.today) {
       return 'Departure date cannot be in the past.';
+    }
+    if (!this.isInProgress() && this.form.departureDate === this.today && this.form.departureTime && this.form.departureTime <= this.minDepartureTime!) {
+      return 'Departure time cannot be in the past for a same-day trip.';
     }
     if (this.form.tripType === 'multi_day') {
       if (!this.form.endDate) return 'Return date is required for multi-day trips.';
