@@ -1,6 +1,6 @@
 ﻿import { CommonModule } from '@angular/common';
 import { Component, inject, signal, effect, OnDestroy } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { HostDashboard, JoinRequest } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
@@ -140,7 +140,7 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
           </div>
         </div>
         <div class="attn-cards">
-          <div class="attn-card" *ngFor="let item of pendingAll(dash.trips)">
+          <div class="attn-card" [class.attn-card-highlighted]="highlightTripId() === item.tripId" [attr.data-trip-id]="item.tripId" *ngFor="let item of pendingAll(dash.trips)">
             <div class="attn-trip-label">
               <svg viewBox="0 0 24 24" fill="currentColor" width="10" height="10" style="color:#92400e;flex-shrink:0"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
               {{ item.tripTitle }}
@@ -394,7 +394,8 @@ const STATUS_FLASH: Record<string, { icon: string; text: string; type: 'success'
     .attn-icon-wrap { width: 32px; height: 32px; border-radius: 50%; background: #fef3c7; display: flex; align-items: center; justify-content: center; color: #d97706; flex-shrink: 0; }
     .attn-badge { background: #d97706; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
     .attn-cards { display: flex; flex-direction: column; gap: 12px; }
-    .attn-card { background: #fff; border-radius: 14px; padding: 14px 16px; border: 1px solid #fde68a; display: flex; flex-direction: column; gap: 10px; }
+    .attn-card { background: #fff; border-radius: 14px; padding: 14px 16px; border: 1px solid #fde68a; display: flex; flex-direction: column; gap: 10px; transition: box-shadow .3s ease, border-color .3s ease; }
+    .attn-card-highlighted { border-color: #1269f3; box-shadow: 0 0 0 3px rgba(18,105,243,.25); }
     .attn-trip-label { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: #92400e; text-transform: uppercase; letter-spacing: .05em; }
     .attn-body { display: flex; align-items: flex-start; gap: 12px; }
     .attn-text strong { display: block; font-size: 13px; font-weight: 800; color: var(--ink); }
@@ -536,11 +537,27 @@ export class HostDashboardPageComponent implements OnDestroy {
     return this.dicebear.transform(name);
   }
 
+  private readonly route = inject(ActivatedRoute);
+  readonly highlightTripId = signal<number | null>(null);
+  private scrolledToHighlight = false;
+
   constructor() {
+    const tripIdParam = this.route.snapshot.queryParamMap.get('tripId');
+    if (tripIdParam) this.highlightTripId.set(Number(tripIdParam));
+
     effect(() => {
       if (!this.auth.isAuthenticated()) { this.router.navigate(['/auth']); return; }
       const user = this.auth.user();
       if (user && this.dashboard() === null && !this.error()) this.load();
+    });
+
+    effect(() => {
+      if (!this.dashboard() || !this.highlightTripId() || this.scrolledToHighlight) return;
+      this.scrolledToHighlight = true;
+      setTimeout(() => {
+        document.querySelector(`[data-trip-id="${this.highlightTripId()}"]`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
     });
   }
 

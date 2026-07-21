@@ -84,7 +84,8 @@
           <div class="np-list" *ngIf="notifications.items().length > 0">
             <a class="np-item" *ngFor="let n of notifications.items()"
                [class.np-unread]="!n.readAt"
-               [routerLink]="n.conversationId ? ['/messages', n.conversationId] : (n.tripId ? ['/trips', n.tripId] : null)"
+               [routerLink]="notifLink(n)"
+               [queryParams]="notifQueryParams(n)"
                (click)="notifications.closePanel()">
               <span class="np-icon" [class]="'np-ic-' + n.type">{{ notifIcon(n.type) }}</span>
               <div class="np-text">

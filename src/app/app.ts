@@ -76,6 +76,10 @@ export class App {
       this.router.navigate(['/messages', t.conversationId]);
       return;
     }
+    if (t?.page === 'dashboard') {
+      this.router.navigate(['/host/dashboard'], { queryParams: t.tripId ? { tripId: t.tripId } : {} });
+      return;
+    }
     if (!t?.tripId) return;
     this.notifications.tapRefreshId.set(t.tripId);
     if (t.page === 'chat') {
@@ -83,6 +87,16 @@ export class App {
     } else {
       this.router.navigate(['/trips', t.tripId]);
     }
+  }
+
+  notifLink(n: { type: string; tripId: number | null; conversationId: number | null }): any[] | null {
+    if (n.conversationId) return ['/messages', n.conversationId];
+    if (!n.tripId) return null;
+    return n.type === 'new_request' ? ['/host/dashboard'] : ['/trips', n.tripId];
+  }
+
+  notifQueryParams(n: { type: string; tripId: number | null }): Record<string, unknown> {
+    return n.type === 'new_request' && n.tripId ? { tripId: n.tripId } : {};
   }
 
   notifIcon(type: string): string {

@@ -65,6 +65,10 @@ export class NotificationService {
         this.router.navigate(['/messages', conversationId]);
         return;
       }
+      if (page === 'dashboard') {
+        this.router.navigate(['/host/dashboard'], { queryParams: tripId ? { tripId } : {} });
+        return;
+      }
       if (!tripId) return;
       this.tapRefreshId.set(tripId);
       if (page === 'chat') {
@@ -134,7 +138,7 @@ export class NotificationService {
         body: n.body ?? '',
         tripId: n.tripId ? String(n.tripId) : undefined,
         conversationId: n.conversationId ? String(n.conversationId) : undefined,
-        page: n.conversationId ? 'dm' : (n.type === 'new_message' ? 'chat' : undefined)
+        page: n.conversationId ? 'dm' : (n.type === 'new_message' ? 'chat' : (n.type === 'new_request' ? 'dashboard' : undefined))
       });
     });
   }
