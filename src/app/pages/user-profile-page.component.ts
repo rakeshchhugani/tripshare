@@ -290,7 +290,7 @@ const STATUS_LABEL: Record<string, string> = {
     /* ── AVATAR + NAME ── */
     .avatar-wrap { margin-top: -44px; margin-bottom: 12px; position: relative; z-index: 1; }
     .avatar {
-      display: block; width: 88px; height: 88px;
+      display: block; width: 96px; height: 96px;
       font-size: 34px; border: 4px solid #fff; border-radius: 50%;
       box-shadow: 0 4px 16px rgba(0,0,0,.15);
     }
