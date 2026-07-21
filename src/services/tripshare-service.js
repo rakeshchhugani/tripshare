@@ -330,8 +330,8 @@ export function createTripshareService(repository) {
       return repository.getArrivalConfirmations(tripId);
     },
 
-    markVerificationVerdict(tripId, outcome) {
-      return repository.markVerificationVerdict(tripId, outcome);
+    markVerificationVerdict(tripId, outcome, status) {
+      return repository.markVerificationVerdict(tripId, outcome, status);
     },
 
     clearVerification(tripId) {
