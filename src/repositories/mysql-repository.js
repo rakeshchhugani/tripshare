@@ -508,6 +508,7 @@ export function createMysqlRepository(config) {
           t.end_date AS endDate, t.trip_type AS tripType, t.seats_total AS seatsTotal, t.seats_left AS seatsLeft, t.estimated_split AS estimatedSplit,
           t.vibe, t.travel_mode AS travelMode, t.status, t.gender_preference AS genderPreference,
           t.category, t.description, t.meeting_point AS meetingPoint, t.custom_image_url AS customImageUrl,
+          t.verification_state AS verificationState, t.outcome,
           u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified, u.avatar_url AS hostAvatarUrl
         FROM trips t INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.host_user_id = ? ORDER BY t.departure_date, t.departure_time`,
@@ -1414,6 +1415,8 @@ export function createMysqlRepository(config) {
           t.description,
           t.meeting_point AS meetingPoint,
           t.custom_image_url AS customImageUrl,
+          t.verification_state AS verificationState,
+          t.outcome,
           u.id AS hostId,
           u.full_name AS hostName,
           u.rating AS hostRating,
