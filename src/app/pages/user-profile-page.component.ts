@@ -50,6 +50,18 @@ const STATUS_LABEL: Record<string, string> = {
   open: 'Open', in_progress: 'In progress', completed: 'Completed', closed: 'Closed'
 };
 
+const TRUSTED_THRESHOLD = 80;
+
+const MOBILE_SECTIONS: { id: string; segment: string; icon: string; title: string; desc: string }[] = [
+  { id: 'about', segment: 'about', icon: '👤', title: 'About Me', desc: 'Bio, language, work and more' },
+  { id: 'verification', segment: 'verification', icon: '🛡️', title: 'Trust & Verification', desc: 'Verified info that builds trust' },
+  { id: 'reviews', segment: 'reviews', icon: '⭐', title: 'Reviews', desc: 'What co-travelers say' },
+  { id: 'trips', segment: 'trips', icon: '💼', title: 'Trips', desc: 'Past trips and experiences' },
+  { id: 'vehicle', segment: 'vehicle', icon: '🚗', title: 'Vehicles', desc: 'Vehicle details' },
+  { id: 'preferences', segment: 'preferences', icon: '🧭', title: 'Travel Preferences', desc: 'Interests, styles and habits' },
+  { id: 'gallery', segment: 'gallery', icon: '🖼️', title: 'Travel Gallery', desc: 'Photos from adventures' }
+];
+
 @Component({
   standalone: true,
   imports: [CommonModule, RouterLink, FormsModule, AvatarComponent],
@@ -145,6 +157,8 @@ const STATUS_LABEL: Record<string, string> = {
           </div>
         </div>
 
+        <!-- ── DESKTOP PROFILE (hidden below 760px — see .desktop-profile CSS) ── -->
+        <div class="desktop-profile">
         <!-- ── STATS STRIP ── -->
         <div class="stats-strip">
           <div class="stat-item">
@@ -267,7 +281,65 @@ const STATUS_LABEL: Record<string, string> = {
 
           <p class="no-content" *ngIf="reviews().length === 0">No reviews received yet.</p>
         </div>
+        </div>
+        <!-- ── /DESKTOP PROFILE ── -->
 
+        <!-- ── MOBILE PROFILE (below 760px — see .mobile-profile CSS) ── -->
+        <div class="mobile-profile">
+          <div class="mp-stats-row">
+            <div class="mp-stat-tile">
+              <strong>{{ hostedTrips().length + traveledCount() }}</strong>
+              <span>Trips</span>
+            </div>
+            <div class="mp-stat-tile" *ngIf="p.reviewCount > 0">
+              <strong>{{ p.rating | number:'1.1-1' }}</strong>
+              <span>Rating</span>
+            </div>
+            <div class="mp-stat-tile">
+              <strong>{{ p.verified ? '✓' : '—' }}</strong>
+              <span>Verified Identity</span>
+            </div>
+            <div class="mp-stat-tile">
+              <strong>{{ reliability() ? reliability()!.reliabilityScore + '%' : '—' }}</strong>
+              <span>Reliability</span>
+            </div>
+          </div>
+
+          <div class="mp-trusted-banner" *ngIf="isTrustedCoTraveler()">
+            <span class="mp-trusted-icon">🛡️</span>
+            <div>
+              <strong>Trusted CoTraveler</strong>
+              <span>Verified · Reviewed · Experienced</span>
+            </div>
+          </div>
+
+          <div class="mp-about" *ngIf="p.bio">
+            <h2>About {{ p.name.split(' ')[0] }}</h2>
+            <p>{{ p.bio }}</p>
+          </div>
+
+          <div class="mp-section-head"><h2>Profile Sections</h2></div>
+          <div class="mp-card-list">
+            <a class="mp-card" *ngFor="let s of mobileSections" [routerLink]="['/users', p.id, s.segment]">
+              <span class="mp-card-icon">{{ s.icon }}</span>
+              <div class="mp-card-body">
+                <strong>{{ s.title }}</strong>
+                <span>{{ s.desc }}</span>
+              </div>
+              <span class="mp-card-inline" *ngIf="s.id === 'verification' && p.verified">Verified</span>
+              <span class="mp-card-inline" *ngIf="s.id === 'reviews' && p.reviewCount > 0">★ {{ p.rating | number:'1.1-1' }}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
+          </div>
+
+          <div class="mp-footer-cta" *ngIf="canMessage()">
+            <strong>Want to travel together?</strong>
+            <span>Send a message to {{ p.name.split(' ')[0] }}.</span>
+            <button type="button" class="mp-message-btn" [disabled]="messaging() || isBlocked()" (click)="messageUser()">
+              {{ messaging() ? 'Opening…' : 'Message' }}
+            </button>
+          </div>
+        </div>
       </div>
 
       <div style="height:60px"></div>
@@ -474,6 +546,40 @@ const STATUS_LABEL: Record<string, string> = {
       .stat-item { padding: 0 12px; }
       .trips-grid { grid-template-columns: 1fr; }
     }
+
+    /* Mobile-only profile (hidden by default — shown only under the 760px breakpoint below) */
+    .mobile-profile { display: none; }
+    .mp-stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .mp-stat-tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; text-align: center; display: grid; gap: 4px; }
+    .mp-stat-tile strong { font-size: 17px; font-weight: 900; color: var(--ink); }
+    .mp-stat-tile span { font-size: 10px; color: var(--body); font-weight: 700; }
+    .mp-trusted-banner { display: flex; align-items: center; gap: 12px; background: #e8faf4; border: 1px solid #a7f3d0; border-radius: 16px; padding: 14px 16px; margin-bottom: 18px; }
+    .mp-trusted-icon { font-size: 22px; }
+    .mp-trusted-banner strong { display: block; color: #0b5f4b; font-size: 14px; }
+    .mp-trusted-banner span { font-size: 12px; color: #0b5f4b; opacity: .85; }
+    .mp-about { margin-bottom: 18px; }
+    .mp-about h2 { margin: 0 0 6px; font-size: 16px; font-weight: 800; color: var(--ink); }
+    .mp-about p { margin: 0; font-size: 13.5px; color: var(--body); line-height: 1.6; }
+    .mp-section-head { margin: 4px 0 12px; }
+    .mp-section-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
+    .mp-card-list { display: grid; gap: 10px; margin-bottom: 20px; }
+    .mp-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; text-decoration: none; color: inherit; }
+    .mp-card-icon { font-size: 20px; flex-shrink: 0; }
+    .mp-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .mp-card-body strong { font-size: 14px; color: var(--ink); }
+    .mp-card-body span { font-size: 12px; color: var(--body); }
+    .mp-card-inline { font-size: 11.5px; font-weight: 700; color: #0b5f4b; background: #e8faf4; padding: 2px 8px; border-radius: 999px; flex-shrink: 0; }
+    .mp-card svg { color: #c3cad6; flex-shrink: 0; }
+    .mp-footer-cta { background: #f4f7fb; border-radius: 18px; padding: 18px; text-align: center; }
+    .mp-footer-cta strong { display: block; font-size: 14.5px; color: var(--ink); margin-bottom: 4px; }
+    .mp-footer-cta span { display: block; font-size: 12.5px; color: var(--body); margin-bottom: 14px; }
+    .mp-message-btn { width: 100%; padding: 12px; border-radius: 12px; border: none; background: var(--blue); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .mp-message-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+    @media (max-width: 760px) {
+      .desktop-profile { display: none; }
+      .mobile-profile { display: block; }
+    }
   `]
 })
 export class UserProfilePageComponent {
@@ -513,6 +619,13 @@ export class UserProfilePageComponent {
     const p = this.profile();
     const me = this.auth.user();
     return !!p && !!me && p.id !== me.id;
+  });
+
+  readonly mobileSections = MOBILE_SECTIONS;
+
+  readonly isTrustedCoTraveler = computed(() => {
+    const score = this.reliability()?.reliabilityScore;
+    return score != null && score >= TRUSTED_THRESHOLD;
   });
 
   messageUser(): void {

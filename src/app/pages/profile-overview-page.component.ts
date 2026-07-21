@@ -4,12 +4,25 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Trip, UserReview } from '../models';
+import { HostReliability, Trip, UserReview } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { AvatarComponent } from '../components/avatar.component';
 
 const AVATAR_COLORS = ['#1269f3', '#0b5f4b', '#b0388a', '#e56c0a', '#7c3aed', '#047857'];
+const TRUSTED_THRESHOLD = 80;
+
+interface ProfileSection { id: string; icon: string; title: string; desc: string; route: string; }
+
+const MOBILE_SECTIONS: ProfileSection[] = [
+  { id: 'sec-about', icon: '👤', title: 'About Me', desc: 'Bio, languages and more', route: '/me/about' },
+  { id: 'sec-verification', icon: '🛡️', title: 'Trust & Verification', desc: 'Verified info that builds trust', route: '/me/verification' },
+  { id: 'sec-reviews', icon: '⭐', title: 'Reviews', desc: 'What co-travelers say', route: '/me/reviews' },
+  { id: 'sec-vehicle', icon: '🚗', title: 'Vehicle', desc: 'Vehicle details', route: '/me/vehicle' },
+  { id: 'sec-preferences', icon: '🧭', title: 'Travel Preferences', desc: 'Interests, styles and habits', route: '/me/preferences' },
+  { id: 'sec-achievements', icon: '🏆', title: 'Achievements', desc: 'Milestones you have unlocked', route: '/me/achievements' },
+  { id: 'sec-gallery', icon: '🖼️', title: 'Travel Gallery', desc: 'Photos from your adventures', route: '/me/gallery' }
+];
 
 function avatarColor(name: string): string {
   return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
@@ -485,6 +498,69 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
           </div>
         </div>
 
+        <!-- ── MOBILE-ONLY PROFILE (below 760px — see .mobile-profile CSS) ── -->
+        <div class="mobile-profile">
+          <div class="mp-stats-row">
+            <div class="mp-stat-tile">
+              <strong>{{ joinedTrips().length + hostedTrips().length }}</strong>
+              <span>Trips</span>
+            </div>
+            <div class="mp-stat-tile">
+              <strong>{{ reviews().length > 0 ? u.rating : '—' }}</strong>
+              <span>Rating</span>
+            </div>
+            <div class="mp-stat-tile">
+              <strong>{{ u.verified ? '✓' : '—' }}</strong>
+              <span>Verified Identity</span>
+            </div>
+            <div class="mp-stat-tile">
+              <strong>{{ reliability()?.reliabilityScore != null ? reliability()!.reliabilityScore + '%' : '—' }}</strong>
+              <span>Reliability</span>
+            </div>
+          </div>
+
+          <div class="mp-trusted-banner" *ngIf="isTrustedCoTraveler()">
+            <span class="mp-trusted-icon">🛡️</span>
+            <div>
+              <strong>Trusted CoTraveler</strong>
+              <span>Verified · Reviewed · Experienced</span>
+            </div>
+          </div>
+
+          <div class="mp-section-head">
+            <h2>Overview</h2>
+            <button type="button" class="mp-jump-btn" (click)="openJumpSheet()">Jump to ▾</button>
+          </div>
+
+          <div class="mp-card-list">
+            <a class="mp-card" *ngFor="let s of mobileSections" [id]="s.id" [routerLink]="s.route">
+              <span class="mp-card-icon">{{ s.icon }}</span>
+              <div class="mp-card-body">
+                <strong>{{ s.title }}</strong>
+                <span>{{ s.desc }}</span>
+              </div>
+              <span class="mp-card-inline" *ngIf="s.id === 'sec-reviews' && reviews().length > 0">★ {{ u.rating }}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- ── JUMP-TO-SECTION SHEET (mobile only) ── -->
+        <div class="sheet-overlay" *ngIf="showJumpSheet()" (click)="closeJumpSheet()">
+          <div class="sheet-panel" (click)="$event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head">
+              <h3>Jump to section</h3>
+              <button type="button" class="sheet-close" (click)="closeJumpSheet()">✕</button>
+            </div>
+            <div class="sheet-list">
+              <button type="button" class="sheet-item" *ngFor="let s of mobileSections" (click)="jumpTo(s.id)">
+                <span class="sheet-icon">{{ s.icon }}</span> {{ s.title }}
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- ── DELETE ACCOUNT MODAL ── -->
         <div class="modal-overlay" *ngIf="showDeleteModal()" (click)="closeDeleteModal()">
           <div class="modal-panel" (click)="$event.stopPropagation()">
@@ -666,6 +742,40 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
     .error-msg { color: #b91c1c; font-size: 12.5px; margin-top: 8px !important; }
 
+    /* Mobile-only profile (hidden by default — shown only under the 760px breakpoint below) */
+    .mobile-profile { display: none; padding: 0 16px; }
+    .mp-stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .mp-stat-tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; text-align: center; display: grid; gap: 4px; }
+    .mp-stat-tile strong { font-size: 17px; font-weight: 900; color: var(--ink); }
+    .mp-stat-tile span { font-size: 10px; color: var(--body); font-weight: 700; }
+    .mp-trusted-banner { display: flex; align-items: center; gap: 12px; background: #e8faf4; border: 1px solid #a7f3d0; border-radius: 16px; padding: 14px 16px; margin-bottom: 18px; }
+    .mp-trusted-icon { font-size: 22px; }
+    .mp-trusted-banner strong { display: block; color: #0b5f4b; font-size: 14px; }
+    .mp-trusted-banner span { font-size: 12px; color: #0b5f4b; opacity: .85; }
+    .mp-section-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
+    .mp-section-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
+    .mp-jump-btn { background: #f4f7fb; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; font-weight: 700; color: var(--ink); cursor: pointer; }
+    .mp-card-list { display: grid; gap: 10px; }
+    .mp-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; text-decoration: none; color: inherit; scroll-margin-top: 90px; }
+    .mp-card-icon { font-size: 20px; flex-shrink: 0; }
+    .mp-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .mp-card-body strong { font-size: 14px; color: var(--ink); }
+    .mp-card-body span { font-size: 12px; color: var(--body); }
+    .mp-card-inline { font-size: 12.5px; font-weight: 700; color: #e5930a; flex-shrink: 0; }
+    .mp-card svg { color: #c3cad6; flex-shrink: 0; }
+
+    /* Jump-to-section bottom sheet (mobile only, adapted from .modal-overlay/.modal-panel) */
+    .sheet-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 300; display: flex; align-items: flex-end; justify-content: center; }
+    .sheet-panel { background: #fff; width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 10px 20px 24px; max-height: 70vh; overflow-y: auto; box-sizing: border-box; animation: sheet-slide-up .25s ease-out; }
+    @keyframes sheet-slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .sheet-handle { width: 36px; height: 4px; border-radius: 999px; background: #e2e8f0; margin: 4px auto 12px; }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .sheet-head h3 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
+    .sheet-close { background: none; border: none; font-size: 15px; color: var(--body); cursor: pointer; padding: 4px; }
+    .sheet-list { display: grid; gap: 2px; }
+    .sheet-item { display: flex; align-items: center; gap: 12px; background: none; border: none; padding: 12px 4px; font-size: 14px; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; font-family: inherit; }
+    .sheet-icon { font-size: 17px; }
+
     @media (max-width: 900px) {
       .layout { grid-template-columns: minmax(0, 1fr); }
       .sidebar { position: static; min-width: 0; }
@@ -680,7 +790,8 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
       .header-row { padding: 0 16px 0 100px; min-height: 34px; }
       .avatar-wrap { top: -34px; left: 16px; }
       .avatar { width: 68px; height: 68px; font-size: 26px; }
-      .layout { padding-left: 16px; padding-right: 16px; }
+      .layout { display: none; }
+      .mobile-profile { display: block; }
     }
     @media (min-width: 761px) {
       .container.section { padding-left: 0; padding-right: 0; }
@@ -811,17 +922,64 @@ export class ProfileOverviewPageComponent {
     forkJoin({
       joined: this.api.getMyTrips().pipe(catchError(() => of([]))),
       hosted: this.api.getMyHostedTrips().pipe(catchError(() => of([]))),
-      reviews: userId ? this.api.getUserReviews(userId).pipe(catchError(() => of([]))) : of([])
-    }).subscribe(({ joined, hosted, reviews }) => {
+      reviews: userId ? this.api.getUserReviews(userId).pipe(catchError(() => of([]))) : of([]),
+      reliability: userId ? this.api.getHostReliability(userId).pipe(catchError(() => of(null))) : of(null)
+    }).subscribe(({ joined, hosted, reviews, reliability }) => {
       this.joinedTrips.set(joined as Trip[]);
       this.hostedTrips.set(hosted as Trip[]);
       this.reviews.set(reviews);
+      this.reliability.set(reliability);
       this.loading.set(false);
     });
   }
 
   setTab(tab: TabId): void {
     this.activeTab.set(tab);
+  }
+
+  // ── Mobile-only profile (see .mobile-profile CSS) ──────────────────────────
+  readonly mobileSections = MOBILE_SECTIONS;
+  readonly reliability = signal<HostReliability | null>(null);
+  readonly showJumpSheet = signal(false);
+
+  readonly isTrustedCoTraveler = computed(() => {
+    const score = this.reliability()?.reliabilityScore;
+    return score != null && score >= TRUSTED_THRESHOLD;
+  });
+
+  readonly achievements = computed(() => {
+    const u = this.auth.user();
+    const rel = this.reliability();
+    const badges: { id: string; icon: string; title: string; desc: string }[] = [];
+    if (u && this.reviews().length >= 3 && u.rating >= 4.5) {
+      badges.push({ id: 'great-reviews', icon: '⭐', title: 'Great Reviews', desc: `${u.rating} average across ${this.reviews().length} reviews` });
+    }
+    if (rel?.reliabilityScore != null && rel.reliabilityScore >= TRUSTED_THRESHOLD && this.hostedTrips().length > 0) {
+      badges.push({ id: 'top-host', icon: '🛡️', title: 'Top Host', desc: `${rel.reliabilityScore}% reliability score` });
+    }
+    if (this.allTrips().length >= 5) {
+      badges.push({ id: 'active-member', icon: '🧭', title: 'Active Community Member', desc: `${this.allTrips().length} trips and counting` });
+    }
+    return badges;
+  });
+
+  readonly galleryPhotos = computed(() => {
+    return [...this.joinedTrips(), ...this.hostedTrips()]
+      .sort((a, b) => new Date(b.departureDate).getTime() - new Date(a.departureDate).getTime())
+      .map((t) => ({ tripId: t.id, url: this.getImg(t), title: t.title }));
+  });
+
+  openJumpSheet(): void {
+    this.showJumpSheet.set(true);
+  }
+
+  closeJumpSheet(): void {
+    this.showJumpSheet.set(false);
+  }
+
+  jumpTo(sectionId: string): void {
+    this.showJumpSheet.set(false);
+    setTimeout(() => document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
 
   avatarBg(name: string): string {
