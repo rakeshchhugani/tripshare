@@ -64,12 +64,18 @@ function validateTripPayload(payload, { partial = false } = {}) {
     return 'A valid departure date is required.';
   }
   if (has('departureDate') && payload.status !== 'draft') {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const dep = new Date(payload.departureDate);
-    dep.setHours(0, 0, 0, 0);
-    if (dep.getTime() < today.getTime()) {
+    // departure_date/departure_time are entered as IST wall-clock values, but the server may
+    // run in UTC — correct "now" to IST so a same-day-past-time departure is actually caught.
+    const nowIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const todayIstStr = nowIst.toISOString().slice(0, 10);
+    if (payload.departureDate < todayIstStr) {
       return 'Departure date cannot be in the past.';
+    }
+    if (payload.departureDate === todayIstStr && has('departureTime') && payload.departureTime) {
+      const nowIstTimeStr = nowIst.toISOString().slice(11, 16);
+      if (payload.departureTime <= nowIstTimeStr) {
+        return 'Departure time cannot be in the past for a same-day trip.';
+      }
     }
   }
   if (payload.endDate) {
