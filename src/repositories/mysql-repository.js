@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { hashPassword, verifyPassword } from '../utils/auth.js';
+import { parseIstTimestamp } from '../utils/dates.js';
 import mysql from 'mysql2/promise';
 
 function normalizeUser(row) {
@@ -17,6 +18,14 @@ export function createMysqlRepository(config) {
     waitForConnections: true,
     connectionLimit: 10,
     dateStrings: true
+  });
+
+  // The app is IST-only, but the DB server's own clock/session timezone may be UTC (e.g. a
+  // default Linux VPS). Timestamps are returned as naive strings (dateStrings: true) and the
+  // client parses them as local time, so NOW()/CURRENT_TIMESTAMP must actually produce IST —
+  // otherwise every created_at (notifications, messages, reviews, ...) displays ~5:30 fast.
+  pool.on('connection', (connection) => {
+    connection.query("SET time_zone = '+05:30'");
   });
 
   pool.query(`CREATE TABLE IF NOT EXISTS reviews (
@@ -670,7 +679,7 @@ export function createMysqlRepository(config) {
          FROM trips
          WHERE status IN ('open', 'in_progress')
            AND reminder_24h_sent_at IS NULL
-           AND TIMESTAMP(departure_date, departure_time) BETWEEN CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') + INTERVAL 23 HOUR AND CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') + INTERVAL 25 HOUR`
+           AND TIMESTAMP(departure_date, departure_time) BETWEEN NOW() + INTERVAL 23 HOUR AND NOW() + INTERVAL 25 HOUR`
       );
       return rows;
     },
@@ -682,7 +691,7 @@ export function createMysqlRepository(config) {
          FROM trips
          WHERE status IN ('open', 'in_progress')
            AND reminder_short_sent_at IS NULL
-           AND TIMESTAMP(departure_date, departure_time) BETWEEN CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') + INTERVAL 2 HOUR AND CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') + INTERVAL 3 HOUR`
+           AND TIMESTAMP(departure_date, departure_time) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 3 HOUR`
       );
       return rows;
     },
@@ -702,7 +711,7 @@ export function createMysqlRepository(config) {
          WHERE t.status = 'open'
            AND t.verification_state = 'not_required'
            AND t.outcome IS NULL
-           AND TIMESTAMP(t.departure_date, t.departure_time) <= CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') - INTERVAL 60 MINUTE`
+           AND TIMESTAMP(t.departure_date, t.departure_time) <= NOW() - INTERVAL 60 MINUTE`
       );
       return rows;
     },
@@ -786,7 +795,7 @@ export function createMysqlRepository(config) {
          WHERE id = ? AND host_user_id = ?`,
         [reason, details || null, tripId, hostUserId]
       );
-      const withinDisputeWindow = new Date() <= new Date(new Date(trip.outcomeSetAt).getTime() + 7 * 24 * 60 * 60 * 1000);
+      const withinDisputeWindow = new Date() <= new Date(parseIstTimestamp(trip.outcomeSetAt).getTime() + 7 * 24 * 60 * 60 * 1000);
       if (withinDisputeWindow) {
         await this.markVerificationVerdict(tripId, 'under_review');
         return { disputed: true };
@@ -798,7 +807,7 @@ export function createMysqlRepository(config) {
       const [rows] = await pool.query(
         `SELECT id, host_user_id AS hostUserId, title FROM trips
          WHERE status = 'in_progress' AND completion_prompt_sent_at IS NULL
-           AND CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30') >= TIMESTAMP(COALESCE(end_date, departure_date), '23:59:59')`
+           AND NOW() >= TIMESTAMP(COALESCE(end_date, departure_date), '23:59:59')`
       );
       return rows;
     },

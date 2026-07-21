@@ -8,6 +8,7 @@ import { sendPushToTokens } from '../utils/push.js';
 import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
 import { isValidEmail, isStrongPassword, isValidPhone, isNonEmptyString, isPositiveNumber, validateTripPayload, EXPENSE_TYPES } from '../utils/validation.js';
+import { parseIstTimestamp } from '../utils/dates.js';
 
 const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
 const upload = multer({
@@ -265,11 +266,12 @@ export function createApiRouter(service, sessions) {
       // Notify host (non-blocking)
       Promise.resolve(hostContact).then((contact) => {
         if (contact) {
-          const tripUrl = `${env.appBaseUrl}/trips/${req.params.tripId}`;
+          // Approve/reject only exists on the host dashboard, not the trip detail page — send there.
+          const tripUrl = `${env.appBaseUrl}/host/dashboard?tripId=${req.params.tripId}`;
           console.log(`[email] Sending new request notify to ${contact.hostEmail} (${contact.hostName}) for "${contact.tripTitle}"`);
           sendNewRequestEmail(contact.hostEmail, contact.hostName, request.travelerName, contact.tripTitle, tripUrl)
             .catch((err) => console.error('[email] sendNewRequestEmail failed:', err?.message ?? err));
-          pushToUsers(service, [contact.hostUserId], 'New join request', `${request.travelerName} wants to join your trip`, { tripId: req.params.tripId })
+          pushToUsers(service, [contact.hostUserId], 'New join request', `${request.travelerName} wants to join your trip`, { tripId: req.params.tripId, page: 'dashboard' })
             .catch((err) => console.error('[push] new request notify failed:', err?.message ?? err));
           notifyUser(contact.hostUserId, 'new_request', 'New join request', `${request.travelerName} wants to join "${contact.tripTitle}"`, parseInt(req.params.tripId)).catch(() => {});
         }
@@ -326,7 +328,7 @@ export function createApiRouter(service, sessions) {
     const minRequired = computeMinResponses(ctx.approvedCount);
     const total = arrived + noShow;
     const deadlinePassed = ctx.verificationPromptSentAt
-      && (Date.now() - new Date(ctx.verificationPromptSentAt).getTime()) >= VERIFICATION_WINDOW_MS;
+      && (Date.now() - parseIstTimestamp(ctx.verificationPromptSentAt).getTime()) >= VERIFICATION_WINDOW_MS;
 
     if (total < minRequired) {
       if (!deadlinePassed) return;
