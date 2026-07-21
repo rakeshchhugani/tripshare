@@ -572,6 +572,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
               <div class="cx-body">
                 <h3>{{ entry.trip.title }}</h3>
                 <span class="cx-daterange">{{ dateRange(entry.trip) }}</span>
+                <span class="hx-badge" [class]="'hxb-' + completedExceptionKind(entry.trip)" *ngIf="completedExceptionKind(entry.trip)">{{ hostingBadgeLabel(entry.trip) }}</span>
                 <span class="cx-price">₹{{ formatMoney(entry.trip.estimatedSplit) }} / person</span>
                 <div class="cx-rating-row">
                   <span class="cx-rating">★ {{ entry.trip.host.rating }}</span>
@@ -583,10 +584,10 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                 </div>
                 <div class="cx-actions">
                   <a class="button outline small" [routerLink]="['/trips', entry.trip.id]">View Trip</a>
-                  <a *ngIf="entry.role === 'traveler' && !entry.trip.hasReviewed" class="button primary small" [routerLink]="['/trips', entry.trip.id]">Leave Review</a>
+                  <a *ngIf="entry.role === 'traveler' && !entry.trip.hasReviewed && !completedExceptionKind(entry.trip)" class="button primary small" [routerLink]="['/trips', entry.trip.id]">Leave Review</a>
                   <span *ngIf="entry.role === 'traveler' && entry.trip.hasReviewed" class="reviewed-tag">✓ Reviewed</span>
                 </div>
-                <div class="cx-stars" *ngIf="entry.role === 'traveler' && !entry.trip.hasReviewed" aria-hidden="true">
+                <div class="cx-stars" *ngIf="entry.role === 'traveler' && !entry.trip.hasReviewed && !completedExceptionKind(entry.trip)" aria-hidden="true">
                   <span class="cx-star" *ngFor="let s of [1,2,3,4,5]">☆</span>
                 </div>
               </div>
@@ -1457,6 +1458,14 @@ export class MyTripsPageComponent {
       case 'filling': return 'Filling Fast';
       default: return 'Open';
     }
+  }
+
+  // status === 'completed' is also the interim value the no-show/verification pipeline sets
+  // before a final verdict — this tells the Completed tab whether a trip is genuinely done vs.
+  // still pending verification / resolved as no-show / disputed / unresolved.
+  completedExceptionKind(trip: Trip): string | null {
+    const kind = this.hostingBadgeKind(trip);
+    return MyTripsPageComponent.EXCEPTION_BADGES.has(kind) ? kind : null;
   }
 
   publishTrip(tripId: number): void {
