@@ -973,9 +973,14 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .btn-spinner { display:inline-block; width:13px; height:13px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:5px; }
 
     @media (max-width:760px) {
-      .tabs { overflow-x:auto; scrollbar-width:none; border-bottom:none; position:relative; }
+      /* Tab buttons wrap onto their own line instead of horizontally scrolling — the
+         search/filter/sort toolbar (.tab-controls) no longer shares that scroll strip, since
+         mixing primary nav with secondary controls in one scrolling row pushed the toolbar
+         off-screen. It now gets its own full-width row below the tabs instead. */
+      .tabs { flex-wrap:wrap; border-bottom:none; position:relative; }
       .tabs::after { content:''; position:absolute; bottom:0; left:0; right:0; height:2px; background:var(--line); }
-      .tabs::-webkit-scrollbar { display:none; }
+      .tab-controls { width:100%; margin-left:0; margin-top:10px; }
+      .search-box { flex:1 1 100%; }
       .tab { margin-bottom:0; border-bottom:none; position:relative; }
       .tab.active::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:var(--blue); border-radius:2px 2px 0 0; z-index:1; }
       .tab { padding:10px 14px; font-size:13px; }
@@ -1001,7 +1006,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
       .cx-list-mode .cx-thumb-wrap { width:100%; }
       .sx-card { flex-wrap:wrap; }
       .sx-side { flex-direction:row-reverse; align-items:center; width:100%; justify-content:space-between; }
-      .search-box input { width:110px; }
+      .search-box input { width:100%; }
     }
   `]
 })
