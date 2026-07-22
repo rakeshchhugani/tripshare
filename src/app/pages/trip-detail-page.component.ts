@@ -463,7 +463,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                   <h3>Reviews</h3>
                   <span class="rv-count-badge" *ngIf="hostReviews().length > 0">{{ hostReviews().length }} Reviews</span>
                 </div>
-                <a class="rv-view-all" *ngIf="hostReviews().length > 0" [routerLink]="['/trips', trip()!.id, 'reviews']">View all</a>
+                <a class="rv-view-all" *ngIf="hostReviews().length > 0" [routerLink]="['/users', trip()!.host.id, 'reviews']">View all</a>
               </div>
               <div class="rv-list" *ngIf="hostReviews().length > 0">
                 <div class="rv-row" *ngFor="let r of hostReviews()">
