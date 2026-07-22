@@ -12,16 +12,16 @@ import { AvatarComponent } from '../components/avatar.component';
 const AVATAR_COLORS = ['#1269f3', '#0b5f4b', '#b0388a', '#e56c0a', '#7c3aed', '#047857'];
 const TRUSTED_THRESHOLD = 80;
 
-interface ProfileSection { id: string; icon: string; title: string; desc: string; route: string; }
+interface ProfileSection { id: string; icon: string; color: string; title: string; desc: string; route: string; }
 
 const MOBILE_SECTIONS: ProfileSection[] = [
-  { id: 'sec-about', icon: '👤', title: 'About Me', desc: 'Bio, languages and more', route: '/me/about' },
-  { id: 'sec-verification', icon: '🛡️', title: 'Trust & Verification', desc: 'Verified info that builds trust', route: '/me/verification' },
-  { id: 'sec-reviews', icon: '⭐', title: 'Reviews', desc: 'What co-travelers say', route: '/me/reviews' },
-  { id: 'sec-vehicle', icon: '🚗', title: 'Vehicle', desc: 'Vehicle details', route: '/me/vehicle' },
-  { id: 'sec-preferences', icon: '🧭', title: 'Travel Preferences', desc: 'Interests, styles and habits', route: '/me/preferences' },
-  { id: 'sec-achievements', icon: '🏆', title: 'Achievements', desc: 'Milestones you have unlocked', route: '/me/achievements' },
-  { id: 'sec-gallery', icon: '🖼️', title: 'Travel Gallery', desc: 'Photos from your adventures', route: '/me/gallery' }
+  { id: 'sec-about', icon: '👤', color: 'green', title: 'About Me', desc: 'Bio, languages and more', route: '/me/about' },
+  { id: 'sec-verification', icon: '🛡️', color: 'blue', title: 'Trust & Verification', desc: 'Verified info that builds trust', route: '/me/verification' },
+  { id: 'sec-reviews', icon: '⭐', color: 'gold', title: 'Reviews', desc: 'What co-travelers say', route: '/me/reviews' },
+  { id: 'sec-vehicle', icon: '🚗', color: 'purple', title: 'Vehicle', desc: 'Vehicle details', route: '/me/vehicle' },
+  { id: 'sec-preferences', icon: '🧭', color: 'orange', title: 'Travel Preferences', desc: 'Interests, styles and habits', route: '/me/preferences' },
+  { id: 'sec-achievements', icon: '🏆', color: 'teal', title: 'Achievements', desc: 'Milestones you have unlocked', route: '/me/achievements' },
+  { id: 'sec-gallery', icon: '🖼️', color: 'pink', title: 'Travel Gallery', desc: 'Photos from your adventures', route: '/me/gallery' }
 ];
 
 function avatarColor(name: string): string {
@@ -502,30 +502,35 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
         <div class="mobile-profile">
           <div class="mp-stats-row">
             <div class="mp-stat-tile">
+              <span class="mp-stat-icon mpi-green">👥</span>
               <strong>{{ joinedTrips().length + hostedTrips().length }}</strong>
-              <span>Trips</span>
+              <span class="mp-stat-label">Trips</span>
             </div>
             <div class="mp-stat-tile">
+              <span class="mp-stat-icon mpi-blue">⭐</span>
               <strong>{{ reviews().length > 0 ? u.rating : '—' }}</strong>
-              <span>Rating</span>
+              <span class="mp-stat-label">Rating</span>
             </div>
             <div class="mp-stat-tile">
+              <span class="mp-stat-icon mpi-purple">🛡️</span>
               <strong>{{ u.verified ? '✓' : '—' }}</strong>
-              <span>Verified Identity</span>
+              <span class="mp-stat-label">Verified Identity</span>
             </div>
             <div class="mp-stat-tile">
+              <span class="mp-stat-icon mpi-pink">❤️</span>
               <strong>{{ reliability()?.reliabilityScore != null ? reliability()!.reliabilityScore + '%' : '—' }}</strong>
-              <span>Reliability</span>
+              <span class="mp-stat-label">Reliability</span>
             </div>
           </div>
 
-          <div class="mp-trusted-banner" *ngIf="isTrustedCoTraveler()">
-            <span class="mp-trusted-icon">🛡️</span>
-            <div>
+          <a class="mp-trusted-banner" *ngIf="isTrustedCoTraveler()" [routerLink]="['/me/verification']">
+            <span class="mp-trusted-icon">✓</span>
+            <div class="mp-trusted-body">
               <strong>Trusted CoTraveler</strong>
               <span>Verified · Reviewed · Experienced</span>
             </div>
-          </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </a>
 
           <div class="mp-section-head">
             <h2>Overview</h2>
@@ -534,7 +539,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
 
           <div class="mp-card-list">
             <a class="mp-card" *ngFor="let s of mobileSections" [id]="s.id" [routerLink]="s.route">
-              <span class="mp-card-icon">{{ s.icon }}</span>
+              <span class="mp-card-icon" [class]="'mpi-' + s.color">{{ s.icon }}</span>
               <div class="mp-card-body">
                 <strong>{{ s.title }}</strong>
                 <span>{{ s.desc }}</span>
@@ -745,19 +750,32 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     /* Mobile-only profile (hidden by default — shown only under the 760px breakpoint below) */
     .mobile-profile { display: none; padding: 0 16px; }
     .mp-stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-    .mp-stat-tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; text-align: center; display: grid; gap: 4px; }
+    .mp-stat-tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 6px 12px; text-align: center; display: grid; gap: 5px; justify-items: center; }
     .mp-stat-tile strong { font-size: 17px; font-weight: 900; color: var(--ink); }
-    .mp-stat-tile span { font-size: 10px; color: var(--body); font-weight: 700; }
-    .mp-trusted-banner { display: flex; align-items: center; gap: 12px; background: #e8faf4; border: 1px solid #a7f3d0; border-radius: 16px; padding: 14px 16px; margin-bottom: 18px; }
-    .mp-trusted-icon { font-size: 22px; }
+    .mp-stat-label { font-size: 10px; color: var(--body); font-weight: 700; }
+    .mp-stat-icon { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+
+    /* Shared color-badge palette for stat icons and section-card icons */
+    .mpi-green  { background: #dcfce7; }
+    .mpi-blue   { background: #dbeafe; }
+    .mpi-purple { background: #ede9fe; }
+    .mpi-pink   { background: #fce7f3; }
+    .mpi-gold   { background: #fff8e1; }
+    .mpi-orange { background: #ffedd5; }
+    .mpi-teal   { background: #ccfbf1; }
+
+    .mp-trusted-banner { display: flex; align-items: center; gap: 12px; background: #e8faf4; border: 1px solid #a7f3d0; border-radius: 16px; padding: 14px 16px; margin-bottom: 18px; text-decoration: none; }
+    .mp-trusted-icon { width: 34px; height: 34px; border-radius: 50%; background: #0b5f4b; color: #fff; font-size: 16px; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mp-trusted-body { flex: 1; min-width: 0; }
     .mp-trusted-banner strong { display: block; color: #0b5f4b; font-size: 14px; }
     .mp-trusted-banner span { font-size: 12px; color: #0b5f4b; opacity: .85; }
+    .mp-trusted-banner svg { color: #0b5f4b; opacity: .6; flex-shrink: 0; }
     .mp-section-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
     .mp-section-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
     .mp-jump-btn { background: #f4f7fb; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; font-weight: 700; color: var(--ink); cursor: pointer; }
     .mp-card-list { display: grid; gap: 10px; }
     .mp-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; text-decoration: none; color: inherit; scroll-margin-top: 90px; }
-    .mp-card-icon { font-size: 20px; flex-shrink: 0; }
+    .mp-card-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
     .mp-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .mp-card-body strong { font-size: 14px; color: var(--ink); }
     .mp-card-body span { font-size: 12px; color: var(--body); }
