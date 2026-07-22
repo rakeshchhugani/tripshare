@@ -3,6 +3,8 @@ import { Component, computed, effect, inject, signal, HostListener } from '@angu
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { ProgressBarComponent } from './components/progress-bar.component';
 import { AvatarComponent } from './components/avatar.component';
 import { ApiService } from './services/api.service';
@@ -44,6 +46,21 @@ export class App {
 
   constructor() {
     this.auth.loadMe();
+
+    // Android hardware back button isn't wired to anything by default — Capacitor just exits
+    // the app whenever the WebView has no native history to pop, which happens far more often
+    // than users expect in an SPA. canGoBack reflects that same WebView history, so mirror the
+    // browser's own back behavior (which the Router already listens to) instead of exiting.
+    if (Capacitor.isNativePlatform()) {
+      CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+        if (canGoBack) {
+          window.history.back();
+        } else {
+          CapacitorApp.exitApp();
+        }
+      });
+    }
+
     effect(() => {
       if (this.auth.isAuthenticated()) {
         this.notifications.init();
