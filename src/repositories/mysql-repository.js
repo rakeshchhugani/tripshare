@@ -537,6 +537,8 @@ export function createMysqlRepository(config) {
           tr.traveler_user_id AS travelerId,
           u.full_name AS travelerName,
           u.avatar_url AS travelerAvatarUrl,
+          u.rating AS travelerRating,
+          (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS travelerReviewCount,
           tr.intro,
           tr.pickup_preference AS pickupPreference,
           tr.status,
@@ -547,7 +549,11 @@ export function createMysqlRepository(config) {
         ORDER BY tr.created_at DESC`,
         [tripId]
       );
-      return rows;
+      return rows.map((row) => ({
+        ...row,
+        travelerRating: row.travelerRating != null ? Number(row.travelerRating) : null,
+        travelerReviewCount: Number(row.travelerReviewCount)
+      }));
     },
 
     async createJoinRequest(tripId, payload) {
