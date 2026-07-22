@@ -981,6 +981,10 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
       .tabs::after { content:''; position:absolute; bottom:0; left:0; right:0; height:2px; background:var(--line); }
       .tab-controls { width:100%; margin-left:0; margin-top:10px; }
       .search-box { flex:1 1 100%; }
+      .sort-select { flex:1 1 100%; justify-content:space-between; }
+      .sort-select select { flex:1; min-width:0; }
+      .view-toggle { flex:1 1 100%; justify-content:center; }
+      .view-btn { flex:1; }
       .tab { margin-bottom:0; border-bottom:none; position:relative; }
       .tab.active::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:var(--blue); border-radius:2px 2px 0 0; z-index:1; }
       .tab { padding:10px 14px; font-size:13px; }
