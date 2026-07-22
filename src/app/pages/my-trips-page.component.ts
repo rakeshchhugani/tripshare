@@ -641,19 +641,21 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
           <div class="trip-list sx-list" [class.sx-grid]="savedView() === 'grid'" *ngIf="filteredSavedTrips().length > 0">
             <article class="sx-card" *ngFor="let trip of visibleSavedTrips()">
-              <div class="sx-thumb-wrap">
-                <img class="sx-thumb" [src]="tripImage(trip)" [alt]="trip.title"/>
-                <span class="sx-badge" *ngIf="savedBadge(trip) as b" [class]="'sxb-' + b.kind">{{ b.label }}</span>
-              </div>
-              <div class="sx-main">
-                <h3>{{ trip.title }}</h3>
-                <span class="sx-daterange">{{ dateRange(trip) }}</span>
-                <div class="host-row">
-                  <app-avatar class="host-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="18"></app-avatar>
-                  <span class="host-name">Hosted by {{ trip.host.name }}</span>
-                  <span class="host-rating">★ {{ trip.host.rating }}</span>
+              <a class="sx-link" [routerLink]="['/trips', trip.id]">
+                <div class="sx-thumb-wrap">
+                  <img class="sx-thumb" [src]="tripImage(trip)" [alt]="trip.title"/>
+                  <span class="sx-badge" *ngIf="savedBadge(trip) as b" [class]="'sxb-' + b.kind">{{ b.label }}</span>
                 </div>
-              </div>
+                <div class="sx-main">
+                  <h3>{{ trip.title }}</h3>
+                  <span class="sx-daterange">{{ dateRange(trip) }}</span>
+                  <div class="host-row">
+                    <app-avatar class="host-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="18"></app-avatar>
+                    <span class="host-name">Hosted by {{ trip.host.name }}</span>
+                    <span class="host-rating">★ {{ trip.host.rating }}</span>
+                  </div>
+                </div>
+              </a>
               <div class="sx-side">
                 <span class="sx-price">₹{{ formatMoney(trip.estimatedSplit) }} / person</span>
                 <span class="sx-chip sx-chip-low" *ngIf="trip.seatsLeft > 0 && trip.seatsLeft <= 2">{{ trip.seatsLeft }} seat{{ trip.seatsLeft !== 1 ? 's' : '' }} left</span>
@@ -927,6 +929,7 @@ const MONEY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .sx-list { gap:12px; }
     .sx-list.sx-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px,1fr)); gap:16px; }
     .sx-card { display:flex; align-items:center; gap:16px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:14px 18px; box-shadow:0 4px 20px rgba(20,69,128,.05); }
+    .sx-link { display:flex; align-items:center; gap:16px; flex:1; min-width:0; text-decoration:none; color:inherit; }
     .sx-thumb-wrap { position:relative; flex-shrink:0; }
     .sx-thumb { width:80px; height:80px; border-radius:14px; object-fit:cover; display:block; }
     .sx-badge { position:absolute; top:-6px; left:-6px; padding:3px 9px; border-radius:999px; font-size:9.5px; font-weight:800; white-space:nowrap; }
