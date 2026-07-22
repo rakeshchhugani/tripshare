@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { ApiService } from '../services/api.service';
 
@@ -15,7 +16,7 @@ const FAQS = [
   },
   {
     q: 'How do I become a host?',
-    a: 'Go to your Profile (Account in the nav), change your role to "Host" or "Both", and save. The "Host a trip" and "Dashboard" links will appear in the nav.'
+    a: 'Go to your Profile (Account in the nav), change your role to "Host" or "Both", and save. The "Host a trip" link and the Hosting tab in My Trips will appear.'
   },
   {
     q: 'My request has been pending for a long time. What should I do?',
@@ -31,7 +32,7 @@ const FAQS = [
   },
   {
     q: 'How do I cancel a trip I created?',
-    a: 'On the Host Dashboard, find the trip and click "Cancel". This marks the trip as cancelled and removes it from discovery.'
+    a: 'In My Trips, under the Hosting tab, find the trip and click "Cancel Trip". This marks the trip as cancelled and removes it from discovery.'
   },
   {
     q: 'I can\'t sign in. What should I check?',
@@ -41,7 +42,7 @@ const FAQS = [
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <section class="container section">
 
@@ -57,7 +58,7 @@ const FAQS = [
         <a class="qlink" routerLink="/discover">Browse trips</a>
         <a class="qlink" routerLink="/me">Your profile</a>
         <a class="qlink" routerLink="/host/create" *ngIf="auth.isHost()">Create a trip</a>
-        <a class="qlink" routerLink="/host/dashboard" *ngIf="auth.isHost()">Host dashboard</a>
+        <a class="qlink" routerLink="/my-trips" [queryParams]="{tab:'hosting'}" *ngIf="auth.isHost()">Manage your trips</a>
       </div>
 
       <!-- FAQ -->

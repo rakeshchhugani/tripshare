@@ -546,7 +546,7 @@ export class CreateTripPageComponent {
     this.saving.set(true);
     const draftPayload = this._buildPayload('draft');
     this.api.createTrip(draftPayload).subscribe({
-      next: () => { this.saving.set(false); this.router.navigate(['/host/dashboard']); },
+      next: () => { this.saving.set(false); this.router.navigate(['/my-trips'], { queryParams: { tab: 'hosting', sub: 'draft' } }); },
       error: () => { this.saving.set(false); this.error.set('Failed to save draft. Please try again.'); }
     });
   }

@@ -287,7 +287,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
                 <div class="card" *ngIf="hostedTrips().length > 0">
                   <div class="card-head">
                     <h2>Trips hosted</h2>
-                    <a routerLink="/host/dashboard">View all</a>
+                    <a routerLink="/my-trips" [queryParams]="{tab:'hosting'}">View all</a>
                   </div>
                   <div class="hosted-list">
                     <a class="hosted-item" *ngFor="let t of hostedTrips().slice(0, 5)" [routerLink]="['/trips', t.id]">

@@ -124,6 +124,8 @@ export interface JoinRequest {
   travelerId: number;
   travelerName: string;
   travelerAvatarUrl?: string | null;
+  travelerRating?: number | null;
+  travelerReviewCount?: number;
   intro: string;
   pickupPreference: string;
   status: string;
@@ -290,22 +292,4 @@ export interface UserReview {
   rating: number;
   comment?: string;
   createdAt: string;
-}
-
-export interface HostDashboard {
-  host: {
-    id: number;
-    name: string;
-    email?: string;
-    city?: string;
-    rating: number;
-    verified: boolean;
-    avatarUrl?: string | null;
-  } | null;
-  stats: {
-    tripsHosted: number;
-    pendingRequests: number;
-    seatsLeft: number;
-  };
-  trips: Trip[];
 }

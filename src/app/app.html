@@ -42,7 +42,6 @@
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
       <a routerLink="/discover" routerLinkActive="active">Discover</a>
       <a routerLink="/my-trips" routerLinkActive="active" *ngIf="auth.isAuthenticated()">My Trips</a>
-      <a routerLink="/host/dashboard" routerLinkActive="active" *ngIf="auth.isHost()">Dashboard</a>
       <a routerLink="/me" routerLinkActive="active" *ngIf="auth.isAuthenticated()" (click)="closeDropdown()">Profile</a>
     </nav>
 
@@ -85,7 +84,6 @@
             <a class="np-item" *ngFor="let n of notifications.items()"
                [class.np-unread]="!n.readAt"
                [routerLink]="notifLink(n)"
-               [queryParams]="notifQueryParams(n)"
                (click)="notifications.closePanel()">
               <span class="np-icon" [class]="'np-ic-' + n.type">{{ notifIcon(n.type) }}</span>
               <div class="np-text">
