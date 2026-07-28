@@ -91,7 +91,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
         </div>
         <div class="header-row">
           <div class="avatar-wrap">
-            <app-avatar class="avatar" [name]="u.name" [url]="u.pendingAvatarUrl || u.avatarUrl" [size]="headerAvatarSize()"></app-avatar>
+            <app-avatar class="avatar" [class.avatar-clickable]="u.pendingAvatarUrl || u.avatarUrl" [name]="u.name" [url]="u.pendingAvatarUrl || u.avatarUrl" [size]="headerAvatarSize()" (click)="openAvatarPreview(u.pendingAvatarUrl || u.avatarUrl)"></app-avatar>
             <button type="button" class="camera-btn" (click)="avatarInput.click()" [disabled]="avatarUploading()" title="Change photo">
               <span *ngIf="!avatarUploading()">📷</span>
               <span *ngIf="avatarUploading()" class="btn-spinner"></span>
@@ -606,6 +606,12 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
             </div>
           </div>
         </div>
+
+        <!-- ── AVATAR PREVIEW OVERLAY ── -->
+        <div class="avatar-preview-overlay" *ngIf="avatarPreviewUrl()" (click)="closeAvatarPreview()">
+          <button type="button" class="avatar-preview-close" (click)="closeAvatarPreview()" aria-label="Close">✕</button>
+          <img class="avatar-preview-img" [src]="avatarPreviewUrl()" [alt]="u.name" (click)="$event.stopPropagation()" />
+        </div>
       </ng-container>
     </section>
   `,
@@ -768,6 +774,13 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     .modal-panel { background: #fff; border-radius: 20px; padding: 28px; max-width: 400px; width: 100%; }
     .modal-panel h3 { margin: 0 0 8px; color: #b91c1c; }
     .modal-panel p { margin: 0 0 14px; font-size: 13.5px; color: var(--body); line-height: 1.6; }
+
+    /* Avatar preview */
+    .avatar-clickable { cursor: pointer; }
+    .avatar-preview-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.86); z-index: 320; display: flex; align-items: center; justify-content: center; padding: 32px; }
+    .avatar-preview-close { position: absolute; top: 20px; right: 20px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,.15); color: #fff; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .avatar-preview-close:hover { background: rgba(255,255,255,.28); }
+    .avatar-preview-img { max-width: min(480px, 100%); max-height: 80vh; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); object-fit: contain; }
     .confirm-input { width: 100%; height: 46px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; font-size: 14px; font-family: inherit; box-sizing: border-box; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
     .error-msg { color: #b91c1c; font-size: 12.5px; margin-top: 8px !important; }
@@ -866,6 +879,17 @@ export class ProfileOverviewPageComponent {
 
   private computeHeaderAvatarSize(): number {
     return typeof window !== 'undefined' && window.innerWidth <= 760 ? 68 : 88;
+  }
+
+  readonly avatarPreviewUrl = signal<string | null>(null);
+
+  openAvatarPreview(url: string | null | undefined): void {
+    if (!url) return;
+    this.avatarPreviewUrl.set(url.startsWith('http') ? url : `${mediaBaseUrl}${url}`);
+  }
+
+  closeAvatarPreview(): void {
+    this.avatarPreviewUrl.set(null);
   }
 
   readonly loading = signal(true);

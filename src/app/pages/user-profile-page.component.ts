@@ -97,7 +97,7 @@ const MOBILE_SECTIONS: { id: string; segment: string; icon: string; color: strin
       <div class="container">
         <!-- Avatar overlapping cover -->
         <div class="avatar-wrap">
-          <app-avatar class="avatar" [name]="p.name" [url]="p.avatarUrl" [size]="88"></app-avatar>
+          <app-avatar class="avatar" [class.avatar-clickable]="p.avatarUrl" [name]="p.name" [url]="p.avatarUrl" [size]="88" (click)="openAvatarPreview(p.avatarUrl)"></app-avatar>
           <span class="avatar-verified-badge" *ngIf="p.verified" title="Verified">✓</span>
         </div>
 
@@ -349,6 +349,12 @@ const MOBILE_SECTIONS: { id: string; segment: string; icon: string; color: strin
       </div>
 
       <div style="height:60px"></div>
+
+      <!-- ── AVATAR PREVIEW OVERLAY ── -->
+      <div class="avatar-preview-overlay" *ngIf="avatarPreviewUrl()" (click)="closeAvatarPreview()">
+        <button type="button" class="avatar-preview-close" (click)="closeAvatarPreview()" aria-label="Close">✕</button>
+        <img class="avatar-preview-img" [src]="avatarPreviewUrl()" [alt]="p.name" (click)="$event.stopPropagation()" />
+      </div>
     </ng-container>
   `,
   styles: [`
@@ -372,6 +378,11 @@ const MOBILE_SECTIONS: { id: string; segment: string; icon: string; color: strin
       font-size: 34px; border: 4px solid #fff; border-radius: 50%;
       box-shadow: 0 4px 16px rgba(0,0,0,.15);
     }
+    .avatar-clickable { cursor: pointer; }
+    .avatar-preview-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.86); z-index: 320; display: flex; align-items: center; justify-content: center; padding: 32px; }
+    .avatar-preview-close { position: absolute; top: 20px; right: 20px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,.15); color: #fff; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .avatar-preview-close:hover { background: rgba(255,255,255,.28); }
+    .avatar-preview-img { max-width: min(480px, 100%); max-height: 80vh; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); object-fit: contain; }
     .name-block { margin-bottom: 14px; }
     .profile-name { margin: 0 0 8px; font-size: clamp(22px,4vw,32px); font-weight: 900; color: var(--ink); line-height: 1.1; }
     .badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -616,6 +627,17 @@ export class UserProfilePageComponent {
   readonly hostedTrips = signal<Trip[]>([]);
   readonly traveledCount = signal(0);
   readonly reliability = signal<HostReliability | null>(null);
+
+  readonly avatarPreviewUrl = signal<string | null>(null);
+
+  openAvatarPreview(url: string | null | undefined): void {
+    if (!url) return;
+    this.avatarPreviewUrl.set(url.startsWith('http') ? url : `${mediaBaseUrl}${url}`);
+  }
+
+  closeAvatarPreview(): void {
+    this.avatarPreviewUrl.set(null);
+  }
   readonly loading = signal(true);
   readonly messaging = signal(false);
   readonly isBlocked = signal(false);
