@@ -47,6 +47,30 @@ export class ApiService {
     return this.http.post<TripExpense>(`${this.baseUrl}/trips/${tripId}/expenses`, payload);
   }
 
+  updateExpense(tripId: string, expenseId: number, payload: Record<string, unknown>): Observable<TripExpense> {
+    return this.http.put<TripExpense>(`${this.baseUrl}/trips/${tripId}/expenses/${expenseId}`, payload);
+  }
+
+  deleteExpense(tripId: string, expenseId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/trips/${tripId}/expenses/${expenseId}`);
+  }
+
+  markExpenseSharePaid(tripId: string, expenseId: number): Observable<TripExpense> {
+    return this.http.post<TripExpense>(`${this.baseUrl}/trips/${tripId}/expenses/${expenseId}/pay`, {});
+  }
+
+  confirmExpenseShareReceived(tripId: string, expenseId: number, debtorUserId: number): Observable<TripExpense> {
+    return this.http.post<TripExpense>(`${this.baseUrl}/trips/${tripId}/expenses/${expenseId}/confirm`, { debtorUserId });
+  }
+
+  disputeExpenseShare(tripId: string, expenseId: number): Observable<TripExpense> {
+    return this.http.post<TripExpense>(`${this.baseUrl}/trips/${tripId}/expenses/${expenseId}/dispute`, {});
+  }
+
+  remindExpenseBalance(tripId: string, userId: number): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/trips/${tripId}/remind/${userId}`, {});
+  }
+
   getMessages(tripId: string): Observable<ChatMessage[]> {
     return this.http.get<ChatMessage[]>(`${this.baseUrl}/trips/${tripId}/messages`);
   }

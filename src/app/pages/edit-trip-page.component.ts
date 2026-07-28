@@ -113,10 +113,10 @@ import { AuthService } from '../services/auth.service';
             <span>Estimated split per person (Rs)</span>
             <span class="field-error" *ngIf="split.touched && split.errors?.['required']">Estimated split is required.</span>
             <span class="field-error" *ngIf="split.touched && split.errors?.['min']">Amount must be greater than 0.</span>
-            <span class="field-error" *ngIf="split.touched && split.errors?.['max']">Cannot exceed ₹5,00,000.</span>
+            <span class="field-error" *ngIf="split.touched && split.errors?.['max']">Cannot exceed ₹1,00,000.</span>
             <div class="input-prefix-wrap">
               <span class="input-prefix">Rs</span>
-              <input [(ngModel)]="form.estimatedSplit" name="estimatedSplit" type="number" required min="1" max="500000"
+              <input [(ngModel)]="form.estimatedSplit" name="estimatedSplit" type="number" required min="1" max="100000"
                      placeholder="e.g. 1200"
                      #split="ngModel" [class.input-error]="split.invalid && split.touched" />
             </div>

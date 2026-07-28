@@ -1,18 +1,43 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, computed, effect, inject, signal, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Geolocation } from '@capacitor/geolocation';
-import { ArrivalConfirmationStatus, ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
+import { ArrivalConfirmationStatus, ExpenseShareStatus, ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 import { effectiveTripBadge, tripHealthCopy, tripHealthTier, tripStatusLabel } from '../utils/trip-status.util';
+import { environment } from '../../environments/environment';
+
+interface ExpenseParticipant {
+  id: number;
+  name: string;
+  avatarUrl: string | null;
+  isHost: boolean;
+}
+
+interface ExpenseBalanceLine {
+  expenseId: number;
+  notes: string;
+  amount: number;
+  direction: 'owe' | 'owed';
+  status: ExpenseShareStatus;
+}
+
+interface ExpenseBalanceGroup {
+  counterpartyId: number;
+  counterpartyName: string;
+  counterpartyAvatarUrl: string | null;
+  isHost: boolean;
+  net: number;
+  lines: ExpenseBalanceLine[];
+}
 
 function travelPhoto(destination: string, title = '', category?: string | null): string {
   const t = `${destination} ${title}`.toLowerCase();
@@ -413,47 +438,93 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               </div>
             </div>
 
-            <!-- ── Expenses: redesigned horizontal strip ── -->
+            <!-- ── Expenses: balances + itemized list ── -->
             <div class="mp-section mp-divider expense-card" *ngIf="!isUpcomingTrip()">
-              <h3>Estimated Cost Breakdown <span class="cost-per-person">(Per person)</span></h3>
-              <div class="cost-strip" *ngIf="expenses().length > 0">
-                <div class="cost-col" *ngFor="let expense of groupedExpenses()">
-                  <div class="cost-icon-box" [style.background]="expenseBadgeBg(expense.type)" [style.color]="expenseBadgeColor(expense.type)">
-                    <ng-container [ngSwitch]="expense.type">
-                      <svg *ngSwitchCase="'Fuel'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19.77 7.23l.01-.01-3.72-3.72L15 4.56l2.11 2.11c-.94.36-1.61 1.26-1.61 2.33 0 1.38 1.12 2.5 2.5 2.5.36 0 .69-.08 1-.21v7.21c0 .55-.45 1-1 1s-1-.45-1-1V14c0-1.1-.9-2-2-2h-1V5c0-1.1-.9-2-2-2H6c-1.1 0-2 .9-2 2v16h10v-7.5h1.5v5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V9c0-.69-.28-1.32-.73-1.77zM18 10c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zM8 18v-4.5H6V18H4V5h8v13H8z"/></svg>
-                      <svg *ngSwitchCase="'Tolls'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4z"/></svg>
-                      <svg *ngSwitchCase="'Food'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-                      <svg *ngSwitchCase="'Stay'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49 16.09-4.31c.81-.22 1.28-1.04 1.07-1.97z"/></svg>
-                      <svg *ngSwitchDefault width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z"/></svg>
-                    </ng-container>
-                  </div>
-                  <div class="cost-text">
-                    <span class="cost-type">{{ expense.type }}{{ expense.notes ? ' (' + expense.notes + ')' : '' }}</span>
-                    <span class="cost-amt">₹{{ expense.total | number:'1.0-0' }}</span>
-                  </div>
-                </div>
-                <div class="cost-col cost-total-col">
-                  <div class="cost-text">
-                    <span class="cost-type">Total</span>
-                    <span class="cost-amt cost-total-val">₹{{ totalExpenses() | number:'1.0-0' }}</span>
-                  </div>
-                </div>
+              <div class="expense-card-head">
+                <h3>Trip Expenses</h3>
+                <button class="button primary small" type="button" *ngIf="currentUserRole() === 'host' || currentUserRole() === 'member'" (click)="openAddExpenseModal()">+ Add expense</button>
               </div>
-              <p class="cost-note" *ngIf="expenses().length > 0">Note: Expenses are estimates and may vary.</p>
-              <p class="no-members" *ngIf="expenses().length === 0 && !(currentUserRole() === 'host' && trip()!.status === 'in_progress')">
-                <ng-container *ngIf="trip()!.status === 'completed'">No expenses were logged for this trip.</ng-container>
-                <ng-container *ngIf="trip()!.status !== 'completed'">No expenses logged yet. The host will add costs once the trip gets going.</ng-container>
-              </p>
-              <form class="add-expense-form" *ngIf="currentUserRole() === 'host' && trip()!.status === 'in_progress'" (ngSubmit)="submitExpense()">
-                <h4>Add expense</h4>
-                <div class="expense-form-grid">
-                  <select [(ngModel)]="newExpenseType" name="expenseType"><option value="" disabled>Type</option><option *ngFor="let t of expenseTypes" [value]="t">{{ t }}</option></select>
-                  <input [(ngModel)]="newExpenseAmount" name="expenseAmount" type="number" min="1" max="1000000" placeholder="Amount (Rs)" />
-                  <input [(ngModel)]="newExpenseNotes" name="expenseNotes" maxlength="255" placeholder="Notes (optional)" />
-                  <button class="button primary" type="submit">Add</button>
+
+              <ng-container *ngIf="currentUserRole() === 'host' || currentUserRole() === 'member'; else expenseSignedOutTpl">
+
+                <!-- Balance summary -->
+                <div class="expense-balances" *ngIf="expenseBalances().length > 0">
+                  <div class="eb-person" *ngFor="let g of expenseBalances()">
+                    <div class="eb-head">
+                      <img class="eb-avatar" [src]="avatarSrc(g.counterpartyName, g.counterpartyAvatarUrl)" [alt]="g.counterpartyName" />
+                      <span class="eb-name">{{ g.counterpartyName }}<span class="eb-host-tag" *ngIf="g.isHost"> · Host</span></span>
+                      <span class="eb-net" [class.eb-net-owe]="g.net < -0.5" [class.eb-net-owed]="g.net > 0.5" [class.eb-net-settled]="g.net >= -0.5 && g.net <= 0.5">
+                        <ng-container *ngIf="g.net > 0.5">Owes you ₹{{ g.net | number:'1.0-0' }}</ng-container>
+                        <ng-container *ngIf="g.net < -0.5">You owe ₹{{ -g.net | number:'1.0-0' }}</ng-container>
+                        <ng-container *ngIf="g.net >= -0.5 && g.net <= 0.5">Settled up</ng-container>
+                      </span>
+                    </div>
+                    <div class="eb-lines">
+                      <div class="eb-line" *ngFor="let l of g.lines">
+                        <span class="eb-line-text">
+                          <ng-container *ngIf="l.direction === 'owe'">You owe {{ participantFirstName(g.counterpartyId) }}</ng-container>
+                          <ng-container *ngIf="l.direction === 'owed'">{{ participantFirstName(g.counterpartyId) }} owes you</ng-container>
+                          <strong>₹{{ l.amount | number:'1.0-0' }}</strong> · {{ l.notes }}
+                        </span>
+                        <ng-container [ngSwitch]="lineActionType(l)">
+                          <button *ngSwitchCase="'mark_paid'" class="eb-btn eb-btn-primary" type="button" (click)="markSharePaid(l.expenseId)">Mark as paid</button>
+                          <span *ngSwitchCase="'waiting'" class="eb-btn eb-btn-disabled">Waiting for {{ participantFirstName(g.counterpartyId) }}</span>
+                          <span *ngSwitchCase="'settled'" class="eb-status eb-status-settled">Settled</span>
+                          <span *ngSwitchCase="'disputed'" class="eb-status eb-status-disputed">Disputed</span>
+                          <button *ngSwitchCase="'remind'" class="eb-btn eb-btn-ghost" type="button" (click)="remindBalance(g.counterpartyId)">Remind</button>
+                          <span *ngSwitchCase="'pending_readonly'" class="eb-btn eb-btn-disabled">Pending</span>
+                          <button *ngSwitchCase="'confirm'" class="eb-btn eb-btn-primary" type="button" (click)="confirmShareReceived(l.expenseId, g.counterpartyId)">Confirm received</button>
+                        </ng-container>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <p class="request-error" *ngIf="expenseError()">{{ expenseError() }}</p>
-              </form>
+                <p class="eb-all-settled" *ngIf="expenses().length > 0 && expenseBalances().length === 0">You're all settled up</p>
+                <p class="request-error" *ngIf="expenseActionError()">{{ expenseActionError() }}</p>
+
+                <!-- Itemized list -->
+                <div class="expense-list" *ngIf="expenses().length > 0">
+                  <div class="expense-row" *ngFor="let e of expenses()">
+                    <div class="er-top">
+                      <div class="er-icon" [style.background]="expenseBadgeBg(e.expenseType)" [style.color]="expenseBadgeColor(e.expenseType)">
+                        <ng-container [ngSwitch]="e.expenseType">
+                          <svg *ngSwitchCase="'Fuel'" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.77 7.23l.01-.01-3.72-3.72L15 4.56l2.11 2.11c-.94.36-1.61 1.26-1.61 2.33 0 1.38 1.12 2.5 2.5 2.5.36 0 .69-.08 1-.21v7.21c0 .55-.45 1-1 1s-1-.45-1-1V14c0-1.1-.9-2-2-2h-1V5c0-1.1-.9-2-2-2H6c-1.1 0-2 .9-2 2v16h10v-7.5h1.5v5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V9c0-.69-.28-1.32-.73-1.77zM18 10c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zM8 18v-4.5H6V18H4V5h8v13H8z"/></svg>
+                          <svg *ngSwitchCase="'Tolls'" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4z"/></svg>
+                          <svg *ngSwitchCase="'Food'" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                          <svg *ngSwitchCase="'Stay'" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49 16.09-4.31c.81-.22 1.28-1.04 1.07-1.97z"/></svg>
+                          <svg *ngSwitchDefault width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z"/></svg>
+                        </ng-container>
+                      </div>
+                      <div class="er-body">
+                        <p class="er-title">{{ e.notes || e.expenseType }}</p>
+                        <div class="er-meta">{{ participantName(e.paidBy) }} paid · {{ e.expenseType }}</div>
+                      </div>
+                      <div class="er-amt"><span class="er-val">₹{{ e.amount | number:'1.0-0' }}</span><span class="er-cnt">{{ e.shares.length }} people</span></div>
+                      <div class="er-actions">
+                        <button class="icon-btn" *ngIf="canDisputeExpense(e)" type="button" title="Dispute your share" (click)="disputeShare(e.id)">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg>
+                        </button>
+                        <button class="icon-btn" *ngIf="canModifyExpense(e)" type="button" title="Edit" (click)="editExpense(e)">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                        <button *ngIf="canModifyExpense(e) && confirmDeleteExpenseId() !== e.id" class="icon-btn icon-btn-danger" type="button" title="Delete" (click)="confirmDeleteExpenseId.set(e.id)">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                        </button>
+                        <button *ngIf="confirmDeleteExpenseId() === e.id" class="button danger small" type="button" [disabled]="deletingExpenseId() === e.id" (click)="deleteExpense(e)">
+                          {{ deletingExpenseId() === e.id ? 'Deleting…' : 'Confirm?' }}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p class="no-members" *ngIf="expenses().length === 0">
+                  <ng-container *ngIf="trip()!.status === 'completed'">No expenses were logged for this trip.</ng-container>
+                  <ng-container *ngIf="trip()!.status !== 'completed'">No expenses logged yet. Add one once costs start coming in.</ng-container>
+                </p>
+              </ng-container>
+              <ng-template #expenseSignedOutTpl>
+                <p class="no-members">Join this trip to view and log shared expenses.</p>
+              </ng-template>
             </div>
 
             <!-- ── Reviews ── -->
@@ -920,6 +991,65 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
         </div>
       </div>
 
+      <!-- Add / edit expense modal -->
+      <div class="exp-modal-overlay" *ngIf="expenseModalOpen()" (click)="closeExpenseModal()">
+        <div class="exp-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+          <div class="exp-modal-head">
+            <h2>{{ editingExpenseId() ? 'Edit expense' : 'Add expense' }}</h2>
+            <button class="close-btn" type="button" aria-label="Close" (click)="closeExpenseModal()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="exp-modal-body">
+            <div class="exp-amount-row">
+              <span class="exp-cur">₹</span>
+              <input type="number" min="1" max="100000" [(ngModel)]="expenseAmount" name="expenseAmount" placeholder="0" />
+            </div>
+            <div>
+              <span class="field-label">Category</span>
+              <div class="exp-cat-row">
+                <button *ngFor="let t of expenseTypes" type="button" class="exp-cat-chip" [class.active]="expenseCategory === t" (click)="expenseCategory = t">{{ t }}</button>
+              </div>
+            </div>
+            <div>
+              <span class="field-label">Notes <span class="field-label-optional">(optional)</span></span>
+              <input class="notes-input" [(ngModel)]="expenseNotes" name="expenseNotes" maxlength="255" placeholder="e.g. Petrol at Kushalnagar" />
+            </div>
+            <div>
+              <span class="field-label">Paid by</span>
+              <div class="exp-payer-row">
+                <button *ngFor="let p of tripParticipants()" type="button" class="exp-payer-chip" [class.active]="expensePayerId() === p.id" (click)="expensePayerId.set(p.id)">
+                  <img class="exp-avatar-sm" [src]="avatarSrc(p.name, p.avatarUrl)" [alt]="p.name" />
+                  {{ p.id === auth.user()?.id ? 'You' : p.name.split(' ')[0] }}
+                </button>
+              </div>
+            </div>
+            <div>
+              <div class="exp-split-head">
+                <span class="field-label">Split between</span>
+                <button class="exp-toggle-all" type="button" (click)="toggleExpenseSelectAll()">{{ expenseSelectedIds().size === tripParticipants().length ? 'Clear all' : 'Select all' }}</button>
+              </div>
+              <div class="exp-participant-list">
+                <div class="exp-participant-row" *ngFor="let p of tripParticipants()" [class.checked]="expenseSelectedIds().has(p.id)" (click)="toggleExpenseParticipant(p.id)">
+                  <span class="exp-check">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                  </span>
+                  <img class="exp-avatar-sm" [src]="avatarSrc(p.name, p.avatarUrl)" [alt]="p.name" />
+                  <span class="exp-p-name">{{ p.id === auth.user()?.id ? 'You' : p.name }}<span>{{ p.isHost ? 'Host' : 'Traveler' }}</span></span>
+                  <span class="exp-p-share">{{ expenseSelectedIds().has(p.id) ? ('₹' + (expensePreviewShare() | number:'1.0-0')) : '—' }}</span>
+                </div>
+              </div>
+            </div>
+            <p class="request-error" *ngIf="expenseError()">{{ expenseError() }}</p>
+          </div>
+          <div class="exp-modal-foot">
+            <button class="button primary full" type="button" [disabled]="savingExpense()" (click)="saveExpenseModal()">
+              {{ savingExpense() ? 'Saving…' : (editingExpenseId() ? 'Save changes' : 'Save expense') }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Mobile sticky CTA -->
       <div class="sticky-bar" *ngIf="stickyCta() as cta">
         <div class="sticky-urg" *ngIf="urgencyTier()"
@@ -1176,22 +1306,85 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .rv-date { display:block; font-size:11px; color:#6b9bd2; font-weight:500; text-align:right; margin-bottom:6px; }
     .rv-comment { margin:0; font-size:13px; color:var(--body); line-height:1.65; }
 
-    /* ── Expenses redesigned ── */
-    .cost-per-person { font-size:13px; font-weight:500; color:var(--body); }
-    .expense-card h3 { margin-bottom:16px; }
-    .cost-strip { border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; align-items:stretch; }
-    .cost-col { flex:1; display:flex; flex-direction:row; align-items:center; gap:12px; padding:16px 18px; border-right:1px solid var(--line); }
-    .cost-col:last-child { border-right:none; }
-    .cost-icon-box { width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-    .cost-text { display:flex; flex-direction:column; gap:3px; }
-    .cost-type { font-size:12px; color:var(--body); font-weight:500; line-height:1.3; }
-    .cost-amt { font-size:16px; font-weight:800; color:var(--ink); line-height:1.2; }
-    .cost-total-col { flex:0 0 auto; }
-    .cost-total-val { color:#16a34a; }
-    .cost-note { font-size:12px; color:var(--body); margin:10px 0 0; }
-    .add-expense-form { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
-    .expense-form-grid { display:grid; grid-template-columns:120px 1fr 1fr auto; gap:10px; align-items:end; }
-    .expense-form-grid button { white-space:nowrap; }
+    /* ── Expenses: balances + itemized list ── */
+    .expense-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+    .expense-card-head h3 { margin:0; }
+    .field-label { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--body); margin-bottom:10px; display:block; }
+    .field-label-optional { text-transform:none; font-weight:600; letter-spacing:0; }
+
+    /* Balance summary */
+    .expense-balances { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:14px; overflow:hidden; margin-bottom:16px; }
+    .eb-person { padding:14px 16px; border-bottom:1px solid var(--line); }
+    .eb-person:last-child { border-bottom:none; }
+    .eb-head { display:flex; align-items:center; gap:10px; }
+    .eb-avatar { width:30px; height:30px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+    .eb-name { font-size:14px; font-weight:800; color:var(--ink); flex:1; }
+    .eb-host-tag { font-weight:600; color:var(--body); }
+    .eb-net { font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .eb-net-owe { color:#c2410c; }
+    .eb-net-owed { color:#16a34a; }
+    .eb-net-settled { color:var(--body); font-weight:700; }
+    .eb-lines { display:flex; flex-direction:column; gap:8px; margin-top:10px; padding-left:40px; }
+    .eb-line { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--body); }
+    .eb-line strong { color:var(--ink); font-weight:800; font-variant-numeric:tabular-nums; margin-left:4px; }
+    .eb-btn { border:none; border-radius:999px; padding:6px 13px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+    .eb-btn-primary { background:var(--blue); color:#fff; }
+    .eb-btn-ghost { background:var(--soft); color:var(--ink); }
+    .eb-btn-disabled { background:none; color:var(--body); opacity:.7; padding:6px 0; }
+    .eb-status { font-size:11.5px; font-weight:700; flex-shrink:0; }
+    .eb-status-settled { color:#16a34a; }
+    .eb-status-disputed { color:#b24331; }
+    .eb-all-settled { text-align:center; padding:16px; color:#16a34a; font-size:13px; font-weight:700; background:#e8faf4; border-radius:14px; margin-bottom:16px; }
+
+    /* Itemized expense list */
+    .expense-list { display:flex; flex-direction:column; gap:10px; }
+    .expense-row { border:1px solid var(--line); border-radius:14px; padding:13px 14px; }
+    .er-top { display:flex; align-items:flex-start; gap:12px; }
+    .er-icon { width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .er-body { flex:1; min-width:0; }
+    .er-title { font-size:14px; font-weight:800; color:var(--ink); margin:0 0 2px; }
+    .er-meta { font-size:12px; color:var(--body); }
+    .er-amt { text-align:right; flex-shrink:0; }
+    .er-val { font-size:14px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; display:block; }
+    .er-cnt { font-size:11px; color:var(--body); font-weight:600; }
+    .er-actions { display:flex; align-items:center; gap:4px; margin-left:4px; flex-shrink:0; }
+    .icon-btn { width:28px; height:28px; border-radius:9px; border:none; background:var(--soft); color:var(--body); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background .15s, color .15s; }
+    .icon-btn:hover { background:var(--line); color:var(--ink); }
+    .icon-btn-danger:hover { background:#fff0ee; color:#b24331; }
+
+    /* Add/edit expense modal */
+    .exp-modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,.5); z-index:220; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .exp-modal { width:100%; max-width:440px; max-height:88vh; background:#fff; border-radius:24px; box-shadow:0 24px 60px rgba(15,23,42,.28); display:flex; flex-direction:column; overflow:hidden; }
+    .exp-modal-head { display:flex; align-items:center; justify-content:space-between; padding:18px 20px; border-bottom:1px solid var(--line); flex-shrink:0; }
+    .exp-modal-head h2 { margin:0; font-family:var(--font-display); font-size:17px; font-weight:800; letter-spacing:-.01em; }
+    .close-btn { width:32px; height:32px; border-radius:50%; border:none; background:var(--soft); color:var(--body); display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
+    .close-btn:hover { background:var(--line); }
+    .exp-modal-body { padding:20px; overflow-y:auto; display:flex; flex-direction:column; gap:20px; }
+    .exp-amount-row { display:flex; align-items:baseline; justify-content:center; gap:6px; padding:4px 0; }
+    .exp-cur { font-family:var(--font-display); font-size:26px; font-weight:800; color:var(--body); }
+    .exp-amount-row input { width:auto; max-width:220px; border:none; background:none; outline:none; font-family:var(--font-display); font-size:40px; font-weight:900; letter-spacing:-.02em; color:var(--ink); text-align:center; }
+    .exp-cat-row { display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; }
+    .exp-cat-chip { flex-shrink:0; border:1.5px solid var(--line); background:#fff; border-radius:14px; padding:9px 15px; cursor:pointer; color:var(--body); font-size:12px; font-weight:700; }
+    .exp-cat-chip.active { border-color:var(--blue); background:var(--soft); color:var(--blue); }
+    .exp-payer-row { display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; }
+    .exp-payer-chip { flex-shrink:0; display:flex; align-items:center; gap:8px; border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:6px 14px 6px 6px; cursor:pointer; font-size:13px; font-weight:700; color:var(--ink); }
+    .exp-payer-chip.active { border-color:var(--blue); background:var(--soft); color:var(--blue); }
+    .exp-avatar-sm { width:22px; height:22px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+    .exp-split-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    .exp-split-head .field-label { margin-bottom:0; }
+    .exp-toggle-all { font-size:12px; font-weight:700; color:var(--blue); background:none; border:none; cursor:pointer; }
+    .exp-participant-list { display:flex; flex-direction:column; gap:2px; }
+    .exp-participant-row { display:flex; align-items:center; gap:12px; padding:9px 4px; border-radius:12px; cursor:pointer; }
+    .exp-participant-row:hover { background:var(--soft); }
+    .exp-check { width:20px; height:20px; border-radius:6px; border:1.5px solid var(--line); flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+    .exp-check svg { opacity:0; color:#fff; }
+    .exp-participant-row.checked .exp-check { background:var(--blue); border-color:var(--blue); }
+    .exp-participant-row.checked .exp-check svg { opacity:1; }
+    .exp-p-name { flex:1; font-size:14px; font-weight:700; color:var(--ink); }
+    .exp-p-name span { display:block; font-size:11px; font-weight:600; color:var(--body); margin-top:1px; }
+    .exp-p-share { font-size:13px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; }
+    .exp-participant-row:not(.checked) .exp-p-share { color:var(--body); opacity:.4; }
+    .exp-modal-foot { border-top:1px solid var(--line); padding:14px 20px calc(14px + env(safe-area-inset-bottom)); flex-shrink:0; }
     h4 { margin:0 0 12px; font-size:15px; color:var(--ink); }
 
     /* ── Right sidebar ── */
@@ -1466,17 +1659,27 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     /* ── Responsive: tablet ── */
     @media (max-width:980px) {
       .page-body { grid-template-columns:1fr; gap:0; }
-      .col-side { margin-top:20px; }
       .stats-strip { grid-template-columns:repeat(2,1fr); }
       .stat-cell:nth-child(2) { border-right:none; }
-      .expense-form-grid { grid-template-columns:1fr 1fr; }
-      .expense-form-grid select, .expense-form-grid button { grid-column:span 2; }
+
+      /* Reorder: Hero → Booking essentials → Host → trip content → why-travel → related trips */
+      .col-main, .col-side, .main-panel { display:contents; }
+      .hero { order:1; }
+      .booking-card { order:2; }
+      .hc2-card { order:3; }
+      .mp-section { order:4; background:#fff; border:1px solid var(--line); box-shadow:0 4px 16px rgba(20,69,128,.06); margin-bottom:16px; }
+      .mp-divider::before { display:none; }
+      .main-panel .hero { border-radius:20px; margin:0 0 16px; }
+      .wtw-card { order:5; }
+      .similar-card { order:6; }
+      .col-side .card { margin-bottom:16px; }
     }
 
     /* ── Responsive: mobile ── */
     @media (max-width:760px) {
       /* Hero */
       .hero { height:280px; border-radius:14px; }
+      .main-panel .hero { border-radius:14px; }
       .hero-bottom { padding:16px 16px 18px; }
       .hero-title { font-size:clamp(17px,5.5vw,24px); margin-bottom:6px; }
       .hero-date-row { font-size:12px; margin-bottom:10px; }
@@ -1485,7 +1688,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
       /* Page layout */
       .page-body { padding-top:12px; padding-bottom:100px; }
       .main-panel { border-radius:14px; }
-      .card { border-radius:14px; }
+      .card, .mp-section { border-radius:14px; }
 
       /* Sections */
       .mp-section { padding:16px 14px; }
@@ -1519,9 +1722,9 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
       .jp-panel-text { padding:14px 16px; }
       .jp-panel-city { font-size:17px; margin-bottom:10px; }
 
-      /* Expense cost strip */
-      .cost-strip { overflow-x:auto; flex-wrap:nowrap; }
-      .cost-col { min-width:100px; flex-shrink:0; }
+      /* Expense modal */
+      .exp-modal { max-width:none; border-radius:20px 20px 0 0; }
+      .exp-modal-overlay { align-items:flex-end; padding:0; }
 
       /* Members */
       .members-row { gap:14px; }
@@ -1554,6 +1757,8 @@ export class TripDetailPageComponent implements OnDestroy {
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
   private readonly notif = inject(NotificationService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private expenseEventSource: EventSource | null = null;
 
   readonly trip = signal<Trip | null>(null);
   readonly loading = signal(true);
@@ -1808,11 +2013,20 @@ export class TripDetailPageComponent implements OnDestroy {
 
   intro = '';
   pickupPreference = '';
-  newExpenseType = '';
-  newExpenseAmount = '';
-  newExpenseNotes = '';
   readonly expenseTypes = ['Fuel', 'Tolls', 'Food', 'Stay', 'Other'];
   readonly expenseError = signal('');
+  readonly expenseActionError = signal('');
+
+  readonly expenseModalOpen = signal(false);
+  readonly editingExpenseId = signal<number | null>(null);
+  readonly savingExpense = signal(false);
+  expenseAmount = '';
+  expenseCategory = 'Fuel';
+  expenseNotes = '';
+  readonly expensePayerId = signal<number | null>(null);
+  readonly expenseSelectedIds = signal<Set<number>>(new Set());
+  readonly confirmDeleteExpenseId = signal<number | null>(null);
+  readonly deletingExpenseId = signal<number | null>(null);
 
   readonly currentUserRole = computed<'host' | 'member' | 'pending' | 'rejected' | 'withdrawn' | 'none'>(() => {
     const user = this.auth.user();
@@ -1914,20 +2128,6 @@ export class TripDetailPageComponent implements OnDestroy {
     this.expenses().reduce((sum, e) => sum + e.amount, 0)
   );
 
-  readonly groupedExpenses = computed(() => {
-    const map = new Map<string, { type: string; total: number; notes: string | null }>();
-    for (const e of this.expenses()) {
-      const entry = map.get(e.expenseType);
-      if (entry) {
-        entry.total += e.amount;
-        entry.notes = null;
-      } else {
-        map.set(e.expenseType, { type: e.expenseType, total: e.amount, notes: e.notes || null });
-      }
-    }
-    return Array.from(map.values());
-  });
-
   readonly perPersonShare = computed(() =>
     this.seatsFilledCount() > 0 ? this.totalExpenses() / this.seatsFilledCount() : 0
   );
@@ -1935,6 +2135,53 @@ export class TripDetailPageComponent implements OnDestroy {
   readonly effectiveSplitCost = computed(() =>
     this.expenses().length > 0 ? this.perPersonShare() : (this.trip()?.estimatedSplit ?? 0)
   );
+
+  readonly tripParticipants = computed<ExpenseParticipant[]>(() => {
+    const trip = this.trip();
+    if (!trip) return [];
+    const host: ExpenseParticipant = { id: trip.host.id, name: trip.host.name, avatarUrl: trip.host.avatarUrl ?? null, isHost: true };
+    const members: ExpenseParticipant[] = this.approvedMembers().map((m) => ({
+      id: m.travelerId, name: m.travelerName, avatarUrl: m.travelerAvatarUrl ?? null, isHost: false
+    }));
+    return [host, ...members];
+  });
+
+  readonly expenseBalances = computed<ExpenseBalanceGroup[]>(() => {
+    const viewer = this.auth.user()?.id;
+    if (!viewer) return [];
+    const rel = new Map<number, ExpenseBalanceLine[]>();
+    for (const e of this.expenses()) {
+      if (Number(e.paidBy) === Number(viewer)) {
+        for (const s of e.shares) {
+          if (Number(s.userId) === Number(viewer) || s.status === 'self') continue;
+          const list = rel.get(s.userId) ?? [];
+          list.push({ expenseId: e.id, notes: e.notes || e.expenseType, amount: s.amount, direction: 'owed', status: s.status });
+          rel.set(s.userId, list);
+        }
+      } else {
+        const mine = e.shares.find((s) => Number(s.userId) === Number(viewer));
+        if (mine && mine.status !== 'self') {
+          const list = rel.get(e.paidBy) ?? [];
+          list.push({ expenseId: e.id, notes: e.notes || e.expenseType, amount: mine.amount, direction: 'owe', status: mine.status });
+          rel.set(e.paidBy, list);
+        }
+      }
+    }
+    const groups: ExpenseBalanceGroup[] = [];
+    for (const [counterpartyId, lines] of rel.entries()) {
+      const p = this.tripParticipants().find((x) => x.id === counterpartyId);
+      const net = lines.reduce((sum, l) => sum + (l.status === 'settled' || l.status === 'disputed' ? 0 : (l.direction === 'owed' ? l.amount : -l.amount)), 0);
+      groups.push({
+        counterpartyId,
+        counterpartyName: p?.name ?? 'Unknown',
+        counterpartyAvatarUrl: p?.avatarUrl ?? null,
+        isHost: p?.isHost ?? false,
+        net,
+        lines
+      });
+    }
+    return groups;
+  });
 
   readonly hostReviews = computed(() => {
     const trip = this.trip();
@@ -1965,6 +2212,8 @@ export class TripDetailPageComponent implements OnDestroy {
       this.trip.set(null);
       this.expenses.set([]);
       this.reviews.set([]);
+      this.expenseEventSource?.close();
+      this.expenseEventSource = null;
 
       forkJoin({
         trip: this.api.getTrip(id),
@@ -1984,6 +2233,7 @@ export class TripDetailPageComponent implements OnDestroy {
           this.expenses.set(expenses);
           this.reviews.set(reviews);
           this.loading.set(false);
+          this.connectExpenseSse(id);
           if (this.auth.isAuthenticated()) {
             this.api.isTripSaved(trip.id).subscribe(r => this.isSaved.set(r.saved));
             if (trip.verificationState === 'waiting' && Number(trip.host?.id) !== Number(this.auth.user()?.id)) {
@@ -2025,6 +2275,20 @@ export class TripDetailPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     document.body.classList.remove('trip-detail-open');
+    this.expenseEventSource?.close();
+  }
+
+  private connectExpenseSse(tripId: string): void {
+    this.expenseEventSource?.close();
+    this.expenseEventSource = null;
+    if (!this.auth.isAuthenticated()) return;
+    const role = this.currentUserRole();
+    if (role !== 'host' && role !== 'member') return;
+    const url = `${environment.apiUrl}/trips/${tripId}/expenses/stream?token=${this.auth.token()}`;
+    this.expenseEventSource = new EventSource(url);
+    this.expenseEventSource.addEventListener('message', () => {
+      this.refetchExpenses();
+    });
   }
 
   private silentRefresh(id: string): void {
@@ -2212,33 +2476,185 @@ export class TripDetailPageComponent implements OnDestroy {
     });
   }
 
-  submitExpense(): void {
-    const activeTrip = this.trip();
-    this.expenseError.set('');
-    if (!activeTrip || !this.newExpenseType || !this.newExpenseAmount) {
-      this.expenseError.set('Please select a type and enter an amount.');
-      return;
-    }
+  participantName(id: number): string {
+    if (Number(id) === Number(this.auth.user()?.id)) return 'You';
+    return this.tripParticipants().find((p) => p.id === id)?.name ?? 'Unknown';
+  }
 
-    const amount = Number(this.newExpenseAmount);
-    if (!amount || amount <= 0 || amount > 1000000) {
-      this.expenseError.set('Amount must be a positive number up to ₹10,00,000.');
-      return;
-    }
+  participantFirstName(id: number): string {
+    if (Number(id) === Number(this.auth.user()?.id)) return 'You';
+    const name = this.tripParticipants().find((p) => p.id === id)?.name ?? 'Unknown';
+    return name.split(' ')[0];
+  }
 
-    this.api.addExpense(String(activeTrip.id), {
-      expenseType: this.newExpenseType,
-      amount,
-      notes: this.newExpenseNotes
-    }).subscribe({
-      next: (expense) => {
-        this.expenses.update((list) => [...list, expense]);
-        this.newExpenseType = '';
-        this.newExpenseAmount = '';
-        this.newExpenseNotes = '';
-      },
-      error: (err) => this.expenseError.set(err?.error?.message || 'Failed to add expense.')
+  lineActionType(line: ExpenseBalanceLine): string {
+    const isHost = this.currentUserRole() === 'host';
+    if (line.direction === 'owe') {
+      if (line.status === 'pending') return 'mark_paid';
+      if (line.status === 'pending_confirmation') return 'waiting';
+      if (line.status === 'settled') return 'settled';
+      if (line.status === 'disputed') return 'disputed';
+    } else {
+      if (line.status === 'pending') return isHost ? 'remind' : 'pending_readonly';
+      if (line.status === 'pending_confirmation') return 'confirm';
+      if (line.status === 'settled') return 'settled';
+      if (line.status === 'disputed') return 'disputed';
+    }
+    return 'settled';
+  }
+
+  canModifyExpense(expense: TripExpense): boolean {
+    const me = this.auth.user()?.id;
+    return me != null && (Number(expense.paidBy) === Number(me) || this.currentUserRole() === 'host');
+  }
+
+  canDisputeExpense(expense: TripExpense): boolean {
+    const me = this.auth.user()?.id;
+    const mine = expense.shares.find((s) => Number(s.userId) === Number(me));
+    return !!mine && mine.status !== 'self' && mine.status !== 'settled' && mine.status !== 'disputed';
+  }
+
+  private refetchExpenses(): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.api.getTripExpenses(String(trip.id)).subscribe({
+      next: (expenses) => { this.expenses.set(expenses); this.cdr.detectChanges(); },
+      error: () => {}
     });
+  }
+
+  openAddExpenseModal(): void {
+    this.editingExpenseId.set(null);
+    this.expenseAmount = '';
+    this.expenseCategory = 'Fuel';
+    this.expenseNotes = '';
+    this.expenseError.set('');
+    this.expensePayerId.set(this.auth.user()?.id ?? null);
+    this.expenseSelectedIds.set(new Set(this.tripParticipants().map((p) => p.id)));
+    this.expenseModalOpen.set(true);
+  }
+
+  editExpense(expense: TripExpense): void {
+    this.editingExpenseId.set(expense.id);
+    this.expenseAmount = String(expense.amount);
+    this.expenseCategory = expense.expenseType;
+    this.expenseNotes = expense.notes;
+    this.expenseError.set('');
+    this.expensePayerId.set(expense.paidBy);
+    this.expenseSelectedIds.set(new Set(expense.shares.map((s) => s.userId)));
+    this.expenseModalOpen.set(true);
+  }
+
+  closeExpenseModal(): void {
+    this.expenseModalOpen.set(false);
+  }
+
+  toggleExpenseParticipant(id: number): void {
+    this.expenseSelectedIds.update((set) => {
+      const next = new Set(set);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  toggleExpenseSelectAll(): void {
+    const all = this.tripParticipants().map((p) => p.id);
+    this.expenseSelectedIds.update((set) => set.size === all.length ? new Set() : new Set(all));
+  }
+
+  expensePreviewShare(): number {
+    const amount = Number(this.expenseAmount) || 0;
+    const n = this.expenseSelectedIds().size;
+    return n > 0 ? amount / n : 0;
+  }
+
+  saveExpenseModal(): void {
+    const trip = this.trip();
+    this.expenseError.set('');
+    if (!trip) return;
+    const amount = Number(this.expenseAmount);
+    if (!amount || amount <= 0 || amount > 100000) {
+      this.expenseError.set('Amount must be a positive number up to ₹1,00,000.');
+      return;
+    }
+    const splitWith = [...this.expenseSelectedIds()];
+    if (splitWith.length === 0) {
+      this.expenseError.set('Select at least one person to split with.');
+      return;
+    }
+    const paidBy = this.expensePayerId();
+    if (paidBy == null) {
+      this.expenseError.set('Choose who paid.');
+      return;
+    }
+    this.savingExpense.set(true);
+    const payload = { expenseType: this.expenseCategory, amount, notes: this.expenseNotes, paidBy, splitWith };
+    const editingId = this.editingExpenseId();
+    const req = editingId
+      ? this.api.updateExpense(String(trip.id), editingId, payload)
+      : this.api.addExpense(String(trip.id), payload);
+    req.subscribe({
+      next: () => {
+        this.savingExpense.set(false);
+        this.expenseModalOpen.set(false);
+        this.refetchExpenses();
+      },
+      error: (err) => {
+        this.savingExpense.set(false);
+        this.expenseError.set(err?.error?.message || 'Failed to save expense.');
+      }
+    });
+  }
+
+  deleteExpense(expense: TripExpense): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.deletingExpenseId.set(expense.id);
+    this.api.deleteExpense(String(trip.id), expense.id).subscribe({
+      next: () => {
+        this.deletingExpenseId.set(null);
+        this.confirmDeleteExpenseId.set(null);
+        this.refetchExpenses();
+      },
+      error: () => this.deletingExpenseId.set(null)
+    });
+  }
+
+  markSharePaid(expenseId: number): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.expenseActionError.set('');
+    this.api.markExpenseSharePaid(String(trip.id), expenseId).subscribe({
+      next: () => this.refetchExpenses(),
+      error: (err) => this.expenseActionError.set(err?.error?.message || 'Failed to update.')
+    });
+  }
+
+  confirmShareReceived(expenseId: number, debtorId: number): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.expenseActionError.set('');
+    this.api.confirmExpenseShareReceived(String(trip.id), expenseId, debtorId).subscribe({
+      next: () => this.refetchExpenses(),
+      error: (err) => this.expenseActionError.set(err?.error?.message || 'Failed to confirm.')
+    });
+  }
+
+  disputeShare(expenseId: number): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.expenseActionError.set('');
+    this.api.disputeExpenseShare(String(trip.id), expenseId).subscribe({
+      next: () => this.refetchExpenses(),
+      error: (err) => this.expenseActionError.set(err?.error?.message || 'Failed to flag your share.')
+    });
+  }
+
+  remindBalance(counterpartyId: number): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.expenseActionError.set('');
+    this.api.remindExpenseBalance(String(trip.id), counterpartyId).subscribe({ next: () => {}, error: () => {} });
   }
 
   updateTripStatus(status: 'in_progress' | 'cancelled' | 'completed'): void {

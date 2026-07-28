@@ -141,13 +141,28 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+export type ExpenseShareStatus = 'self' | 'pending' | 'pending_confirmation' | 'settled' | 'disputed';
+
+export interface ExpenseShare {
+  userId: number;
+  userName: string;
+  userAvatarUrl: string | null;
+  amount: number;
+  status: ExpenseShareStatus;
+}
+
 export interface TripExpense {
   id: number;
   tripId: number;
   expenseType: string;
   amount: number;
   notes: string;
+  paidBy: number;
+  paidByName: string;
+  paidByAvatarUrl: string | null;
   createdAt: string;
+  updatedAt?: string;
+  shares: ExpenseShare[];
 }
 
 export interface LandingReview {
