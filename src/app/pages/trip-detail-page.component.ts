@@ -230,103 +230,163 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               </div>
             </div>
 
-            <!-- ── Journey Progress (Bonus) ── -->
+            <!-- ── Journey Progress ── -->
             <div class="mp-section mp-divider jp-section" *ngIf="journeyStops() as stops">
               <h3>Journey Progress</h3>
 
-              <!-- Milestone track -->
-              <div class="jp-track">
-                <ng-container *ngFor="let stop of stops; let i = index; let last = last">
-                  <button type="button" class="jp-node"
-                          [class.jp-node-done]="stopStatus(stop) === 'completed'"
-                          [class.jp-node-active]="stopStatus(stop) === 'in_progress'"
-                          (click)="toggleExpandedStop(i)">
-                    <div class="jp-dot">
-                      <ng-container [ngSwitch]="stopStatus(stop)">
-                        <svg *ngSwitchCase="'completed'" width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                        <span *ngSwitchCase="'in_progress'" class="jp-pulse-ring"></span>
-                      </ng-container>
-                    </div>
-                    <div class="jp-node-text">
-                      <span class="jp-city">{{ stop.stopName }}</span>
-                      <span class="jp-days">Day {{ stop.startDay }}{{ stop.startDay !== stop.endDay ? '–' + stop.endDay : '' }}</span>
-                      <span class="jp-lbl jp-lbl-done" *ngIf="stopStatus(stop) === 'completed'">Completed</span>
-                      <span class="jp-lbl jp-lbl-active" *ngIf="stopStatus(stop) === 'in_progress'">In Progress</span>
-                      <span class="jp-lbl jp-lbl-up" *ngIf="stopStatus(stop) === 'upcoming'">Upcoming</span>
-                    </div>
-                  </button>
-                  <div class="jp-connector" *ngIf="!last"
-                       [class.jp-conn-done]="stopStatus(stop) === 'completed'"
-                       [class.jp-conn-active]="stopStatus(stop) === 'in_progress'"></div>
-                </ng-container>
-              </div>
-
-              <!-- Completed stops (collapsible on click) -->
-              <ng-container *ngFor="let stop of stops; let i = index">
-                <div class="jp-upcoming-detail jp-completed-detail" *ngIf="stopStatus(stop) === 'completed' && expandedStopIdx() === i && stop.activities?.length">
-                  <div class="jp-completed-detail-hd">{{ stop.stopName }}</div>
-                  <div class="jp-act" *ngFor="let act of stop.activities; let last = last">
-                    <span class="jp-act-time">{{ act.time }}</span>
-                    <div class="jp-act-spine">
-                      <div class="jp-act-dot"></div>
-                      <div class="jp-act-line" *ngIf="!last"></div>
-                    </div>
-                    <span class="jp-act-label">{{ act.label }}</span>
-                  </div>
-                </div>
-              </ng-container>
-
-              <!-- Current stop panel (in_progress) -->
-              <ng-container *ngFor="let stop of stops; let i = index">
-                <div class="jp-panel jp-panel-active"
-                     *ngIf="stopStatus(stop) === 'in_progress'">
-                  <div class="jp-panel-body">
-                    <div class="jp-panel-text">
-                      <span class="jp-panel-eyebrow">Current Stop · Day {{ stop.startDay }}{{ stop.startDay !== stop.endDay ? '–' + stop.endDay : '' }}</span>
-                      <h4 class="jp-panel-city">{{ stop.stopName }}</h4>
-                      <div class="jp-acts" *ngIf="stop.activities?.length">
-                        <div class="jp-act" *ngFor="let act of stop.activities; let last = last">
-                          <span class="jp-act-time">{{ act.time }}</span>
-                          <div class="jp-act-spine">
-                            <div class="jp-act-dot"></div>
-                            <div class="jp-act-line" *ngIf="!last"></div>
-                          </div>
-                          <span class="jp-act-label">{{ act.label }}</span>
-                        </div>
+              <!-- Desktop: unchanged milestone track + separate completed/current/upcoming panels -->
+              <div class="jp-desktop-only">
+                <!-- Milestone track -->
+                <div class="jp-track">
+                  <ng-container *ngFor="let stop of stops; let i = index; let last = last">
+                    <button type="button" class="jp-node"
+                            [class.jp-node-done]="stopStatus(stop) === 'completed'"
+                            [class.jp-node-active]="stopStatus(stop) === 'in_progress'"
+                            (click)="toggleExpandedStop(i)">
+                      <div class="jp-dot">
+                        <ng-container [ngSwitch]="stopStatus(stop)">
+                          <svg *ngSwitchCase="'completed'" width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                          <span *ngSwitchCase="'in_progress'" class="jp-pulse-ring"></span>
+                        </ng-container>
                       </div>
-                    </div>
-                    <img class="jp-panel-photo" [src]="stopPhoto(stop.stopName)" [alt]="stop.stopName" />
-                  </div>
+                      <div class="jp-node-text">
+                        <span class="jp-city">{{ stop.stopName }}</span>
+                        <span class="jp-days">Day {{ stop.startDay }}{{ stop.startDay !== stop.endDay ? '–' + stop.endDay : '' }}</span>
+                        <span class="jp-lbl jp-lbl-done" *ngIf="stopStatus(stop) === 'completed'">Completed</span>
+                        <span class="jp-lbl jp-lbl-active" *ngIf="stopStatus(stop) === 'in_progress'">In Progress</span>
+                        <span class="jp-lbl jp-lbl-up" *ngIf="stopStatus(stop) === 'upcoming'">Upcoming</span>
+                      </div>
+                    </button>
+                    <div class="jp-connector" *ngIf="!last"
+                         [class.jp-conn-done]="stopStatus(stop) === 'completed'"
+                         [class.jp-conn-active]="stopStatus(stop) === 'in_progress'"></div>
+                  </ng-container>
                 </div>
-              </ng-container>
 
-              <!-- Upcoming stops (collapsible) -->
-              <ng-container *ngFor="let stop of stops; let i = index">
-                <ng-container *ngIf="stopStatus(stop) === 'upcoming'">
-                  <button type="button" class="jp-upcoming-row" (click)="toggleExpandedStop(i)"
-                          [class.jp-upcoming-open]="expandedStopIdx() === i">
-                    <div class="jp-upcoming-icon">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
-                    </div>
-                    <div class="jp-upcoming-info">
-                      <span class="jp-upcoming-city">{{ stop.stopName }}</span>
-                      <span class="jp-upcoming-days">Day {{ stop.startDay }}{{ stop.startDay !== stop.endDay ? '–' + stop.endDay : '' }}</span>
-                    </div>
-                    <svg class="jp-chevron" [class.jp-chevron-open]="expandedStopIdx() === i"
-                         width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>
-                  </button>
-                  <div class="jp-upcoming-detail" *ngIf="expandedStopIdx() === i && stop.activities?.length">
+                <!-- Completed stops (collapsible on click) -->
+                <ng-container *ngFor="let stop of stops; let i = index">
+                  <div class="jp-upcoming-detail jp-completed-detail" *ngIf="stopStatus(stop) === 'completed' && expandedStopIdx() === i && stop.activities?.length">
+                    <div class="jp-completed-detail-hd">{{ stop.stopName }}</div>
                     <div class="jp-act" *ngFor="let act of stop.activities; let last = last">
                       <span class="jp-act-time">{{ act.time }}</span>
                       <div class="jp-act-spine">
-                        <div class="jp-act-dot jp-act-dot-up"></div>
+                        <div class="jp-act-dot"></div>
                         <div class="jp-act-line" *ngIf="!last"></div>
                       </div>
                       <span class="jp-act-label">{{ act.label }}</span>
                     </div>
                   </div>
                 </ng-container>
-              </ng-container>
+
+                <!-- Current stop panel (in_progress) -->
+                <ng-container *ngFor="let stop of stops; let i = index">
+                  <div class="jp-panel jp-panel-active"
+                       *ngIf="stopStatus(stop) === 'in_progress'">
+                    <div class="jp-panel-body">
+                      <div class="jp-panel-text">
+                        <span class="jp-panel-eyebrow">Current Stop · Day {{ stop.startDay }}{{ stop.startDay !== stop.endDay ? '–' + stop.endDay : '' }}</span>
+                        <h4 class="jp-panel-city">{{ stop.stopName }}</h4>
+                        <div class="jp-acts" *ngIf="stop.activities?.length">
+                          <div class="jp-act" *ngFor="let act of stop.activities; let last = last">
+                            <span class="jp-act-time">{{ act.time }}</span>
+                            <div class="jp-act-spine">
+                              <div class="jp-act-dot"></div>
+                              <div class="jp-act-line" *ngIf="!last"></div>
+                            </div>
+                            <span class="jp-act-label">{{ act.label }}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <img class="jp-panel-photo" [src]="stopPhoto(stop.stopName)" [alt]="stop.stopName" />
+                    </div>
+                  </div>
+                </ng-container>
+
+                <!-- Upcoming stops (collapsible) -->
+                <ng-container *ngFor="let stop of stops; let i = index">
+                  <ng-container *ngIf="stopStatus(stop) === 'upcoming'">
+                    <button type="button" class="jp-upcoming-row" (click)="toggleExpandedStop(i)"
+                            [class.jp-upcoming-open]="expandedStopIdx() === i">
+                      <div class="jp-upcoming-icon">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                      </div>
+                      <div class="jp-upcoming-info">
+                        <span class="jp-upcoming-city">{{ stop.stopName }}</span>
+                        <span class="jp-upcoming-days">Day {{ stop.startDay }}{{ stop.startDay !== stop.endDay ? '–' + stop.endDay : '' }}</span>
+                      </div>
+                      <svg class="jp-chevron" [class.jp-chevron-open]="expandedStopIdx() === i"
+                           width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>
+                    </button>
+                    <div class="jp-upcoming-detail" *ngIf="expandedStopIdx() === i && stop.activities?.length">
+                      <div class="jp-act" *ngFor="let act of stop.activities; let last = last">
+                        <span class="jp-act-time">{{ act.time }}</span>
+                        <div class="jp-act-spine">
+                          <div class="jp-act-dot jp-act-dot-up"></div>
+                          <div class="jp-act-line" *ngIf="!last"></div>
+                        </div>
+                        <span class="jp-act-label">{{ act.label }}</span>
+                      </div>
+                    </div>
+                  </ng-container>
+                </ng-container>
+              </div>
+
+              <!-- Mobile: compact stepper + one unified expandable list -->
+              <div class="jp-mobile-only">
+
+              <!-- Compact stepper: at-a-glance overview, no text (so it never duplicates the list below) -->
+              <div class="jp-stepper-wrap">
+                <div class="jp-stepper-caption">{{ journeyCaption() }}</div>
+                <div class="jp-stepper-row">
+                  <ng-container *ngFor="let stop of stops; let i = index; let last = last">
+                    <div class="jp-step-dot" [class.jp-step-done]="stopStatus(stop) === 'completed'" [class.jp-step-active]="stopStatus(stop) === 'in_progress'">
+                      <ng-container [ngSwitch]="stopStatus(stop)">
+                        <svg *ngSwitchCase="'completed'" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                        <span *ngSwitchCase="'in_progress'" class="jp-pulse-ring"></span>
+                      </ng-container>
+                    </div>
+                    <div class="jp-step-line" *ngIf="!last" [class.jp-step-line-done]="stopStatus(stop) === 'completed'"></div>
+                  </ng-container>
+                </div>
+              </div>
+
+              <!-- One unified list: every stop, regardless of status, same interaction -->
+              <div class="jp-list">
+                <ng-container *ngFor="let stop of stops; let i = index">
+                  <div class="jp-row" [class.jp-row-active]="stopStatus(stop) === 'in_progress'">
+                    <button type="button" class="jp-row-head" (click)="toggleExpandedStop(i)">
+                      <div class="jp-row-icon" [ngClass]="'jp-icon-' + stopStatus(stop)">
+                        <ng-container [ngSwitch]="stopStatus(stop)">
+                          <svg *ngSwitchCase="'completed'" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                          <svg *ngSwitchCase="'in_progress'" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg>
+                          <svg *ngSwitchDefault width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+                        </ng-container>
+                      </div>
+                      <div class="jp-row-info">
+                        <strong>{{ stop.stopName }}</strong>
+                        <span class="jp-row-meta">
+                          Day {{ stop.startDay }}{{ stop.startDay !== stop.endDay ? '–' + stop.endDay : '' }}
+                          <span class="jp-row-badge" [ngClass]="'jp-badge-' + stopStatus(stop)">{{ stopStatus(stop) === 'completed' ? 'Completed' : stopStatus(stop) === 'in_progress' ? 'In Progress' : 'Upcoming' }}</span>
+                        </span>
+                      </div>
+                      <svg class="jp-chevron" [class.jp-chevron-open]="stopStatus(stop) === 'in_progress' || expandedStopIdx() === i"
+                           width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>
+                    </button>
+                    <img class="jp-row-photo" *ngIf="stopStatus(stop) === 'in_progress'" [src]="stopPhoto(stop.stopName)" [alt]="stop.stopName" />
+                    <div class="jp-row-acts" *ngIf="(stopStatus(stop) === 'in_progress' || expandedStopIdx() === i) && stop.activities?.length">
+                      <div class="jp-act" *ngFor="let act of stop.activities; let last = last">
+                        <span class="jp-act-time">{{ act.time }}</span>
+                        <div class="jp-act-spine">
+                          <div class="jp-act-dot"></div>
+                          <div class="jp-act-line" *ngIf="!last"></div>
+                        </div>
+                        <span class="jp-act-label">{{ act.label }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </ng-container>
+              </div>
+              </div>
             </div>
 
             <!-- ── Timeline: legacy flat/day format ── -->
@@ -1205,6 +1265,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
     /* ── Journey Progress ── */
     .jp-section h3 { margin-bottom:20px; }
+    .jp-mobile-only { display:none; }
 
     /* Track */
     .jp-track { display:flex; align-items:flex-start; overflow-x:auto; padding:4px 0 8px; gap:0; }
@@ -1255,6 +1316,35 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .jp-chevron-open { transform:rotate(180deg); }
     .jp-upcoming-detail { padding:12px 16px 4px 16px; }
     .jp-completed-detail-hd { font-size:13px; font-weight:700; color:#16a34a; margin-bottom:8px; }
+
+    /* ── Journey Progress: mobile-only compact stepper + unified list ── */
+    .jp-stepper-wrap { margin-bottom:18px; }
+    .jp-stepper-caption { font-size:13px; font-weight:800; color:var(--ink); margin-bottom:10px; }
+    .jp-stepper-row { display:flex; align-items:center; }
+    .jp-step-dot { width:24px; height:24px; border-radius:50%; border:2px solid var(--line); background:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .jp-step-done { background:#16a34a; border-color:#16a34a; color:#fff; }
+    .jp-step-active { background:var(--blue); border-color:var(--blue); box-shadow:0 0 0 4px rgba(18,105,243,.15); }
+    .jp-step-active .jp-pulse-ring { width:7px; height:7px; }
+    .jp-step-line { flex:1; height:2.5px; background:var(--line); min-width:16px; }
+    .jp-step-line-done { background:#16a34a; }
+
+    .jp-list { display:flex; flex-direction:column; gap:8px; }
+    .jp-row { border-radius:14px; border:1px solid var(--line); background:#fff; overflow:hidden; }
+    .jp-row-active { border-color:var(--blue); }
+    .jp-row-head { display:flex; align-items:center; gap:12px; padding:12px 14px; width:100%; background:none; border:none; cursor:pointer; text-align:left; font-family:inherit; }
+    .jp-row-icon { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .jp-icon-completed { background:#e8faf4; color:#16a34a; }
+    .jp-icon-in_progress { background:var(--soft); color:var(--blue); }
+    .jp-icon-upcoming { background:#f1f5f9; color:#94a3b8; }
+    .jp-row-info { flex:1; min-width:0; }
+    .jp-row-info strong { display:block; font-size:14px; font-weight:800; color:var(--ink); }
+    .jp-row-meta { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--body); font-weight:600; margin-top:1px; }
+    .jp-row-badge { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; padding:2px 7px; border-radius:999px; }
+    .jp-badge-completed { color:#16a34a; background:#e8faf4; }
+    .jp-badge-in_progress { color:var(--blue); background:var(--soft); }
+    .jp-badge-upcoming { color:#94a3b8; background:#f1f5f9; }
+    .jp-row-photo { width:100%; height:110px; object-fit:cover; display:block; }
+    .jp-row-acts { padding:0 16px 14px; }
 
     /* ── Rules ── */
     .rules-list { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px; }
@@ -1716,23 +1806,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
       .stat-label { font-size:9px; }
       .stat-icon svg { width:16px; height:16px; }
 
-      /* Journey Progress — vertical list */
-      .jp-track { flex-direction:column; overflow-x:visible; padding:0; gap:0; }
-      .jp-node { flex-direction:row; align-items:center; max-width:none; width:100%; text-align:left; gap:12px; padding:6px 0; }
-      .jp-node-text { display:flex; flex-direction:column; align-items:flex-start; gap:2px; flex:1; }
-      .jp-city { font-size:14px; }
-      .jp-days { font-size:12px; }
-      .jp-lbl { font-size:10px; }
-      .jp-connector { width:2px; height:18px; flex:none; margin:0 0 0 17px; background:var(--line); }
-      .jp-conn-done { background:#16a34a; }
-      .jp-conn-active { background:linear-gradient(180deg,#16a34a 60%,var(--line) 100%); }
-
-      /* Current stop panel — photo stacks on top */
-      .jp-panel { margin-top:14px; }
-      .jp-panel-body { flex-direction:column-reverse; }
-      .jp-panel-photo { width:100%; min-width:unset; height:160px; }
-      .jp-panel-text { padding:14px 16px; }
-      .jp-panel-city { font-size:17px; margin-bottom:10px; }
+      /* Journey Progress — swap to the compact stepper + unified list on mobile;
+         desktop's track + separate completed/current/upcoming panels stay untouched above this breakpoint. */
+      .jp-desktop-only { display:none; }
+      .jp-mobile-only { display:block; }
 
       /* Expense modal */
       .exp-modal { max-width:none; border-radius:20px 20px 0 0; }
@@ -1988,6 +2065,15 @@ export class TripDetailPageComponent implements OnDestroy {
     const items = this.trip()?.itinerary ?? [];
     if (!items.length || !(items[0] as any).stopName) return null;
     return items as unknown as ItineraryStop[];
+  });
+
+  readonly journeyCaption = computed(() => {
+    const stops = this.journeyStops();
+    if (!stops) return '';
+    const current = stops.find(s => this.stopStatus(s) === 'in_progress');
+    if (current) return `Day ${this.currentTripDay()} — currently in ${current.stopName}`;
+    if (stops.every(s => this.stopStatus(s) === 'completed')) return 'Trip completed';
+    return 'Not started yet';
   });
 
   readonly currentTripDay = computed(() => {
