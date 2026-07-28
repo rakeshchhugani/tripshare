@@ -778,7 +778,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 </p>
                 <a *ngIf="trip()!.status !== 'cancelled' && trip()!.status !== 'completed'" class="button outline small full" [routerLink]="['/trips', trip()!.id, 'edit']">Edit trip details</a>
                 <button *ngIf="trip()!.status === 'in_progress'" class="button primary small full" (click)="updateTripStatus('completed')">Mark as Completed</button>
-                <a class="button secondary small full" [routerLink]="['/trips', trip()!.id, 'requests']">View Requests</a>
+                <a *ngIf="trip()!.status !== 'cancelled' && trip()!.status !== 'completed'" class="button secondary small full" [routerLink]="['/trips', trip()!.id, 'requests']">View Requests</a>
               </ng-container>
 
               <!-- Review prompt (member, genuinely completed — not mid-verification/no-show/disputed) -->
