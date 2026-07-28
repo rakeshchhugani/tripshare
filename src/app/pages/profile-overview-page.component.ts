@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -91,7 +91,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
         </div>
         <div class="header-row">
           <div class="avatar-wrap">
-            <app-avatar class="avatar" [name]="u.name" [url]="u.pendingAvatarUrl || u.avatarUrl" [size]="88"></app-avatar>
+            <app-avatar class="avatar" [name]="u.name" [url]="u.pendingAvatarUrl || u.avatarUrl" [size]="headerAvatarSize()"></app-avatar>
             <button type="button" class="camera-btn" (click)="avatarInput.click()" [disabled]="avatarUploading()" title="Change photo">
               <span *ngIf="!avatarUploading()">📷</span>
               <span *ngIf="avatarUploading()" class="btn-spinner"></span>
@@ -548,6 +548,31 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             </a>
           </div>
+
+          <div class="mp-section-head mp-account-head">
+            <h2>Account</h2>
+          </div>
+          <div class="card">
+            <div class="account-list">
+              <a class="account-item" routerLink="/auth">
+                <span>Edit profile</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </a>
+              <a class="account-item" routerLink="/forgot-password">
+                <span>Change password</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </a>
+              <button type="button" class="account-item account-item-btn" (click)="logout()">
+                <span>Sign out</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="card danger-card mp-danger-card">
+            <div class="card-head"><h2>Danger zone</h2></div>
+            <p class="danger-text">Deleting your account is permanent. Your name and contact details are removed; trips, messages, and reviews tied to your account stay in place for the travelers you've shared them with, attributed to "Deleted User".</p>
+            <button type="button" class="button danger-btn" (click)="openDeleteModal()">Delete my account</button>
+          </div>
         </div>
 
         <!-- ── JUMP-TO-SECTION SHEET (mobile only) ── -->
@@ -774,6 +799,8 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
     .mp-section-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
     .mp-jump-btn { background: #f4f7fb; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; font-weight: 700; color: var(--ink); cursor: pointer; }
     .mp-card-list { display: grid; gap: 10px; }
+    .mp-account-head { margin-top: 24px; }
+    .mp-danger-card { margin-top: 12px; }
     .mp-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; text-decoration: none; color: inherit; scroll-margin-top: 90px; }
     .mp-card-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
     .mp-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -807,7 +834,6 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
       .banner { height: 140px; border-radius: 0; margin: 0 0 0; }
       .header-row { padding: 0 16px 0 100px; min-height: 34px; }
       .avatar-wrap { top: -34px; left: 16px; }
-      .avatar { width: 68px; height: 68px; font-size: 26px; }
       .layout { display: none; }
       .mobile-profile { display: block; }
     }
@@ -826,6 +852,21 @@ export class ProfileOverviewPageComponent {
 
   readonly tabs = TABS;
   readonly activeTab = signal<TabId>('overview');
+
+  // The header avatar is one shared element for both desktop and mobile layouts (only its
+  // position is switched via CSS at 760px) — its pixel size has to be tracked in JS and passed
+  // through the [size] input instead, since app-avatar sets its own inline width/height from that
+  // input, which an external CSS class on <app-avatar> can never win against.
+  readonly headerAvatarSize = signal(this.computeHeaderAvatarSize());
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.headerAvatarSize.set(this.computeHeaderAvatarSize());
+  }
+
+  private computeHeaderAvatarSize(): number {
+    return typeof window !== 'undefined' && window.innerWidth <= 760 ? 68 : 88;
+  }
 
   readonly loading = signal(true);
   readonly joinedTrips = signal<Trip[]>([]);
