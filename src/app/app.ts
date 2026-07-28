@@ -67,9 +67,20 @@ export class App {
         this.notifications.startPolling();
         this.api.getMyTrips().subscribe({
           next: (trips) => {
-            const active = trips.filter(
-              (t) => t.requestStatus === 'approved' || t.requestStatus === 'host'
-            );
+            // Each subscribed trip holds one persistent SSE connection open indefinitely, and
+            // browsers cap concurrent connections per origin at 6 (HTTP/1.1) — going over that
+            // starves every other request (including page navigation) on this origin. Cap to a
+            // handful, prioritizing trips actually in progress right now.
+            const MAX_LIVE_CHAT_SUBSCRIPTIONS = 3;
+            const active = trips
+              .filter((t) => t.requestStatus === 'approved' || t.requestStatus === 'host')
+              .sort((a, b) => {
+                const aLive = a.status === 'in_progress' ? 0 : 1;
+                const bLive = b.status === 'in_progress' ? 0 : 1;
+                if (aLive !== bLive) return aLive - bLive;
+                return new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime();
+              })
+              .slice(0, MAX_LIVE_CHAT_SUBSCRIPTIONS);
             this.notifications.initWeb(active.map((t) => ({ id: t.id, title: t.title })));
           }
         });
