@@ -58,8 +58,32 @@ export function createTripshareService(repository) {
       return repository.getTripExpenses(tripId);
     },
 
+    getExpenseById(expenseId) {
+      return repository.getExpenseById(expenseId);
+    },
+
     addExpense(tripId, payload) {
       return repository.addExpense(tripId, payload);
+    },
+
+    updateExpense(expenseId, payload) {
+      return repository.updateExpense(expenseId, payload);
+    },
+
+    deleteExpense(expenseId) {
+      return repository.deleteExpense(expenseId);
+    },
+
+    markSharePaid(expenseId, userId) {
+      return repository.markSharePaid(expenseId, userId);
+    },
+
+    confirmShareReceived(expenseId, userId) {
+      return repository.confirmShareReceived(expenseId, userId);
+    },
+
+    disputeShare(expenseId, userId) {
+      return repository.disputeShare(expenseId, userId);
     },
 
     getTripMessages(tripId) {

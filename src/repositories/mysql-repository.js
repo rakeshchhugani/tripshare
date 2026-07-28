@@ -999,25 +999,135 @@ export function createMysqlRepository(config) {
     },
 
     async getTripExpenses(tripId) {
-      const [rows] = await pool.query(
-        `SELECT id, trip_id AS tripId, expense_type AS expenseType, amount, notes, created_at AS createdAt
-         FROM trip_expenses WHERE trip_id = ? ORDER BY created_at ASC`,
+      const [expenseRows] = await pool.query(
+        `SELECT e.id, e.trip_id AS tripId, e.expense_type AS expenseType, e.amount, e.notes,
+                e.paid_by AS paidBy, u.full_name AS paidByName, u.avatar_url AS paidByAvatarUrl,
+                e.created_at AS createdAt, e.updated_at AS updatedAt
+         FROM trip_expenses e
+         INNER JOIN users u ON u.id = e.paid_by
+         WHERE e.trip_id = ?
+         ORDER BY e.created_at DESC`,
         [tripId]
       );
-      return rows.map((row) => ({ ...row, amount: Number(row.amount) }));
+      if (expenseRows.length === 0) return [];
+      const expenseIds = expenseRows.map((r) => r.id);
+      const [shareRows] = await pool.query(
+        `SELECT s.expense_id AS expenseId, s.user_id AS userId, u.full_name AS userName, u.avatar_url AS userAvatarUrl,
+                s.share_amount AS shareAmount, s.status
+         FROM expense_shares s
+         INNER JOIN users u ON u.id = s.user_id
+         WHERE s.expense_id IN (?)`,
+        [expenseIds]
+      );
+      const sharesByExpense = new Map();
+      for (const row of shareRows) {
+        const list = sharesByExpense.get(row.expenseId) || [];
+        list.push({ userId: row.userId, userName: row.userName, userAvatarUrl: row.userAvatarUrl, amount: Number(row.shareAmount), status: row.status });
+        sharesByExpense.set(row.expenseId, list);
+      }
+      return expenseRows.map((row) => ({
+        id: row.id, tripId: row.tripId, expenseType: row.expenseType, amount: Number(row.amount), notes: row.notes,
+        paidBy: row.paidBy, paidByName: row.paidByName, paidByAvatarUrl: row.paidByAvatarUrl,
+        createdAt: row.createdAt, updatedAt: row.updatedAt,
+        shares: sharesByExpense.get(row.id) || []
+      }));
+    },
+
+    async getExpenseById(expenseId) {
+      const [rows] = await pool.query(
+        `SELECT id, trip_id AS tripId, expense_type AS expenseType, amount, notes, paid_by AS paidBy
+         FROM trip_expenses WHERE id = ? LIMIT 1`,
+        [expenseId]
+      );
+      return rows[0] ? { ...rows[0], amount: Number(rows[0].amount) } : null;
+    },
+
+    async getTripExpensesByIds(expenseIds) {
+      if (!expenseIds.length) return [];
+      const [expenseRows] = await pool.query(
+        `SELECT e.id, e.trip_id AS tripId, e.expense_type AS expenseType, e.amount, e.notes,
+                e.paid_by AS paidBy, u.full_name AS paidByName, u.avatar_url AS paidByAvatarUrl,
+                e.created_at AS createdAt, e.updated_at AS updatedAt
+         FROM trip_expenses e
+         INNER JOIN users u ON u.id = e.paid_by
+         WHERE e.id IN (?)`,
+        [expenseIds]
+      );
+      if (expenseRows.length === 0) return [];
+      const [shareRows] = await pool.query(
+        `SELECT s.expense_id AS expenseId, s.user_id AS userId, u.full_name AS userName, u.avatar_url AS userAvatarUrl,
+                s.share_amount AS shareAmount, s.status
+         FROM expense_shares s
+         INNER JOIN users u ON u.id = s.user_id
+         WHERE s.expense_id IN (?)`,
+        [expenseIds]
+      );
+      const sharesByExpense = new Map();
+      for (const row of shareRows) {
+        const list = sharesByExpense.get(row.expenseId) || [];
+        list.push({ userId: row.userId, userName: row.userName, userAvatarUrl: row.userAvatarUrl, amount: Number(row.shareAmount), status: row.status });
+        sharesByExpense.set(row.expenseId, list);
+      }
+      return expenseRows.map((row) => ({
+        id: row.id, tripId: row.tripId, expenseType: row.expenseType, amount: Number(row.amount), notes: row.notes,
+        paidBy: row.paidBy, paidByName: row.paidByName, paidByAvatarUrl: row.paidByAvatarUrl,
+        createdAt: row.createdAt, updatedAt: row.updatedAt,
+        shares: sharesByExpense.get(row.id) || []
+      }));
     },
 
     async addExpense(tripId, payload) {
       const [result] = await pool.query(
-        `INSERT INTO trip_expenses (trip_id, expense_type, amount, notes) VALUES (?, ?, ?, ?)`,
-        [tripId, payload.expenseType, payload.amount, payload.notes || '']
+        `INSERT INTO trip_expenses (trip_id, expense_type, amount, notes, paid_by) VALUES (?, ?, ?, ?, ?)`,
+        [tripId, payload.expenseType, payload.amount, payload.notes || '', payload.paidBy]
       );
-      const [rows] = await pool.query(
-        `SELECT id, trip_id AS tripId, expense_type AS expenseType, amount, notes, created_at AS createdAt
-         FROM trip_expenses WHERE id = ? LIMIT 1`,
-        [result.insertId]
+      const expenseId = result.insertId;
+      if (payload.shares?.length) {
+        const values = payload.shares.map((s) => [expenseId, s.userId, s.amount, s.userId === payload.paidBy ? 'self' : 'pending']);
+        await pool.query(`INSERT INTO expense_shares (expense_id, user_id, share_amount, status) VALUES ?`, [values]);
+      }
+      return (await this.getTripExpensesByIds([expenseId]))[0] || null;
+    },
+
+    async updateExpense(expenseId, payload) {
+      await pool.query(
+        `UPDATE trip_expenses SET expense_type = ?, amount = ?, notes = ?, paid_by = ? WHERE id = ?`,
+        [payload.expenseType, payload.amount, payload.notes || '', payload.paidBy, expenseId]
       );
-      return rows[0] ? { ...rows[0], amount: Number(rows[0].amount) } : null;
+      await pool.query(`DELETE FROM expense_shares WHERE expense_id = ?`, [expenseId]);
+      if (payload.shares?.length) {
+        const values = payload.shares.map((s) => [expenseId, s.userId, s.amount, s.userId === payload.paidBy ? 'self' : 'pending']);
+        await pool.query(`INSERT INTO expense_shares (expense_id, user_id, share_amount, status) VALUES ?`, [values]);
+      }
+      return (await this.getTripExpensesByIds([expenseId]))[0] || null;
+    },
+
+    async deleteExpense(expenseId) {
+      await pool.query(`DELETE FROM trip_expenses WHERE id = ?`, [expenseId]);
+    },
+
+    async markSharePaid(expenseId, userId) {
+      await pool.query(
+        `UPDATE expense_shares SET status = 'pending_confirmation' WHERE expense_id = ? AND user_id = ? AND status = 'pending'`,
+        [expenseId, userId]
+      );
+      return (await this.getTripExpensesByIds([expenseId]))[0] || null;
+    },
+
+    async confirmShareReceived(expenseId, userId) {
+      await pool.query(
+        `UPDATE expense_shares SET status = 'settled' WHERE expense_id = ? AND user_id = ? AND status = 'pending_confirmation'`,
+        [expenseId, userId]
+      );
+      return (await this.getTripExpensesByIds([expenseId]))[0] || null;
+    },
+
+    async disputeShare(expenseId, userId) {
+      await pool.query(
+        `UPDATE expense_shares SET status = 'disputed' WHERE expense_id = ? AND user_id = ? AND status IN ('pending', 'pending_confirmation')`,
+        [expenseId, userId]
+      );
+      return (await this.getTripExpensesByIds([expenseId]))[0] || null;
     },
 
     async getTripMessages(tripId) {

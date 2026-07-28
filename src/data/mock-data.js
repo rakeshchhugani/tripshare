@@ -97,9 +97,15 @@ const requests = [
 ];
 
 const expenses = [
-  { id: 2001, tripId: 101, expenseType: 'Fuel', amount: 3200, notes: 'Full tank Delhi to Rishikesh return', createdAt: '2026-05-08T06:00:00Z' },
-  { id: 2002, tripId: 101, expenseType: 'Tolls', amount: 380, notes: 'NH58 toll plazas both ways', createdAt: '2026-05-08T06:30:00Z' },
-  { id: 2003, tripId: 101, expenseType: 'Food', amount: 640, notes: 'Breakfast stop near Meerut', createdAt: '2026-05-08T08:15:00Z' }
+  { id: 2001, tripId: 101, expenseType: 'Fuel', amount: 3200, notes: 'Full tank Delhi to Rishikesh return', paidBy: 1, createdAt: '2026-05-08T06:00:00Z', shares: [
+    { userId: 1, amount: 1067, status: 'self' }, { userId: 4, amount: 1067, status: 'pending' }, { userId: 3, amount: 1066, status: 'settled' }
+  ] },
+  { id: 2002, tripId: 101, expenseType: 'Tolls', amount: 380, notes: 'NH58 toll plazas both ways', paidBy: 1, createdAt: '2026-05-08T06:30:00Z', shares: [
+    { userId: 1, amount: 127, status: 'self' }, { userId: 4, amount: 127, status: 'pending' }, { userId: 3, amount: 126, status: 'pending' }
+  ] },
+  { id: 2003, tripId: 101, expenseType: 'Food', amount: 640, notes: 'Breakfast stop near Meerut', paidBy: 4, createdAt: '2026-05-08T08:15:00Z', shares: [
+    { userId: 4, amount: 213, status: 'self' }, { userId: 1, amount: 213, status: 'pending_confirmation' }, { userId: 3, amount: 214, status: 'pending' }
+  ] }
 ];
 
 const messages = [

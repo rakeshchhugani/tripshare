@@ -51,6 +51,17 @@ async function pushToUsers(service, userIds, title, body, data = {}) {
   }
 }
 
+function computeEqualShares(amount, participantIds) {
+  const amountPaise = Math.round(amount * 100);
+  const n = participantIds.length;
+  const basePaise = Math.floor(amountPaise / n);
+  const remainderPaise = amountPaise - basePaise * n;
+  return participantIds.map((userId, idx) => ({
+    userId,
+    amount: (basePaise + (idx < remainderPaise ? 1 : 0)) / 100
+  }));
+}
+
 function getBearerToken(req) {
   const header = req.headers.authorization || '';
   return header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -65,6 +76,16 @@ export function createApiRouter(service, sessions) {
   const conversationSseClients = new Map();
   // SSE registry: userId (string) → Set of active response objects, for the live notification bell
   const notificationSseClients = new Map();
+  // SSE registry: tripId (string) → Set of active response objects, for live expense/balance updates
+  const expenseSseClients = new Map();
+
+  function broadcastExpenseUpdate(tripId) {
+    const clients = expenseSseClients.get(String(tripId));
+    if (clients?.size) {
+      const payload = `data: ${JSON.stringify({ type: 'expenses_changed' })}\n\n`;
+      clients.forEach((client) => client.write(payload));
+    }
+  }
 
   async function notifyUser(userId, type, title, body, tripId = null, conversationId = null) {
     const id = await service.createNotification(userId, type, title, body, tripId, conversationId);
@@ -289,9 +310,42 @@ export function createApiRouter(service, sessions) {
     }
   });
 
-  router.get('/trips/:tripId/expenses', async (req, res, next) => {
+  router.get('/trips/:tripId/expenses', requireAuth, async (req, res, next) => {
     try {
+      if (!(await isTripParticipant(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
       res.json(await service.getTripExpenses(req.params.tripId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/expenses/stream', async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      const session = await sessions.resolve(req.query.token);
+      if (!session || !(await isTripParticipant(tripId, session.userId))) {
+        res.status(403).end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no'
+      });
+      res.flushHeaders();
+
+      if (!expenseSseClients.has(tripId)) expenseSseClients.set(tripId, new Set());
+      expenseSseClients.get(tripId).add(res);
+
+      const heartbeat = setInterval(() => res.write(':heartbeat\n\n'), 25000);
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        expenseSseClients.get(tripId)?.delete(res);
+      });
     } catch (error) {
       next(error);
     }
@@ -466,24 +520,168 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  function validateExpensePayload(req, participantIds) {
+    const amount = Number(req.body.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
+      return { error: 'Amount must be a positive number up to ₹1,00,000.' };
+    }
+    const expenseType = String(req.body.expenseType || '');
+    if (!EXPENSE_TYPES.includes(expenseType)) {
+      return { error: 'A valid expense type is required.' };
+    }
+    const notes = String(req.body.notes || '').slice(0, 255);
+    const paidBy = Number(req.body.paidBy);
+    if (!Number.isFinite(paidBy) || !participantIds.includes(paidBy)) {
+      return { error: 'Payer must be a participant on this trip.' };
+    }
+    const splitWith = Array.isArray(req.body.splitWith) ? [...new Set(req.body.splitWith.map(Number))] : [];
+    if (splitWith.length === 0 || splitWith.some((id) => !participantIds.includes(id))) {
+      return { error: 'Split must include at least one trip participant.' };
+    }
+    return { amount, expenseType, notes, paidBy, splitWith };
+  }
+
   router.post('/trips/:tripId/expenses', requireAuth, async (req, res, next) => {
     try {
+      const participantIds = (await service.getTripParticipantUserIds(req.params.tripId)).map(Number);
+      if (!participantIds.includes(Number(req.auth.userId))) {
+        res.status(403).json({ message: 'Only trip participants can add expenses.' });
+        return;
+      }
+      const parsed = validateExpensePayload(req, participantIds);
+      if (parsed.error) {
+        res.status(400).json({ message: parsed.error });
+        return;
+      }
+      const shares = computeEqualShares(parsed.amount, parsed.splitWith);
+      const expense = await service.addExpense(req.params.tripId, {
+        expenseType: parsed.expenseType, amount: parsed.amount, notes: parsed.notes, paidBy: parsed.paidBy, shares
+      });
+      res.status(201).json(expense);
+      broadcastExpenseUpdate(req.params.tripId);
+
+      const others = participantIds.filter((id) => id !== parsed.paidBy);
+      if (others.length) {
+        service.getTripById(req.params.tripId).then((trip) => {
+          const tripTitle = trip?.title ?? 'a trip';
+          const perHead = shares.find((s) => s.userId === others[0])?.amount;
+          pushToUsers(service, others, `New expense on "${tripTitle}"`, `${expense.paidByName} added ₹${parsed.amount} for ${parsed.expenseType}${perHead ? ` — your share is ₹${perHead}` : ''}`, { tripId: req.params.tripId, page: 'expenses' })
+            .catch((err) => console.error('[push] expense add notify failed:', err?.message ?? err));
+          others.forEach((uid) => notifyUser(uid, 'expense_added', 'New expense added', `${expense.paidByName} added ₹${parsed.amount} for ${parsed.expenseType} on "${tripTitle}"`, parseInt(req.params.tripId)).catch(() => {}));
+        }).catch(() => {});
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  async function getModifiableExpense(tripId, expenseId, userId) {
+    const expense = await service.getExpenseById(expenseId);
+    if (!expense || Number(expense.tripId) !== Number(tripId)) return { error: 404 };
+    const trip = await service.getTripById(tripId);
+    const isHost = trip && Number(trip.host.id) === Number(userId);
+    if (Number(expense.paidBy) !== Number(userId) && !isHost) return { error: 403 };
+    return { expense, isHost };
+  }
+
+  router.put('/trips/:tripId/expenses/:expenseId', requireAuth, async (req, res, next) => {
+    try {
+      const { error, expense } = await getModifiableExpense(req.params.tripId, req.params.expenseId, req.auth.userId);
+      if (error === 404) { res.status(404).json({ message: 'Expense not found.' }); return; }
+      if (error === 403) { res.status(403).json({ message: 'Only the person who logged this expense, or the host, can edit it.' }); return; }
+      const participantIds = (await service.getTripParticipantUserIds(req.params.tripId)).map(Number);
+      const parsed = validateExpensePayload(req, participantIds);
+      if (parsed.error) {
+        res.status(400).json({ message: parsed.error });
+        return;
+      }
+      const shares = computeEqualShares(parsed.amount, parsed.splitWith);
+      const updated = await service.updateExpense(req.params.expenseId, {
+        expenseType: parsed.expenseType, amount: parsed.amount, notes: parsed.notes, paidBy: parsed.paidBy, shares
+      });
+      res.json(updated);
+      broadcastExpenseUpdate(req.params.tripId);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.delete('/trips/:tripId/expenses/:expenseId', requireAuth, async (req, res, next) => {
+    try {
+      const { error } = await getModifiableExpense(req.params.tripId, req.params.expenseId, req.auth.userId);
+      if (error === 404) { res.status(404).json({ message: 'Expense not found.' }); return; }
+      if (error === 403) { res.status(403).json({ message: 'Only the person who logged this expense, or the host, can delete it.' }); return; }
+      await service.deleteExpense(req.params.expenseId);
+      res.status(204).end();
+      broadcastExpenseUpdate(req.params.tripId);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/expenses/:expenseId/pay', requireAuth, async (req, res, next) => {
+    try {
+      if (!(await isTripParticipant(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
+      const updated = await service.markSharePaid(req.params.expenseId, req.auth.userId);
+      res.json(updated);
+      broadcastExpenseUpdate(req.params.tripId);
+      if (updated) {
+        notifyUser(updated.paidBy, 'expense_share_paid', 'Payment marked as sent', `${updated.shares.find(s => Number(s.userId) === Number(req.auth.userId))?.userName ?? 'A traveler'} marked their ₹${updated.shares.find(s => Number(s.userId) === Number(req.auth.userId))?.amount} share as paid for "${updated.notes || updated.expenseType}" — confirm once received.`, parseInt(req.params.tripId)).catch(() => {});
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/expenses/:expenseId/confirm', requireAuth, async (req, res, next) => {
+    try {
+      const expense = await service.getExpenseById(req.params.expenseId);
+      if (!expense || Number(expense.paidBy) !== Number(req.auth.userId)) {
+        res.status(403).json({ message: 'Only the person who paid can confirm receipt.' });
+        return;
+      }
+      const debtorUserId = Number(req.body.debtorUserId);
+      const updated = await service.confirmShareReceived(req.params.expenseId, debtorUserId);
+      res.json(updated);
+      broadcastExpenseUpdate(req.params.tripId);
+      notifyUser(debtorUserId, 'expense_share_settled', 'Payment confirmed', `Your payment for "${updated?.notes || updated?.expenseType}" has been confirmed as received.`, parseInt(req.params.tripId)).catch(() => {});
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/expenses/:expenseId/dispute', requireAuth, async (req, res, next) => {
+    try {
+      if (!(await isTripParticipant(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
+      const updated = await service.disputeShare(req.params.expenseId, req.auth.userId);
+      res.json(updated);
+      broadcastExpenseUpdate(req.params.tripId);
+      if (updated) {
+        const myShare = updated.shares.find((s) => Number(s.userId) === Number(req.auth.userId));
+        notifyUser(updated.paidBy, 'expense_share_disputed', 'Expense share disputed', `${myShare?.userName ?? 'A traveler'} flagged their ₹${myShare?.amount ?? ''} share on "${updated.notes || updated.expenseType}" for review.`, parseInt(req.params.tripId)).catch(() => {});
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/remind/:userId', requireAuth, async (req, res, next) => {
+    try {
       if (!(await getTripIfHost(req.params.tripId, req.auth.userId))) {
-        res.status(403).json({ message: 'Only the host can add expenses to this trip.' });
+        res.status(403).json({ message: 'Only the host can send reminders.' });
         return;
       }
-      const amount = Number(req.body.amount);
-      if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
-        res.status(400).json({ message: 'Amount must be a positive number up to ₹10,00,000.' });
-        return;
-      }
-      const expenseType = String(req.body.expenseType || '');
-      if (!EXPENSE_TYPES.includes(expenseType)) {
-        res.status(400).json({ message: 'A valid expense type is required.' });
-        return;
-      }
-      const notes = String(req.body.notes || '').slice(0, 255);
-      res.status(201).json(await service.addExpense(req.params.tripId, { expenseType, amount, notes }));
+      const trip = await service.getTripById(req.params.tripId);
+      notifyUser(req.params.userId, 'expense_reminder', 'Payment reminder', `${trip?.host?.name ?? 'The host'} reminded you about a pending balance on "${trip?.title ?? 'a trip'}".`, parseInt(req.params.tripId)).catch(() => {});
+      pushToUsers(service, [req.params.userId], 'Payment reminder', `You have a pending balance on "${trip?.title ?? 'a trip'}"`, { tripId: req.params.tripId, page: 'expenses' })
+        .catch((err) => console.error('[push] expense reminder failed:', err?.message ?? err));
+      res.status(204).end();
     } catch (error) {
       next(error);
     }

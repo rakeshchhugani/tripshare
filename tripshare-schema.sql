@@ -88,8 +88,23 @@ CREATE TABLE IF NOT EXISTS trip_expenses (
   expense_type VARCHAR(80) NOT NULL,
   amount DECIMAL(10,2) NOT NULL,
   notes VARCHAR(255),
+  paid_by BIGINT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT fk_expenses_trip FOREIGN KEY (trip_id) REFERENCES trips(id)
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_expenses_trip FOREIGN KEY (trip_id) REFERENCES trips(id),
+  CONSTRAINT fk_expenses_payer FOREIGN KEY (paid_by) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS expense_shares (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  expense_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  share_amount DECIMAL(10,2) NOT NULL,
+  status ENUM('self', 'pending', 'pending_confirmation', 'settled', 'disputed') NOT NULL DEFAULT 'pending',
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_shares_expense FOREIGN KEY (expense_id) REFERENCES trip_expenses(id) ON DELETE CASCADE,
+  CONSTRAINT fk_shares_user FOREIGN KEY (user_id) REFERENCES users(id),
+  UNIQUE KEY uq_expense_user (expense_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS reviews (

@@ -237,8 +237,29 @@ export const mockRepository = {
     return sanitizeUser(user);
   },
 
+  hydrateExpense(expense) {
+    const payer = store.users.find((u) => u.id === Number(expense.paidBy));
+    return {
+      ...expense,
+      paidByName: payer?.name ?? 'Unknown',
+      paidByAvatarUrl: payer?.avatarUrl ?? null,
+      shares: (expense.shares || []).map((s) => {
+        const user = store.users.find((u) => u.id === Number(s.userId));
+        return { ...s, userName: user?.name ?? 'Unknown', userAvatarUrl: user?.avatarUrl ?? null };
+      })
+    };
+  },
+
   async getTripExpenses(tripId) {
-    return store.expenses.filter((expense) => expense.tripId === Number(tripId));
+    return store.expenses
+      .filter((expense) => expense.tripId === Number(tripId))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .map((e) => this.hydrateExpense(e));
+  },
+
+  async getExpenseById(expenseId) {
+    const expense = store.expenses.find((e) => e.id === Number(expenseId));
+    return expense ? { ...expense } : null;
   },
 
   async addExpense(tripId, payload) {
@@ -248,10 +269,55 @@ export const mockRepository = {
       expenseType: payload.expenseType,
       amount: Number(payload.amount),
       notes: payload.notes || '',
-      createdAt: new Date().toISOString()
+      paidBy: Number(payload.paidBy),
+      createdAt: new Date().toISOString(),
+      shares: (payload.shares || []).map((s) => ({
+        userId: Number(s.userId), amount: Number(s.amount),
+        status: Number(s.userId) === Number(payload.paidBy) ? 'self' : 'pending'
+      }))
     };
     store.expenses.push(expense);
-    return expense;
+    return this.hydrateExpense(expense);
+  },
+
+  async updateExpense(expenseId, payload) {
+    const expense = store.expenses.find((e) => e.id === Number(expenseId));
+    if (!expense) return null;
+    expense.expenseType = payload.expenseType;
+    expense.amount = Number(payload.amount);
+    expense.notes = payload.notes || '';
+    expense.paidBy = Number(payload.paidBy);
+    expense.shares = (payload.shares || []).map((s) => ({
+      userId: Number(s.userId), amount: Number(s.amount),
+      status: Number(s.userId) === Number(payload.paidBy) ? 'self' : 'pending'
+    }));
+    return this.hydrateExpense(expense);
+  },
+
+  async deleteExpense(expenseId) {
+    const idx = store.expenses.findIndex((e) => e.id === Number(expenseId));
+    if (idx !== -1) store.expenses.splice(idx, 1);
+  },
+
+  async markSharePaid(expenseId, userId) {
+    const expense = store.expenses.find((e) => e.id === Number(expenseId));
+    const share = expense?.shares.find((s) => s.userId === Number(userId) && s.status === 'pending');
+    if (share) share.status = 'pending_confirmation';
+    return expense ? this.hydrateExpense(expense) : null;
+  },
+
+  async confirmShareReceived(expenseId, userId) {
+    const expense = store.expenses.find((e) => e.id === Number(expenseId));
+    const share = expense?.shares.find((s) => s.userId === Number(userId) && s.status === 'pending_confirmation');
+    if (share) share.status = 'settled';
+    return expense ? this.hydrateExpense(expense) : null;
+  },
+
+  async disputeShare(expenseId, userId) {
+    const expense = store.expenses.find((e) => e.id === Number(expenseId));
+    const share = expense?.shares.find((s) => s.userId === Number(userId) && ['pending', 'pending_confirmation'].includes(s.status));
+    if (share) share.status = 'disputed';
+    return expense ? this.hydrateExpense(expense) : null;
   },
 
   async getTripMessages(tripId) {

@@ -30,7 +30,7 @@ function isValidDateStr(value) {
 }
 
 const SEATS_MAX = 20;
-const PRICE_MAX = 500000;
+const PRICE_MAX = 100000;
 const EXPENSE_TYPES = ['Fuel', 'Tolls', 'Food', 'Stay', 'Other'];
 
 function validateTripPayload(payload, { partial = false } = {}) {
