@@ -333,6 +333,16 @@ export function createMysqlRepository(config) {
       }));
     },
 
+    async getUserRequestStatusMap(userId) {
+      const [rows] = await pool.query(
+        `SELECT trip_id AS tripId, status FROM trip_requests WHERE traveler_user_id = ?`,
+        [userId]
+      );
+      const map = {};
+      for (const row of rows) map[row.tripId] = row.status;
+      return map;
+    },
+
     async getFeaturedTrips() {
       const [rows] = await pool.query(
         `SELECT

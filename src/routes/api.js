@@ -168,7 +168,9 @@ export function createApiRouter(service, sessions) {
       const trips = await service.getTrips();
       if (!req.auth) { res.json(trips); return; }
       const blockedIds = new Set((await service.getBlockPairIds(req.auth.userId)).map(Number));
-      res.json(blockedIds.size ? trips.filter((t) => !blockedIds.has(Number(t.hostId))) : trips);
+      const visible = blockedIds.size ? trips.filter((t) => !blockedIds.has(Number(t.hostId))) : trips;
+      const myRequestStatusByTrip = await service.getUserRequestStatusMap(req.auth.userId);
+      res.json(visible.map((t) => ({ ...t, myRequestStatus: myRequestStatusByTrip[t.id] ?? null })));
     } catch (error) {
       next(error);
     }

@@ -22,6 +22,10 @@ export function createTripshareService(repository) {
       return repository.getTrips();
     },
 
+    getUserRequestStatusMap(userId) {
+      return repository.getUserRequestStatusMap(userId);
+    },
+
     getTripById(id) {
       return repository.getTripById(id);
     },

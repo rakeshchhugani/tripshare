@@ -49,6 +49,14 @@ export const mockRepository = {
     return store.trips.map((trip) => enrichTrip(trip));
   },
 
+  async getUserRequestStatusMap(userId) {
+    const map = {};
+    for (const r of store.requests) {
+      if (r.travelerId === Number(userId)) map[r.tripId] = r.status;
+    }
+    return map;
+  },
+
   async getFeaturedTrips() {
     return store.trips.slice(0, 3).map((trip) => enrichTrip(trip));
   },
