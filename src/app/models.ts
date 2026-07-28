@@ -88,6 +88,8 @@ export interface Trip {
   itinerary?: any[];
   requests?: JoinRequest[];
   messages?: ChatMessage[];
+  /** Current logged-in user's join-request status on this trip, from the /trips list endpoint only. */
+  myRequestStatus?: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'removed' | null;
   customImageUrl?: string | null;
   pendingImageUrl?: string | null;
   outcome?: string | null;

@@ -220,6 +220,10 @@ const STATUS_FILTERS = [
             <div class="tc-img" [style.backgroundImage]="'url(' + tripImage(t) + ')'">
               <div class="tc-img-ov"></div>
               <span class="tc-badge" [ngClass]="tripDisplayBadge(t).cls">{{ tripDisplayBadge(t).label }}</span>
+              <span class="tc-co-badge" *ngIf="coTravelerBadge(t) as cb">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                {{ cb }}
+              </span>
               <button class="tc-heart" [class.tc-heart-saved]="savedIds().has(t.id)" [class.heart-pop]="animatingIds().has(t.id)" (click)="toggleSave(t.id, $event)">
                 <svg width="13" height="13" viewBox="0 0 24 24" [attr.fill]="savedIds().has(t.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
@@ -265,7 +269,7 @@ const STATUS_FILTERS = [
               <div class="tc-host-blk">
                 <span class="tc-hav" [style.background]="avatarColor(t.host.name)">{{ t.host.name[0] }}</span>
                 <span class="tc-hname">{{ t.host.name.split(' ')[0] }}</span>
-                <button class="tc-join" (click)="joinTrip(t, $event)">Join &rarr;</button>
+                <button class="tc-join" (click)="joinTrip(t, $event)">{{ coTravelerBadge(t) ? 'View' : 'Join' }} &rarr;</button>
               </div>
             </div>
           </a>
@@ -545,6 +549,12 @@ const STATUS_FILTERS = [
     }
     .tc-img-ov { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.04) 60%, rgba(0,0,0,.28) 100%); }
     .tc-badge { position: absolute; bottom: 10px; left: 10px; z-index: 2; }
+    .tc-co-badge {
+      position: absolute; bottom: 10px; right: 10px; z-index: 2;
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: .67rem; font-weight: 800; padding: 3px 9px; border-radius: 50px;
+      background: rgba(22,163,74,.92); color: #fff; backdrop-filter: blur(4px);
+    }
     @keyframes heart-pop {
       0%   { transform: scale(1); }
       35%  { transform: scale(1.55); }
@@ -608,6 +618,7 @@ const STATUS_FILTERS = [
     }
     .trips-grid.list-mode .tc-vibe-chip { display: none; }
     .trips-grid.list-mode .tc-badge { font-size: .6rem; padding: 2px 6px; bottom: 6px; left: 6px; }
+    .trips-grid.list-mode .tc-co-badge { font-size: .6rem; padding: 2px 6px; bottom: 6px; right: 6px; }
     .trips-grid.list-mode .tc-heart { width: 24px; height: 24px; top: 6px; right: 6px; }
     .trips-grid.list-mode .tc-body { padding: 10px 12px 8px; gap: 2px; justify-content: center; flex: 1; min-width: 0; }
     .trips-grid.list-mode .tc-title { font-size: .84rem; -webkit-line-clamp: 1; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -990,6 +1001,14 @@ export class DiscoverPageComponent {
     });
     if (kind === 'open' || kind === 'sold_out') return this.seatBadge(trip);
     return { label: tripStatusLabel(kind), cls: this.lifecycleBadgeClass(kind) };
+  }
+
+  coTravelerBadge(trip: Trip): string | null {
+    const userId = this.auth.user()?.id;
+    if (userId == null) return null;
+    if (Number(trip.hostId) === Number(userId)) return 'Hosting';
+    if (trip.myRequestStatus === 'approved') return 'Going';
+    return null;
   }
 
   private lifecycleBadgeClass(kind: string): string {

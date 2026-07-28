@@ -568,6 +568,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
             <!-- Price + Seats -->
             <div class="bk-head">
+              <div class="bk-co-status" *ngIf="currentUserRole() === 'host' || currentUserRole() === 'member'" [class.bk-co-host]="currentUserRole() === 'host'">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                {{ currentUserRole() === 'host' ? "You're hosting this trip" : "You're on this trip" }}
+              </div>
               <div class="bk-price-row" *ngIf="trip()!.status === 'open' || trip()!.status === 'in_progress' || trip()!.status === 'completed'">
                 <span class="bk-big-price">₹{{ effectiveSplitCost() | number:'1.0-0' }}</span>
                 <span class="bk-per-person">/ person</span>
@@ -804,7 +808,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               <div class="bk-sep"></div>
               <div class="bk-chat-row">
                 <div class="bk-chat-info">
-                  <span class="bk-chat-label">Already joined?</span>
+                  <span class="bk-chat-label">Trip chat</span>
                   <strong class="bk-chat-title">Open Group Chat</strong>
                 </div>
                 <a class="bk-chat-btn" [routerLink]="['/trips', trip()!.id, 'chat']" aria-label="Open group chat">
@@ -1396,6 +1400,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     /* ── Booking card ── */
     .booking-card { padding:0 !important; overflow:hidden; }
     .bk-head { padding:16px 16px 14px; }
+    .bk-co-status { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:#16a34a; background:#e8faf4; border:1px solid #a7f3d0; border-radius:999px; padding:5px 12px; margin-bottom:12px; }
+    .bk-co-host { color:#1269f3; background:#eef4ff; border-color:#c7d9ff; }
     .bk-price-row { display:flex; align-items:baseline; gap:5px; margin-bottom:6px; }
     .bk-big-price { font-size:26px; font-weight:900; color:var(--ink); line-height:1; font-family:var(--font-display); letter-spacing:-.02em; }
     .bk-per-person { font-size:12px; color:var(--body); font-weight:500; }
