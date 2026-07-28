@@ -119,6 +119,9 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                     <span class="hi-chip">{{ trip()!.travelMode }}</span>
                     <span class="hi-chip" *ngIf="trip()!.vibe">{{ trip()!.vibe }}</span>
                     <span class="hi-chip" *ngIf="trip()!.category">{{ categoryLabel(trip()!.category!) }}</span>
+                    <span class="hi-chip hi-chip-gender" [class.hi-chip-women]="trip()!.genderPreference === 'women_only'" [class.hi-chip-men]="trip()!.genderPreference === 'men_only'" *ngIf="trip()!.genderPreference === 'women_only' || trip()!.genderPreference === 'men_only'">
+                      {{ trip()!.genderPreference === 'women_only' ? '♀ Women only' : '♂ Men only' }}
+                    </span>
                   </div>
                 </div>
                 <div class="hero-top-right">
@@ -1089,6 +1092,9 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hero-top-right { position:relative; display:flex; align-items:center; gap:8px; flex-shrink:0; }
     .hero-top-chips { display:flex; gap:7px; flex-wrap:wrap; }
     .hi-chip { padding:5px 13px; border-radius:999px; font-size:12px; font-weight:700; background:rgba(255,255,255,.25); border:1px solid rgba(255,255,255,.45); color:#fff; backdrop-filter:blur(8px); white-space:nowrap; text-shadow:0 1px 4px rgba(0,0,0,.3); }
+    .hi-chip-gender { font-weight:800; }
+    .hi-chip-women { background:rgba(219,39,119,.85); border-color:rgba(255,255,255,.55); }
+    .hi-chip-men { background:rgba(29,78,216,.85); border-color:rgba(255,255,255,.55); }
     .back-btn { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; flex-shrink:0; border:none; border-radius:50%; background:rgba(0,0,0,.38); backdrop-filter:blur(8px); color:#fff; cursor:pointer; transition:background .15s; }
     .back-btn:hover { background:rgba(0,0,0,.6); }
     @keyframes heart-pop { 0% { transform:scale(1); } 35% { transform:scale(1.55); } 65% { transform:scale(0.82); } 100% { transform:scale(1); } }

@@ -228,6 +228,7 @@ const STATUS_FILTERS = [
                 <svg width="13" height="13" viewBox="0 0 24 24" [attr.fill]="savedIds().has(t.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
               <div class="tc-vibe-chip">{{ t.vibe }}</div>
+              <div class="tc-gender-chip" *ngIf="genderChip(t) as gc" [ngClass]="gc.cls">{{ gc.label }}</div>
               <div class="tc-fill-track" *ngIf="fillPct(t) > 0">
                 <div class="tc-fill-bar"
                      [style.width.%]="fillPct(t)"
@@ -258,7 +259,6 @@ const STATUS_FILTERS = [
               </p>
               <div class="tc-tags">
                 <span class="tc-tag">{{ t.travelMode }}</span>
-                <span class="tc-tag tc-tag-g" *ngIf="t.genderPreference === 'women_only'">Women only</span>
               </div>
             </div>
             <div class="tc-foot">
@@ -577,6 +577,13 @@ const STATUS_FILTERS = [
       font-size: .67rem; font-weight: 700; padding: 3px 8px; border-radius: 50px;
       background: rgba(255,255,255,.88); color: #1269f3; backdrop-filter: blur(4px);
     }
+    .tc-gender-chip {
+      position: absolute; top: 38px; left: 10px; z-index: 2;
+      font-size: .67rem; font-weight: 800; padding: 3px 9px; border-radius: 50px;
+      backdrop-filter: blur(4px); box-shadow: 0 1px 4px rgba(0,0,0,.12);
+    }
+    .gc-women { background: rgba(219,39,119,.92); color: #fff; }
+    .gc-men { background: rgba(29,78,216,.92); color: #fff; }
 
     .tc-body { padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
     .tc-r1 { display: flex; align-items: flex-start; gap: 6px; }
@@ -585,7 +592,6 @@ const STATUS_FILTERS = [
     .tc-meta { font-size: .76rem; color: #666; margin: 0; display: flex; align-items: center; gap: 5px; }
     .tc-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
     .tc-tag { font-size: .7rem; font-weight: 600; padding: 2px 8px; border-radius: 50px; background: #f0f4ff; color: #1269f3; }
-    .tc-tag-g { background: #fce7f3; color: #be185d; }
     .dur-chip { font-size:10.5px; font-weight:800; padding:1px 7px; border-radius:999px; white-space:nowrap; }
     .dur-duration { background:#f0fdf4; color:#15803d; }
     .dur-day      { background:#eff6ff; color:#1d4ed8; }
@@ -617,6 +623,7 @@ const STATUS_FILTERS = [
       border-radius: 18px 0 0 18px;
     }
     .trips-grid.list-mode .tc-vibe-chip { display: none; }
+    .trips-grid.list-mode .tc-gender-chip { display: none; }
     .trips-grid.list-mode .tc-badge { font-size: .6rem; padding: 2px 6px; bottom: 6px; left: 6px; }
     .trips-grid.list-mode .tc-co-badge { font-size: .6rem; padding: 2px 6px; bottom: 6px; right: 6px; }
     .trips-grid.list-mode .tc-heart { width: 24px; height: 24px; top: 6px; right: 6px; }
@@ -1001,6 +1008,12 @@ export class DiscoverPageComponent {
     });
     if (kind === 'open' || kind === 'sold_out') return this.seatBadge(trip);
     return { label: tripStatusLabel(kind), cls: this.lifecycleBadgeClass(kind) };
+  }
+
+  genderChip(trip: Trip): { label: string; cls: string } | null {
+    if (trip.genderPreference === 'women_only') return { label: '♀ Women only', cls: 'gc-women' };
+    if (trip.genderPreference === 'men_only') return { label: '♂ Men only', cls: 'gc-men' };
+    return null;
   }
 
   coTravelerBadge(trip: Trip): string | null {
