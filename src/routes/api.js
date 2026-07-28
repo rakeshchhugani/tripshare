@@ -843,9 +843,19 @@ export function createApiRouter(service, sessions) {
         res.status(400).json({ message: 'Invalid trip status.' });
         return;
       }
-      if (!(await getTripIfHost(req.params.tripId, req.auth.userId))) {
+      const existingTrip = await getTripIfHost(req.params.tripId, req.auth.userId);
+      if (!existingTrip) {
         res.status(403).json({ message: 'Only the host can change this trip\'s status.' });
         return;
+      }
+      if (status === 'in_progress') {
+        // IST wall-clock correction, matching validateTripPayload's same-day check.
+        const nowIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+        const todayIstStr = nowIst.toISOString().slice(0, 10);
+        if (existingTrip.departureDate > todayIstStr) {
+          res.status(400).json({ message: "This trip can't be started before its scheduled departure date." });
+          return;
+        }
       }
       // Fetch member contacts before updating (after update, approved list may change)
       const cancelContacts = status === 'cancelled'

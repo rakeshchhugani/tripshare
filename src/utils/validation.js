@@ -31,6 +31,7 @@ function isValidDateStr(value) {
 
 const SEATS_MAX = 20;
 const PRICE_MAX = 100000;
+const DEPARTURE_MAX_DAYS_AHEAD = 365;
 const EXPENSE_TYPES = ['Fuel', 'Tolls', 'Food', 'Stay', 'Other'];
 
 function validateTripPayload(payload, { partial = false } = {}) {
@@ -70,6 +71,10 @@ function validateTripPayload(payload, { partial = false } = {}) {
     const todayIstStr = nowIst.toISOString().slice(0, 10);
     if (payload.departureDate < todayIstStr) {
       return 'Departure date cannot be in the past.';
+    }
+    const maxDepartureIstStr = new Date(nowIst.getTime() + DEPARTURE_MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (payload.departureDate > maxDepartureIstStr) {
+      return `Departure date cannot be more than ${DEPARTURE_MAX_DAYS_AHEAD} days out.`;
     }
     if (payload.departureDate === todayIstStr && has('departureTime') && payload.departureTime) {
       const nowIstTimeStr = nowIst.toISOString().slice(11, 16);
