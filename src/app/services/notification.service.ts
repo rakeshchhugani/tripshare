@@ -84,7 +84,7 @@ export class NotificationService {
     this.closeWebSources();
     for (const trip of trips) {
       const tripId = String(trip.id);
-      const es = new EventSource(`${environment.apiUrl}/trips/${tripId}/messages/stream`);
+      const es = new EventSource(`${environment.apiUrl}/trips/${tripId}/messages/stream?token=${this.auth.token()}`);
 
       es.addEventListener('message', (e: MessageEvent) => {
         if (this.router.url === `/trips/${tripId}/chat`) return;
