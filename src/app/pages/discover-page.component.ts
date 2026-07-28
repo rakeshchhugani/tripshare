@@ -49,7 +49,7 @@ function travelPhoto(destination: string, title = '', params = 'w=800&h=500', ca
     return `https://images.unsplash.com/${CAT[category]}?auto=format&fit=crop&${params}&q=80`;
   return `https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&${params}&q=80`;
 }
-const MODES   = ['Car','SUV','Bike','Train','Bus'];
+const MODES   = ['Car','SUV','Bike','Train','Bus','Flight'];
 const GENDERS = [
   { value: 'mix',        label: 'Mixed'      },
   { value: 'women_only', label: 'Women only' },

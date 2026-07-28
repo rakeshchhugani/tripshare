@@ -1,6 +1,6 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { JoinRequest, Trip } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
@@ -29,10 +29,10 @@ type RequestTab = 'pending' | 'approved' | 'rejected';
     </div>
 
     <div class="container tr-section" *ngIf="!loading() && !error() && trip() as t">
-      <a class="back-link" [routerLink]="['/trips', t.id]">
+      <button type="button" class="back-link" (click)="goBack(t.id)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="14" height="14"><polyline points="15 18 9 12 15 6"/></svg>
-        Back to trip
-      </a>
+        Back
+      </button>
 
       <div class="tr-header">
         <img class="tr-img" [src]="tripImg(t)" [alt]="t.title" />
@@ -122,7 +122,7 @@ type RequestTab = 'pending' | 'approved' | 'rejected';
     .empty-box { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 60px 24px; background: #fff; border: 1px solid var(--line); border-radius: 24px; text-align: center; }
     .empty-tab { padding: 32px; text-align: center; color: var(--body); font-size: 14px; }
 
-    .back-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--body); text-decoration: none; margin-bottom: 16px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--body); text-decoration: none; margin-bottom: 16px; background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; }
     .back-link:hover { color: var(--ink); }
 
     .tr-header { display: flex; gap: 16px; align-items: center; margin-bottom: 20px; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
@@ -168,6 +168,8 @@ export class TripRequestsPageComponent {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
 
   private readonly tripId = this.route.snapshot.paramMap.get('id') || '';
 
@@ -200,6 +202,11 @@ export class TripRequestsPageComponent {
         this.loading.set(false);
       }
     });
+  }
+
+  goBack(tripId: number): void {
+    if (window.history.length > 1) this.location.back();
+    else this.router.navigate(['/trips', tripId]);
   }
 
   respond(requestId: number, status: 'approved' | 'rejected'): void {
