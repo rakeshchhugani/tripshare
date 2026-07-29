@@ -1563,7 +1563,7 @@ export class LandingPageComponent {
     this.seo.reset();
     this.seo.setJsonLd({
       '@graph': [
-        { '@type': 'Organization', name: 'CoRoute', url: 'https://coroute.in', logo: 'https://coroute.in/favicon.ico' },
+        { '@type': 'Organization', name: 'CoRoute', url: 'https://coroute.in', logo: 'https://coroute.in/favicon-180.png' },
         {
           '@type': 'WebSite',
           name: 'CoRoute',

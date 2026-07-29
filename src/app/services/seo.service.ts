@@ -32,7 +32,7 @@ export class SeoService {
     this.updateTag('property', 'og:description', description);
     this.updateTag('property', 'og:type', 'website');
     this.updateTag('property', 'og:url', url);
-    this.updateTag('property', 'og:image', opts.image || `${SITE_URL}/favicon.ico`);
+    this.updateTag('property', 'og:image', opts.image || `${SITE_URL}/favicon-180.png`);
     this.updateTag('name', 'twitter:card', 'summary_large_image');
     this.updateTag('name', 'twitter:title', title);
     this.updateTag('name', 'twitter:description', description);
