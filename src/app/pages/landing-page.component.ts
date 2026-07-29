@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { LandingData, LandingReview, TopHost, Trip, JoinRequest } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
+import { SeoService } from '../services/seo.service';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1539635278303-d4002c07eae3?auto=format&fit=crop&w=1400&q=80';
 
@@ -1384,6 +1385,7 @@ function avatarColor(name: string): string {
 export class LandingPageComponent {
   private readonly api    = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly seo    = inject(SeoService);
 
   readonly landing      = signal<LandingData | null>(null);
   readonly heroImg      = HERO_IMAGE;
@@ -1556,6 +1558,7 @@ export class LandingPageComponent {
   }
 
   constructor() {
+    this.seo.reset();
     this.api.getLanding().subscribe(data => this.landing.set(data));
   }
 }

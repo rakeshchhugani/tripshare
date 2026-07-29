@@ -9,6 +9,7 @@ import { Geolocation } from '@capacitor/geolocation';
 import { ArrivalConfirmationStatus, ExpenseShareStatus, ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { RouteMapComponent } from '../components/route-map.component';
+import { SeoService } from '../services/seo.service';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
@@ -1862,6 +1863,7 @@ export class TripDetailPageComponent implements OnDestroy {
   protected readonly auth = inject(AuthService);
   private readonly notif = inject(NotificationService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly seo = inject(SeoService);
   private expenseEventSource: EventSource | null = null;
 
   readonly trip = signal<Trip | null>(null);
@@ -2316,6 +2318,18 @@ export class TripDetailPageComponent implements OnDestroy {
       } else {
         document.body.classList.remove('trip-detail-open');
       }
+    });
+
+    effect(() => {
+      const trip = this.trip();
+      if (!trip) return;
+      const priceLine = trip.estimatedSplit ? ` — ₹${Math.round(trip.estimatedSplit)}/person` : '';
+      this.seo.set({
+        title: `${trip.title}${priceLine}`,
+        description: trip.description || `${trip.origin} to ${trip.destination} — join this shared trip on CoRoute.`,
+        image: this.tripImage(trip),
+        path: `/trips/${trip.id}`
+      });
     });
 
     this.route.paramMap.subscribe((params) => {

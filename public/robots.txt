@@ -1,0 +1,23 @@
+User-agent: *
+Allow: /
+Allow: /discover
+Allow: /trips/
+Allow: /help
+Allow: /users/
+
+Disallow: /trips/*/chat
+Disallow: /trips/*/edit
+Disallow: /trips/*/requests
+Disallow: /my-trips
+Disallow: /me
+Disallow: /messages
+Disallow: /host/create
+Disallow: /host/dashboard
+Disallow: /admin/
+Disallow: /auth
+Disallow: /profile
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://coroute.in/api/sitemap.xml

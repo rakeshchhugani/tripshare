@@ -1,0 +1,55 @@
+import { Injectable, inject } from '@angular/core';
+import { Meta, Title } from '@angular/platform-browser';
+
+const DEFAULT_TITLE = 'CoRoute — Travel together, not alone';
+const DEFAULT_DESCRIPTION = 'Find and join shared road trips, treks, and getaways with verified hosts and travelers across India.';
+const SITE_URL = 'https://coroute.in';
+
+export interface SeoOptions {
+  title?: string;
+  description?: string;
+  image?: string;
+  path?: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class SeoService {
+  private readonly titleService = inject(Title);
+  private readonly meta = inject(Meta);
+
+  set(opts: SeoOptions): void {
+    const title = opts.title ? `${opts.title} | CoRoute` : DEFAULT_TITLE;
+    const description = (opts.description || DEFAULT_DESCRIPTION).slice(0, 300);
+    const url = opts.path ? `${SITE_URL}${opts.path}` : SITE_URL;
+
+    this.titleService.setTitle(title);
+    this.updateTag('name', 'description', description);
+    this.updateTag('property', 'og:title', title);
+    this.updateTag('property', 'og:description', description);
+    this.updateTag('property', 'og:type', 'website');
+    this.updateTag('property', 'og:url', url);
+    this.updateTag('property', 'og:image', opts.image || `${SITE_URL}/favicon.ico`);
+    this.updateTag('name', 'twitter:card', 'summary_large_image');
+    this.updateTag('name', 'twitter:title', title);
+    this.updateTag('name', 'twitter:description', description);
+    this.updateCanonical(url);
+  }
+
+  reset(): void {
+    this.set({});
+  }
+
+  private updateTag(attr: 'name' | 'property', key: string, content: string): void {
+    this.meta.updateTag({ [attr]: key, content });
+  }
+
+  private updateCanonical(url: string): void {
+    let link: HTMLLinkElement | null = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'canonical');
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', url);
+  }
+}

@@ -7,6 +7,7 @@ import { Trip, JoinRequest } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { effectiveTripBadge, tripStatusLabel } from '../utils/trip-status.util';
+import { SeoService } from '../services/seo.service';
 
 const CATEGORIES = [
   { id: 'all',       label: 'All',       icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>` },
@@ -795,6 +796,7 @@ export class DiscoverPageComponent {
   private readonly router    = inject(Router);
   private readonly route     = inject(ActivatedRoute);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly seo       = inject(SeoService);
 
   readonly categories   = CATEGORIES;
   readonly vibes        = VIBES;
@@ -931,6 +933,11 @@ export class DiscoverPageComponent {
   });
 
   constructor() {
+    this.seo.set({
+      title: 'Discover Trips',
+      description: 'Browse open shared trips, road trips, and treks near you — join verified hosts across India on CoRoute.',
+      path: '/discover'
+    });
     this.api.getTrips().subscribe({
       next: trips => this.trips.set(trips),
       error: err  => console.error('[Discover] getTrips error', err)
