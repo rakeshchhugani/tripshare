@@ -1208,7 +1208,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hi-expired { background:rgba(148,163,184,.35); color:#fff; border:1px solid rgba(148,163,184,.55); }
 
     /* ── Page body ── */
-    .page-body { display:grid; grid-template-columns:1fr 300px; gap:24px; align-items:start; padding-top:24px; padding-bottom:60px; }
+    .page-body { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:24px; align-items:start; padding-top:24px; padding-bottom:60px; }
     .col-main, .col-side { min-width:0; }
 
     /* ── Main panel container ── */
@@ -1776,7 +1776,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
     /* ── Responsive: tablet ── */
     @media (max-width:980px) {
-      .page-body { grid-template-columns:1fr; gap:0; }
+      .page-body { grid-template-columns:minmax(0,1fr); gap:0; }
       .stats-strip { grid-template-columns:repeat(2,1fr); }
       .stat-cell:nth-child(2) { border-right:none; }
 
