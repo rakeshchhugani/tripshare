@@ -143,6 +143,11 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               <div class="hero-bottom">
                 <span class="pending-photo-badge" *ngIf="trip()!.pendingImageUrl">📷 New trip photo pending review</span>
                 <h1 class="hero-title">{{ trip()!.title }}</h1>
+                <div class="hero-route-row">
+                  <span>{{ trip()!.origin }}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                  <span>{{ trip()!.destination }}</span>
+                </div>
                 <div class="hero-date-row">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                   <span>{{ trip()!.departureDate | date:'EEE, d MMM' }}<ng-container *ngIf="trip()!.endDate"> – {{ trip()!.endDate | date:'EEE, d MMM yyyy' }}</ng-container></span>
@@ -1176,6 +1181,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hero-bottom { position:absolute; bottom:0; left:0; right:0; padding:20px 24px 24px; z-index:1; }
     .pending-photo-badge { display:inline-block; margin-bottom:8px; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.92); color:#a07800; font-size:11px; font-weight:800; }
     .hero-title { margin:0 0 10px; font-family:var(--font-display); font-size:clamp(20px,2.6vw,34px); line-height:1.1; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.4); }
+    .hero-route-row { display:flex; align-items:center; gap:8px; margin-bottom:10px; color:#fff; font-size:15px; font-weight:800; text-shadow:0 1px 8px rgba(0,0,0,.4); }
+    .hero-route-row svg { flex-shrink:0; opacity:.85; }
     .hero-date-row { display:flex; align-items:center; gap:7px; margin-bottom:14px; color:rgba(255,255,255,.88); font-size:13px; font-weight:600; }
     .hero-date-row svg { flex-shrink:0; opacity:.85; }
     .hero-badges { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -1791,6 +1798,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
       .main-panel .hero { border-radius:14px; }
       .hero-bottom { padding:16px 16px 18px; }
       .hero-title { font-size:clamp(17px,5.5vw,24px); margin-bottom:6px; }
+      .hero-route-row { font-size:13px; margin-bottom:6px; }
       .hero-date-row { font-size:12px; margin-bottom:10px; }
       .hi-chip { font-size:10px; padding:3px 9px; }
 
