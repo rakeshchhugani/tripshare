@@ -1,3 +1,5 @@
+import { buildRoutePlaces, geocodeRoutePoints } from '../utils/geocode.js';
+
 export function createTripshareService(repository) {
   return {
     getLandingData() {
@@ -28,6 +30,29 @@ export function createTripshareService(repository) {
 
     getTripById(id) {
       return repository.getTripById(id);
+    },
+
+    // Used only by the trip-detail view route — lazily geocodes and caches
+    // route points on first view so other trip actions (edit, approve, expenses,
+    // etc.) that also call getTripById aren't slowed down by Nominatim calls.
+    async getTripDetail(id) {
+      const trip = await repository.getTripById(id);
+      if (!trip) return trip;
+      if (!trip.routePoints || !trip.routePoints.length) {
+        const places = buildRoutePlaces(trip);
+        if (places.length > 1) {
+          try {
+            const routePoints = await geocodeRoutePoints(places);
+            if (routePoints.length > 1) {
+              trip.routePoints = routePoints;
+              repository.updateTripRoutePoints(id, routePoints).catch(err => console.error('[route] failed to cache route points:', err.message));
+            }
+          } catch (err) {
+            console.error('[route] geocoding failed:', err.message);
+          }
+        }
+      }
+      return trip;
     },
 
     createTrip(payload) {

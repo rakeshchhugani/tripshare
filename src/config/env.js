@@ -27,6 +27,7 @@ export const env = {
   internalCronSecret: process.env.INTERNAL_CRON_SECRET || '',
   adminEmail: process.env.ADMIN_EMAIL || '',
   adminUserId: process.env.ADMIN_USER_ID ? Number(process.env.ADMIN_USER_ID) : null,
+  nominatimUserAgent: process.env.NOMINATIM_USER_AGENT || 'CoRoute/1.0 (contact: rakesh.chhugani@gmail.com)',
   mysql: mysqlFromUrl || {
     host: process.env.MYSQL_HOST || process.env.MYSQLHOST || 'localhost',
     port: Number(process.env.MYSQL_PORT || process.env.MYSQLPORT || 3306),

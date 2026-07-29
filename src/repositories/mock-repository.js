@@ -66,6 +66,11 @@ export const mockRepository = {
     return trip ? enrichTrip(trip) : null;
   },
 
+  async updateTripRoutePoints(id, routePoints) {
+    const trip = store.trips.find((entry) => entry.id === Number(id));
+    if (trip) trip.routePoints = routePoints;
+  },
+
   async createTrip(payload) {
     const host = store.users.find((user) => user.id === Number(payload.hostUserId)) || store.users[0];
     const newTrip = {

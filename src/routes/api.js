@@ -192,7 +192,7 @@ export function createApiRouter(service, sessions) {
 
   router.get('/trips/:tripId', async (req, res, next) => {
     try {
-      const trip = await service.getTripById(req.params.tripId);
+      const trip = await service.getTripDetail(req.params.tripId);
       if (!trip) {
         res.status(404).json({ message: 'Trip not found' });
         return;

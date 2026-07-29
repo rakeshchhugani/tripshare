@@ -189,6 +189,7 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE trips ADD COLUMN no_show_reason_details VARCHAR(500) NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN no_show_reason_submitted_at TIMESTAMP NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN postponed_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN route_points JSON DEFAULT NULL`).catch(() => {});
 
   pool.query(`CREATE TABLE IF NOT EXISTS trip_arrival_confirmations (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -413,6 +414,7 @@ export function createMysqlRepository(config) {
           t.rules,
           t.itinerary,
           t.tags,
+          t.route_points AS routePoints,
           t.custom_image_url AS customImageUrl,
           t.outcome,
           t.verification_state AS verificationState,
@@ -453,6 +455,7 @@ export function createMysqlRepository(config) {
         rules: typeof row.rules === 'string' ? JSON.parse(row.rules) : (row.rules || []),
         itinerary: typeof row.itinerary === 'string' ? JSON.parse(row.itinerary) : (row.itinerary || []),
         tags: typeof row.tags === 'string' ? JSON.parse(row.tags) : (row.tags || []),
+        routePoints: typeof row.routePoints === 'string' ? JSON.parse(row.routePoints) : (row.routePoints || null),
         host: {
           id: row.hostId,
           name: row.hostName,
@@ -478,6 +481,10 @@ export function createMysqlRepository(config) {
         this.getTripMessages(id)
       ]);
       return trip;
+    },
+
+    async updateTripRoutePoints(id, routePoints) {
+      await pool.query(`UPDATE trips SET route_points = ? WHERE id = ?`, [JSON.stringify(routePoints), id]);
     },
 
     async createTrip(payload) {
