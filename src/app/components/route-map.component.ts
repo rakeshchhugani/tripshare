@@ -56,10 +56,22 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private map: L.Map | null = null;
   private viewReady = false;
+  private resizeObserver: ResizeObserver | null = null;
+  private lastBounds: L.LatLngBounds | null = null;
 
   ngAfterViewInit(): void {
     this.viewReady = true;
     this.render();
+    // The map's container size at init time can be wrong — content above it (host card,
+    // Journey Progress, images/fonts still loading) may still be reflowing the page, and
+    // Leaflet caches whatever size it saw first. A ResizeObserver catches every subsequent
+    // real size change and re-syncs the map, instead of guessing with a fixed setTimeout.
+    this.resizeObserver = new ResizeObserver(() => {
+      if (!this.map) return;
+      this.map.invalidateSize();
+      if (this.lastBounds) this.map.fitBounds(this.lastBounds, { padding: [32, 32] });
+    });
+    this.resizeObserver.observe(this.mapEl.nativeElement);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -67,6 +79,7 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
     this.map?.remove();
     this.map = null;
   }
@@ -101,11 +114,13 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     });
     L.polyline(latLngs, { color: '#1269f3', weight: 4, opacity: 0.75, dashArray: '1,10', lineCap: 'round' }).addTo(this.map);
 
+    this.map.invalidateSize();
     if (latLngs.length === 1) {
+      this.lastBounds = null;
       this.map.setView(latLngs[0], 12);
     } else {
-      this.map.fitBounds(L.latLngBounds(latLngs), { padding: [32, 32] });
+      this.lastBounds = L.latLngBounds(latLngs);
+      this.map.fitBounds(this.lastBounds, { padding: [32, 32] });
     }
-    setTimeout(() => this.map?.invalidateSize(), 0);
   }
 }
