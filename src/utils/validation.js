@@ -32,6 +32,7 @@ function isValidDateStr(value) {
 const SEATS_MAX = 20;
 const PRICE_MAX = 100000;
 const DEPARTURE_MAX_DAYS_AHEAD = 365;
+const TRIP_MAX_DURATION_DAYS = 60;
 const EXPENSE_TYPES = ['Fuel', 'Tolls', 'Food', 'Stay', 'Other'];
 
 function validateTripPayload(payload, { partial = false } = {}) {
@@ -90,6 +91,12 @@ function validateTripPayload(payload, { partial = false } = {}) {
     const depForEnd = payload.departureDate;
     if (depForEnd && new Date(payload.endDate).getTime() <= new Date(depForEnd).getTime()) {
       return 'End date must be after the departure date.';
+    }
+    if (depForEnd) {
+      const durationDays = (new Date(payload.endDate).getTime() - new Date(depForEnd).getTime()) / (24 * 60 * 60 * 1000);
+      if (durationDays > TRIP_MAX_DURATION_DAYS) {
+        return `Trip duration cannot be more than ${TRIP_MAX_DURATION_DAYS} days.`;
+      }
     }
   }
   return null;
