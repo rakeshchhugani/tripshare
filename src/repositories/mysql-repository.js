@@ -1295,6 +1295,11 @@ export function createMysqlRepository(config) {
       if (payload.rules !== undefined) { fields.push('rules = ?'); values.push(JSON.stringify(payload.rules)); }
       if (payload.itinerary !== undefined) { fields.push('itinerary = ?'); values.push(JSON.stringify(payload.itinerary)); }
       if (payload.tags !== undefined) { fields.push('tags = ?'); values.push(JSON.stringify(payload.tags)); }
+      // Route map coordinates are geocoded from origin/destination/meetingPoint/itinerary,
+      // so any change to those must invalidate the cache — the next trip-detail view re-geocodes.
+      if (payload.origin !== undefined || payload.destination !== undefined || payload.meetingPoint !== undefined || payload.itinerary !== undefined) {
+        fields.push('route_points = NULL');
+      }
       if (!fields.length) return this.getTripById(tripId);
       values.push(tripId);
       await pool.query(`UPDATE trips SET ${fields.join(', ')} WHERE id = ?`, values);

@@ -228,6 +228,9 @@ export const mockRepository = {
     if (payload.title === undefined && (payload.origin !== undefined || payload.destination !== undefined)) {
       trip.title = `${trip.origin} to ${trip.destination} Shared Trip`;
     }
+    if (payload.origin !== undefined || payload.destination !== undefined || payload.meetingPoint !== undefined || payload.itinerary !== undefined) {
+      trip.routePoints = null;
+    }
     return enrichTrip(trip);
   },
 
