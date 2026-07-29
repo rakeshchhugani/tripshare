@@ -5,6 +5,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 
+const TRIP_MAX_DURATION_DAYS = 60;
+
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule],
@@ -92,8 +94,10 @@ import { AuthService } from '../services/auth.service';
             <span>Return / end date</span>
             <span class="field-error" *ngIf="endDateField.touched && endDateField.errors?.['required']">Return date is required for multi-day trips.</span>
             <span class="field-error" *ngIf="endDateField.touched && endDateField.errors?.['min']">End date must be at least one day after departure.</span>
+            <span class="field-error" *ngIf="endDateField.touched && endDateField.errors?.['max']">Trip duration cannot be more than {{ TRIP_MAX_DURATION_DAYS }} days.</span>
             <input [(ngModel)]="form.endDate" name="endDate" type="date"
                    [min]="minEndDate"
+                   [max]="maxEndDate"
                    required
                    (ngModelChange)="onEndDateChange()"
                    #endDateField="ngModel" />
@@ -384,6 +388,7 @@ export class EditTripPageComponent {
   readonly itineraryTouched = signal(false);
 
   readonly today = new Date().toISOString().split('T')[0];
+  readonly TRIP_MAX_DURATION_DAYS = TRIP_MAX_DURATION_DAYS;
 
   tripId = '';
 
@@ -504,6 +509,13 @@ export class EditTripPageComponent {
     return d.toISOString().split('T')[0];
   }
 
+  get maxEndDate(): string | null {
+    if (!this.form.departureDate) return null;
+    const d = new Date(this.form.departureDate);
+    d.setDate(d.getDate() + TRIP_MAX_DURATION_DAYS);
+    return d.toISOString().split('T')[0];
+  }
+
   get minDepartureTime(): string | null {
     if (this.isInProgress() || this.form.departureDate !== this.today) return null;
     const now = new Date();
@@ -551,6 +563,8 @@ export class EditTripPageComponent {
     if (this.form.tripType === 'multi_day') {
       if (!this.form.endDate) return 'Return date is required for multi-day trips.';
       if (this.form.endDate <= this.form.departureDate) return 'Return date must be after the departure date.';
+      const durationDays = Math.round((new Date(this.form.endDate).getTime() - new Date(this.form.departureDate).getTime()) / 86400000);
+      if (durationDays > TRIP_MAX_DURATION_DAYS) return `Trip duration cannot be more than ${TRIP_MAX_DURATION_DAYS} days.`;
     }
     return null;
   }
