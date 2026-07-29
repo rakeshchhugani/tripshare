@@ -9,6 +9,7 @@ import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
 import { isValidEmail, isStrongPassword, isValidPhone, isNonEmptyString, isPositiveNumber, validateTripPayload, EXPENSE_TYPES } from '../utils/validation.js';
 import { parseIstTimestamp } from '../utils/dates.js';
+import { tripSlug } from '../utils/trip-slug.js';
 
 const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
 const upload = multer({
@@ -170,7 +171,7 @@ export function createApiRouter(service, sessions) {
       const staticUrls = ['', 'discover', 'help'];
       const tripUrls = trips
         .filter((t) => t.status === 'open')
-        .map((t) => `  <url><loc>${escapeXml(`${env.appBaseUrl}/trips/${t.id}`)}</loc><changefreq>daily</changefreq></url>`);
+        .map((t) => `  <url><loc>${escapeXml(`${env.appBaseUrl}/trips/${tripSlug(t.origin, t.destination, t.id)}`)}</loc><changefreq>daily</changefreq></url>`);
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`
         + staticUrls.map((p) => `  <url><loc>${escapeXml(`${env.appBaseUrl}/${p}`)}</loc><changefreq>weekly</changefreq></url>`).join('\n') + '\n'
         + tripUrls.join('\n') + '\n'
