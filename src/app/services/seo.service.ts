@@ -33,10 +33,29 @@ export class SeoService {
     this.updateTag('name', 'twitter:title', title);
     this.updateTag('name', 'twitter:description', description);
     this.updateCanonical(url);
+    // JSON-LD is page-specific (e.g. Event schema on a trip page) — clear by default on every
+    // set() so it doesn't leak onto the next page; callers that need it re-add via setJsonLd().
+    this.clearJsonLd();
   }
 
   reset(): void {
     this.set({});
+  }
+
+  /** Injects/replaces a single <script type="application/ld+json"> block in <head>. */
+  setJsonLd(data: Record<string, unknown>): void {
+    let script = document.getElementById('seo-jsonld') as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = 'seo-jsonld';
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify({ '@context': 'https://schema.org', ...data });
+  }
+
+  clearJsonLd(): void {
+    document.getElementById('seo-jsonld')?.remove();
   }
 
   private updateTag(attr: 'name' | 'property', key: string, content: string): void {
