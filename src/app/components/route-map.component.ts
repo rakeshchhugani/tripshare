@@ -87,11 +87,15 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     const latLngs = this.points.map(p => L.latLng(p.lat, p.lng));
     this.points.forEach(p => {
+      const color = KIND_COLOR[p.kind];
       const icon = L.divIcon({
         className: 'rm-pin',
-        html: `<span style="display:block;width:16px;height:16px;border-radius:50%;background:${KIND_COLOR[p.kind]};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)"></span>`,
-        iconSize: [16, 16],
-        iconAnchor: [8, 8]
+        html: `<svg width="28" height="36" viewBox="0 0 24 32" style="display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))">
+          <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12z" fill="${color}"/>
+          <circle cx="12" cy="12" r="5" fill="#fff"/>
+        </svg>`,
+        iconSize: [28, 36],
+        iconAnchor: [14, 36]
       });
       L.marker([p.lat, p.lng], { icon }).addTo(this.map!).bindPopup(`<strong>${p.label}</strong><br>${KIND_LABEL[p.kind]}`);
     });
