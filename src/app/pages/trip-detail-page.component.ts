@@ -936,6 +936,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             <!-- Body -->
             <div class="hc2-body">
               <a class="hc2-name host-link" [routerLink]="['/users', trip()!.host.id]">{{ trip()!.host.name }}</a>
+              <span class="member-verified-badge hc2-verified-badge" *ngIf="trip()!.host.verified">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                Verified Host
+              </span>
               <div class="hc2-role-row">
                 <span class="hc2-role" *ngIf="trip()!.host.role">{{ hostRoleLabel(trip()!.host.role!) }}</span>
                 <span class="hc2-gender-dot" *ngIf="trip()!.host.gender && trip()!.host.gender !== 'prefer_not_to_say'">·</span>
@@ -1704,6 +1708,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .hc2-body { padding:10px 16px 16px; text-align:center; }
     .hc2-name { display:block; font-size:16px; font-weight:800; color:var(--ink); text-decoration:none; font-family:var(--font-display); margin-bottom:3px; line-height:1.2; }
     .hc2-name:hover { color:var(--blue); }
+    .hc2-verified-badge { margin:2px auto 6px; }
     .hc2-role-row { display:flex; align-items:center; justify-content:center; gap:4px; margin-bottom:8px; }
     .hc2-role { font-size:11.5px; color:var(--body); font-weight:500; }
     .hc2-gender-dot { font-size:11.5px; color:var(--body); }
