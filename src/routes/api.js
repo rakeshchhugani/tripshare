@@ -163,6 +163,24 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  router.get('/sitemap.xml', async (req, res, next) => {
+    try {
+      const trips = await service.getTrips();
+      const escapeXml = (s) => String(s).replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&apos;', '"': '&quot;' }[c]));
+      const staticUrls = ['', 'discover', 'help'];
+      const tripUrls = trips
+        .filter((t) => t.status === 'open')
+        .map((t) => `  <url><loc>${escapeXml(`${env.appBaseUrl}/trips/${t.id}`)}</loc><changefreq>daily</changefreq></url>`);
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`
+        + staticUrls.map((p) => `  <url><loc>${escapeXml(`${env.appBaseUrl}/${p}`)}</loc><changefreq>weekly</changefreq></url>`).join('\n') + '\n'
+        + tripUrls.join('\n') + '\n'
+        + `</urlset>`;
+      res.set('Content-Type', 'application/xml').send(xml);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.get('/trips', peekAuth, async (req, res, next) => {
     try {
       const trips = await service.getTrips();
