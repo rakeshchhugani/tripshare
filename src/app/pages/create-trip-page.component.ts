@@ -256,11 +256,15 @@ const TRIP_MAX_DURATION_DAYS = 60;
                   <div class="js-day-range">
                     <div class="stop-day">
                       <span class="day-label">From Day</span>
-                      <input [(ngModel)]="stop.startDay" [name]="'jsStart' + si" type="number" min="1" [max]="maxTripDays" />
+                      <input [(ngModel)]="stop.startDay" [name]="'jsStart' + si" type="number" min="1" [max]="maxTripDays"
+                             [class.input-error]="itineraryTouched() && (stop.startDay < 1 || stop.startDay > maxTripDays)" />
+                      <span class="field-error" *ngIf="itineraryTouched() && (stop.startDay < 1 || stop.startDay > maxTripDays)">Day 1–{{ maxTripDays }}</span>
                     </div>
                     <div class="stop-day">
                       <span class="day-label">To Day</span>
-                      <input [(ngModel)]="stop.endDay" [name]="'jsEnd' + si" type="number" [min]="stop.startDay" [max]="maxTripDays" />
+                      <input [(ngModel)]="stop.endDay" [name]="'jsEnd' + si" type="number" [min]="stop.startDay" [max]="maxTripDays"
+                             [class.input-error]="itineraryTouched() && (stop.endDay < stop.startDay || stop.endDay > maxTripDays)" />
+                      <span class="field-error" *ngIf="itineraryTouched() && (stop.endDay < stop.startDay || stop.endDay > maxTripDays)">Must be ≥ from-day, ≤ {{ maxTripDays }}</span>
                     </div>
                   </div>
                 </div>
@@ -538,6 +542,14 @@ export class CreateTripPageComponent {
     return this.form.itinerary.some(s => !s.label.trim() || !s.place.trim());
   }
 
+  private hasInvalidStopDays(): boolean {
+    if (!this.useJourneyStops) return false;
+    const max = this.maxTripDays;
+    return this.form.journeyStops.some(s =>
+      s.startDay < 1 || s.startDay > max || s.endDay < s.startDay || s.endDay > max
+    );
+  }
+
   private _buildPayload(status: string): Record<string, unknown> {
     const { journeyStops, itinerary, ...rest } = this.form;
     return {
@@ -567,7 +579,11 @@ export class CreateTripPageComponent {
 
   submit(tripForm: NgForm): void {
     tripForm.form.markAllAsTouched();
-    if (tripForm.invalid) return;
+    this.itineraryTouched.set(true);
+    if (tripForm.invalid) {
+      this.error.set('Please fix the highlighted fields before publishing.');
+      return;
+    }
 
     if (!this.auth.isAuthenticated()) {
       this.router.navigate(['/auth']);
@@ -578,8 +594,11 @@ export class CreateTripPageComponent {
     const dateErr = this.validateDates();
     if (dateErr) { this.error.set(dateErr); return; }
     if (this.hasInvalidStops()) {
-      this.itineraryTouched.set(true);
       this.error.set('Each itinerary stop needs a label and a place before publishing.');
+      return;
+    }
+    if (this.hasInvalidStopDays()) {
+      this.error.set('One or more journey stops have an invalid day range — check the highlighted fields.');
       return;
     }
     this.itineraryTouched.set(false);
