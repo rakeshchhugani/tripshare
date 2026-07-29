@@ -62,6 +62,13 @@ export interface ItineraryStop {
   activities: ItineraryActivity[];
 }
 
+export interface RoutePoint {
+  label: string;
+  kind: 'pickup' | 'stop' | 'dropoff';
+  lat: number;
+  lng: number;
+}
+
 export interface Trip {
   id: number;
   hostId?: number;
@@ -86,6 +93,7 @@ export interface Trip {
   rules?: string[];
   host: Host;
   itinerary?: any[];
+  routePoints?: RoutePoint[];
   requests?: JoinRequest[];
   messages?: ChatMessage[];
   /** Current logged-in user's join-request status on this trip, from the /trips list endpoint only. */

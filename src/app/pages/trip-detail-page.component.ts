@@ -8,6 +8,7 @@ import { catchError } from 'rxjs/operators';
 import { Geolocation } from '@capacitor/geolocation';
 import { ArrivalConfirmationStatus, ExpenseShareStatus, ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
+import { RouteMapComponent } from '../components/route-map.component';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
@@ -79,7 +80,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ReadableTimePipe, DicebearPipe],
+  imports: [CommonModule, FormsModule, RouterLink, ReadableTimePipe, DicebearPipe, RouteMapComponent],
   template: `
     <ng-template #stateTpl>
       <section class="container section">
@@ -424,6 +425,12 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               <ul class="rules-list">
                 <li *ngFor="let rule of (trip()!.rules || [])"><span class="rule-icon">{{ ruleIcon(rule) }}</span>{{ rule }}</li>
               </ul>
+            </div>
+
+            <!-- ── Route: map with pickup / stops / drop-off ── -->
+            <div class="mp-section mp-divider" *ngIf="(trip()!.routePoints || []).length > 1">
+              <h3>Route</h3>
+              <app-route-map [points]="trip()!.routePoints!"></app-route-map>
             </div>
 
             <!-- ── Members: redesigned ── -->
