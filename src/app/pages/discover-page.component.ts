@@ -940,6 +940,13 @@ export class DiscoverPageComponent {
       description: 'Browse open shared trips, road trips, and treks near you — join verified hosts across India on CoRoute.',
       path: '/discover'
     });
+    this.seo.setJsonLd({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://coroute.in/' },
+        { '@type': 'ListItem', position: 2, name: 'Discover', item: 'https://coroute.in/discover' }
+      ]
+    });
     this.api.getTrips().subscribe({
       next: trips => this.trips.set(trips),
       error: err  => console.error('[Discover] getTrips error', err)

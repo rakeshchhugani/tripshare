@@ -1561,6 +1561,21 @@ export class LandingPageComponent {
 
   constructor() {
     this.seo.reset();
+    this.seo.setJsonLd({
+      '@graph': [
+        { '@type': 'Organization', name: 'CoRoute', url: 'https://coroute.in', logo: 'https://coroute.in/favicon.ico' },
+        {
+          '@type': 'WebSite',
+          name: 'CoRoute',
+          url: 'https://coroute.in',
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: { '@type': 'EntryPoint', urlTemplate: 'https://coroute.in/discover?q={search_term}' },
+            'query-input': 'required name=search_term'
+          }
+        }
+      ]
+    });
     this.api.getLanding().subscribe(data => this.landing.set(data));
   }
 }

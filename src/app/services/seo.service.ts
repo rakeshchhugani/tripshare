@@ -10,6 +10,10 @@ export interface SeoOptions {
   description?: string;
   image?: string;
   path?: string;
+  /** Set when the page has no real content to show (e.g. a trip that failed to load) — without
+   *  SSR every route still returns HTTP 200, so this is how we tell crawlers not to index it
+   *  instead of letting Google treat it as a "soft 404". */
+  noindex?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -32,6 +36,7 @@ export class SeoService {
     this.updateTag('name', 'twitter:card', 'summary_large_image');
     this.updateTag('name', 'twitter:title', title);
     this.updateTag('name', 'twitter:description', description);
+    this.updateTag('name', 'robots', opts.noindex ? 'noindex, nofollow' : 'index, follow');
     this.updateCanonical(url);
     // JSON-LD is page-specific (e.g. Event schema on a trip page) — clear by default on every
     // set() so it doesn't leak onto the next page; callers that need it re-add via setJsonLd().

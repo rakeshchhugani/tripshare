@@ -2334,29 +2334,45 @@ export class TripDetailPageComponent implements OnDestroy {
         path: `/trips/${canonicalSlug}`
       });
       const pickup = trip.routePoints?.find(p => p.kind === 'pickup');
+      const reviews = this.reviews();
+      const avgRating = reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : null;
+      const tripUrl = `https://coroute.in/trips/${canonicalSlug}`;
       this.seo.setJsonLd({
-        '@type': 'Event',
-        name: trip.title,
-        startDate: `${trip.departureDate}T${trip.departureTime}+05:30`,
-        ...(trip.endDate ? { endDate: trip.endDate } : {}),
-        eventStatus: trip.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
-        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-        image: [this.tripImage(trip)],
-        description: trip.description || `${trip.origin} to ${trip.destination} — join this shared trip on CoRoute.`,
-        location: {
-          '@type': 'Place',
-          name: trip.origin,
-          address: trip.meetingPoint || trip.origin,
-          ...(pickup ? { geo: { '@type': 'GeoCoordinates', latitude: pickup.lat, longitude: pickup.lng } } : {})
-        },
-        organizer: { '@type': 'Person', name: trip.host?.name || 'CoRoute host' },
-        offers: {
-          '@type': 'Offer',
-          price: trip.estimatedSplit,
-          priceCurrency: 'INR',
-          availability: trip.status === 'open' && trip.seatsLeft > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
-          url: `https://coroute.in/trips/${canonicalSlug}`
-        }
+        '@graph': [
+          {
+            '@type': 'Event',
+            name: trip.title,
+            startDate: `${trip.departureDate}T${trip.departureTime}+05:30`,
+            ...(trip.endDate ? { endDate: trip.endDate } : {}),
+            eventStatus: trip.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
+            eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+            image: [this.tripImage(trip)],
+            description: trip.description || `${trip.origin} to ${trip.destination} — join this shared trip on CoRoute.`,
+            ...(avgRating ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: avgRating.toFixed(1), reviewCount: reviews.length } } : {}),
+            location: {
+              '@type': 'Place',
+              name: trip.origin,
+              address: trip.meetingPoint || trip.origin,
+              ...(pickup ? { geo: { '@type': 'GeoCoordinates', latitude: pickup.lat, longitude: pickup.lng } } : {})
+            },
+            organizer: { '@type': 'Person', name: trip.host?.name || 'CoRoute host' },
+            offers: {
+              '@type': 'Offer',
+              price: trip.estimatedSplit,
+              priceCurrency: 'INR',
+              availability: trip.status === 'open' && trip.seatsLeft > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+              url: tripUrl
+            }
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://coroute.in/' },
+              { '@type': 'ListItem', position: 2, name: 'Discover', item: 'https://coroute.in/discover' },
+              { '@type': 'ListItem', position: 3, name: trip.title, item: tripUrl }
+            ]
+          }
+        ]
       });
       // Silently upgrade a bare "/trips/103" (old link, bookmark, or already-indexed URL) to the
       // pretty slug once trip data loads. Location.replaceState only rewrites the address bar —
@@ -2420,6 +2436,7 @@ export class TripDetailPageComponent implements OnDestroy {
           this.trip.set(null);
           this.loading.set(false);
           this.error.set('We could not load the trip details for this route.');
+          this.seo.set({ title: 'Trip not found', noindex: true });
         }
       });
     });
