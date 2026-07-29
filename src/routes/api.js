@@ -171,7 +171,10 @@ export function createApiRouter(service, sessions) {
       const staticUrls = ['', 'discover', 'help'];
       const tripUrls = trips
         .filter((t) => t.status === 'open')
-        .map((t) => `  <url><loc>${escapeXml(`${env.appBaseUrl}/trips/${tripSlug(t.origin, t.destination, t.id)}`)}</loc><changefreq>daily</changefreq></url>`);
+        .map((t) => {
+          const lastmod = t.updatedAt ? `<lastmod>${new Date(t.updatedAt).toISOString().slice(0, 10)}</lastmod>` : '';
+          return `  <url><loc>${escapeXml(`${env.appBaseUrl}/trips/${tripSlug(t.origin, t.destination, t.id)}`)}</loc>${lastmod}<changefreq>daily</changefreq></url>`;
+        });
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`
         + staticUrls.map((p) => `  <url><loc>${escapeXml(`${env.appBaseUrl}/${p}`)}</loc><changefreq>weekly</changefreq></url>`).join('\n') + '\n'
         + tripUrls.join('\n') + '\n'

@@ -311,6 +311,7 @@ export function createMysqlRepository(config) {
           t.description,
           t.meeting_point AS meetingPoint,
           t.custom_image_url AS customImageUrl,
+          t.updated_at AS updatedAt,
           u.id AS hostId,
           u.full_name AS hostName,
           u.rating AS hostRating,
