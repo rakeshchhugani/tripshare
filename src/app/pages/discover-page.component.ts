@@ -8,6 +8,7 @@ import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { effectiveTripBadge, tripStatusLabel } from '../utils/trip-status.util';
 import { SeoService } from '../services/seo.service';
+import { tripSlug } from '../utils/trip-slug.util';
 
 const CATEGORIES = [
   { id: 'all',       label: 'All',       icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>` },
@@ -137,7 +138,7 @@ const STATUS_FILTERS = [
           <span class="sec-all" (click)="scrollToGrid()">View all &rarr;</span>
         </div>
         <div class="hz-outer"><div class="hz-scroll">
-          <a *ngFor="let t of featuredTrips()" class="fc" [routerLink]="['/trips', t.id]"
+          <a *ngFor="let t of featuredTrips()" class="fc" [routerLink]="['/trips', tripSlug(t.origin, t.destination, t.id)]"
              [style.backgroundImage]="'url(' + tripImage(t) + ')'">
             <div class="fc-overlay"></div>
             <div class="fc-top">
@@ -217,7 +218,7 @@ const STATUS_FILTERS = [
         </div>
 
         <div class="trips-grid" [class.list-mode]="viewMode() === 'list'">
-          <a *ngFor="let t of filteredTrips()" class="tc" [routerLink]="['/trips', t.id]">
+          <a *ngFor="let t of filteredTrips()" class="tc" [routerLink]="['/trips', tripSlug(t.origin, t.destination, t.id)]">
             <div class="tc-img" [style.backgroundImage]="'url(' + tripImage(t) + ')'">
               <div class="tc-img-ov"></div>
               <span class="tc-badge" [ngClass]="tripDisplayBadge(t).cls">{{ tripDisplayBadge(t).label }}</span>
@@ -797,6 +798,7 @@ export class DiscoverPageComponent {
   private readonly route     = inject(ActivatedRoute);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly seo       = inject(SeoService);
+  readonly tripSlug = tripSlug;
 
   readonly categories   = CATEGORIES;
   readonly vibes        = VIBES;
@@ -1125,6 +1127,6 @@ export class DiscoverPageComponent {
 
   joinTrip(trip: Trip, event: Event): void {
     event.stopPropagation(); event.preventDefault();
-    this.router.navigate(['/trips', trip.id]);
+    this.router.navigate(['/trips', tripSlug(trip.origin, trip.destination, trip.id)]);
   }
 }

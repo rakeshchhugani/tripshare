@@ -6,6 +6,7 @@ import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { LandingData, LandingReview, TopHost, Trip, JoinRequest } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { SeoService } from '../services/seo.service';
+import { tripSlug } from '../utils/trip-slug.util';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1539635278303-d4002c07eae3?auto=format&fit=crop&w=1400&q=80';
 
@@ -305,7 +306,7 @@ function avatarColor(name: string): string {
       </div>
 
       <div class="hscroll" *ngIf="openTrips().length > 0">
-        <a class="trip-card" *ngFor="let trip of openTrips()" [routerLink]="['/trips', trip.id]">
+        <a class="trip-card" *ngFor="let trip of openTrips()" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">
 
           <!-- Image with overlays -->
           <div class="tc-img" [style.background-image]="'url(' + getTripImg(trip) + ')'">
@@ -472,7 +473,7 @@ function avatarColor(name: string): string {
                     </div>
                   </div>
                 </div>
-                <a class="ap-btn" [routerLink]="['/trips', t.id]">View this trip →</a>
+                <a class="ap-btn" [routerLink]="['/trips', tripSlug(t.origin, t.destination, t.id)]">View this trip →</a>
               </div>
             </ng-container>
             <ng-container *ngIf="!hiwTrip() && !landing()">
@@ -1386,6 +1387,7 @@ export class LandingPageComponent {
   private readonly api    = inject(ApiService);
   private readonly router = inject(Router);
   private readonly seo    = inject(SeoService);
+  readonly tripSlug = tripSlug;
 
   readonly landing      = signal<LandingData | null>(null);
   readonly heroImg      = HERO_IMAGE;

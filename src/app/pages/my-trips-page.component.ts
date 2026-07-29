@@ -12,6 +12,7 @@ import { NotificationService } from '../services/notification.service';
 import { AvatarComponent } from '../components/avatar.component';
 import { effectiveTripBadge, tripStatusLabel as sharedTripStatusLabel } from '../utils/trip-status.util';
 import { travelPhoto } from '../utils/trip-image.util';
+import { tripSlug } from '../utils/trip-slug.util';
 
 const AVATAR_COLORS = ['#1269f3', '#0b5f4b', '#b0388a', '#e56c0a', '#7c3aed', '#047857'];
 
@@ -405,7 +406,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     </ng-container>
                     <ng-container *ngSwitchDefault>
                       <a class="button primary small" [routerLink]="['/trips', trip.id, 'requests']">Manage</a>
-                      <a class="button outline small" [routerLink]="['/trips', trip.id]">View</a>
+                      <a class="button outline small" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">View</a>
                       <div class="hx-more-links" *ngIf="trip.status !== 'completed' && trip.status !== 'cancelled'">
                         <button *ngIf="trip.status === 'open'" type="button" class="btn-danger-link" (click)="setTripStatus(trip.id, 'in_progress')">Start</button>
                         <button *ngIf="trip.status === 'closed'" type="button" class="btn-danger-link" (click)="setTripStatus(trip.id, 'open')">Reopen</button>
@@ -545,7 +546,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                 </div>
                 <div class="jx-actions">
                   <a class="button outline small" [routerLink]="['/trips', trip.id, 'chat']">Chat Host</a>
-                  <a class="button primary small" [routerLink]="['/trips', trip.id]">View Trip</a>
+                  <a class="button primary small" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">View Trip</a>
                   <div class="menu-wrap">
                     <button type="button" class="menu-btn" title="More options" (click)="toggleMenu(trip.requestId)">⋮</button>
                     <div class="menu-dropdown" *ngIf="openMenuId() === trip.requestId">
@@ -582,7 +583,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <button type="button" class="button danger small" [disabled]="withdrawingId() === trip.requestId" (click)="withdraw(trip)">Yes, withdraw</button>
                     <button type="button" class="button secondary small" (click)="confirmWithdrawId.set(null)">Cancel</button>
                   </ng-container>
-                  <a class="button primary small" [routerLink]="['/trips', trip.id]">View Trip</a>
+                  <a class="button primary small" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">View Trip</a>
                 </div>
               </article>
             </div>
@@ -610,8 +611,8 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <span class="cx-review-count" *ngIf="entry.trip.host.reviewCount">({{ entry.trip.host.reviewCount }} reviews)</span>
                   </div>
                   <div class="cx-actions">
-                    <a class="button outline small" [routerLink]="['/trips', entry.trip.id]">View Trip</a>
-                    <a *ngIf="!entry.trip.hasReviewed && !completedExceptionKind(entry.trip)" class="button primary small" [routerLink]="['/trips', entry.trip.id]">Leave Review</a>
+                    <a class="button outline small" [routerLink]="['/trips', tripSlug(entry.trip.origin, entry.trip.destination, entry.trip.id)]">View Trip</a>
+                    <a *ngIf="!entry.trip.hasReviewed && !completedExceptionKind(entry.trip)" class="button primary small" [routerLink]="['/trips', tripSlug(entry.trip.origin, entry.trip.destination, entry.trip.id)]">Leave Review</a>
                     <span *ngIf="entry.trip.hasReviewed" class="reviewed-tag">✓ Reviewed</span>
                   </div>
                 </div>
@@ -636,7 +637,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
             </div>
             <div class="trip-list sx-list" *ngIf="filteredSavedTrips().length > 0">
               <article class="sx-card" *ngFor="let trip of visibleSavedTrips()">
-                <a class="sx-link" [routerLink]="['/trips', trip.id]">
+                <a class="sx-link" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">
                   <div class="sx-thumb-wrap">
                     <img class="sx-thumb" [src]="tripImage(trip)" [alt]="trip.title"/>
                     <span class="sx-badge" *ngIf="savedBadge(trip) as b" [class]="'sxb-' + b.kind">{{ b.label }}</span>
@@ -1189,6 +1190,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 })
 export class MyTripsPageComponent {
   private readonly api = inject(ApiService);
+  readonly tripSlug = tripSlug;
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(NotificationService);
   private readonly sanitizer = inject(DomSanitizer);

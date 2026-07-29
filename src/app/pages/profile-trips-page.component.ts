@@ -5,6 +5,7 @@ import { catchError } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { Trip } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
+import { tripSlug } from '../utils/trip-slug.util';
 
 function tripImage(trip: { destination: string; title?: string; category?: string | null }): string {
   const t = `${trip.destination} ${trip.title ?? ''}`.toLowerCase();
@@ -39,7 +40,7 @@ type TripFilter = 'completed' | 'upcoming';
       <div class="loading-card" *ngIf="loading()">Loading…</div>
 
       <div class="trip-list" *ngIf="!loading() && filteredTrips().length > 0">
-        <a class="trip-item" *ngFor="let t of filteredTrips()" [routerLink]="['/trips', t.id]">
+        <a class="trip-item" *ngFor="let t of filteredTrips()" [routerLink]="['/trips', tripSlug(t.origin, t.destination, t.id)]">
           <img [src]="getImg(t)" [alt]="t.title" />
           <div class="trip-info">
             <strong>{{ t.title }}</strong>
@@ -74,6 +75,7 @@ export class ProfileTripsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly api = inject(ApiService);
+  readonly tripSlug = tripSlug;
 
   readonly filter = signal<TripFilter>('completed');
   private readonly hostedTrips = signal<Trip[]>([]);

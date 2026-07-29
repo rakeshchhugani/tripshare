@@ -4,6 +4,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { tripSlug } from '../utils/trip-slug.util';
 
 const TRIP_MAX_DURATION_DAYS = 60;
 
@@ -609,7 +610,7 @@ export class CreateTripPageComponent {
     this.api.createTrip(payload).subscribe({
       next: (trip) => {
         this.publishing.set(false);
-        this.router.navigate(['/trips', trip.id]);
+        this.router.navigate(['/trips', tripSlug(trip.origin, trip.destination, trip.id)]);
       },
       error: () => {
         this.publishing.set(false);

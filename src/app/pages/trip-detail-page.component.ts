@@ -15,6 +15,7 @@ import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 import { effectiveTripBadge, tripHealthCopy, tripHealthTier, tripStatusLabel } from '../utils/trip-status.util';
+import { tripIdFromSlug, tripSlug } from '../utils/trip-slug.util';
 import { environment } from '../../environments/environment';
 
 interface ExpenseParticipant {
@@ -1032,7 +1033,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           <div class="card similar-card" *ngIf="relatedTrips().length > 0">
             <h3>You may also like</h3>
             <div class="similar-list">
-              <a class="similar-item" *ngFor="let t of relatedTrips()" [routerLink]="['/trips', t.id]">
+              <a class="similar-item" *ngFor="let t of relatedTrips()" [routerLink]="['/trips', tripSlug(t.origin, t.destination, t.id)]">
                 <img class="similar-img" [src]="tripImage(t)" [alt]="t.title" />
                 <div class="similar-info">
                   <span class="similar-title" [title]="t.title">{{ t.title }}</span>
@@ -1864,6 +1865,7 @@ export class TripDetailPageComponent implements OnDestroy {
   private readonly notif = inject(NotificationService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly seo = inject(SeoService);
+  readonly tripSlug = tripSlug;
   private expenseEventSource: EventSource | null = null;
 
   readonly trip = signal<Trip | null>(null);
@@ -2323,17 +2325,24 @@ export class TripDetailPageComponent implements OnDestroy {
     effect(() => {
       const trip = this.trip();
       if (!trip) return;
+      const canonicalSlug = tripSlug(trip.origin, trip.destination, trip.id);
       const priceLine = trip.estimatedSplit ? ` — ₹${Math.round(trip.estimatedSplit)}/person` : '';
       this.seo.set({
         title: `${trip.title}${priceLine}`,
         description: trip.description || `${trip.origin} to ${trip.destination} — join this shared trip on CoRoute.`,
         image: this.tripImage(trip),
-        path: `/trips/${trip.id}`
+        path: `/trips/${canonicalSlug}`
       });
+      // Silently upgrade a bare "/trips/103" (old link, bookmark, or already-indexed URL) to the
+      // pretty slug once trip data loads. Location.replaceState only rewrites the address bar —
+      // going through router.navigate here would re-trigger paramMap and refetch everything.
+      if (this.route.snapshot.paramMap.get('slug') !== canonicalSlug) {
+        this.location.replaceState(`/trips/${canonicalSlug}`);
+      }
     });
 
     this.route.paramMap.subscribe((params) => {
-      const id = params.get('id') || '';
+      const id = tripIdFromSlug(params.get('slug') || '');
       this.loading.set(true);
       this.error.set('');
       this.trip.set(null);

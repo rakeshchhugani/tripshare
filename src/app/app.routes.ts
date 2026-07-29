@@ -6,7 +6,7 @@ import { adminGuard } from './guards/admin.guard';
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./pages/landing-page.component').then(m => m.LandingPageComponent) },
   { path: 'discover', loadComponent: () => import('./pages/discover-page.component').then(m => m.DiscoverPageComponent) },
-  { path: 'trips/:id', loadComponent: () => import('./pages/trip-detail-page.component').then(m => m.TripDetailPageComponent) },
+  { path: 'trips/:slug', loadComponent: () => import('./pages/trip-detail-page.component').then(m => m.TripDetailPageComponent) },
   { path: 'trips/:id/chat', loadComponent: () => import('./pages/chat-page.component').then(m => m.ChatPageComponent), canActivate: [authGuard] },
   { path: 'trips/:id/edit', loadComponent: () => import('./pages/edit-trip-page.component').then(m => m.EditTripPageComponent), canActivate: [hostGuard] },
   { path: 'trips/:id/requests', loadComponent: () => import('./pages/trip-requests-page.component').then(m => m.TripRequestsPageComponent), canActivate: [hostGuard] },

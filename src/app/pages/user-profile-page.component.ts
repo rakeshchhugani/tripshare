@@ -9,6 +9,7 @@ import { HostReliability, PublicUser, UserReview, Trip } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { AvatarComponent } from '../components/avatar.component';
+import { tripSlug } from '../utils/trip-slug.util';
 
 const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#7c3aed','#047857'];
 
@@ -227,7 +228,7 @@ const MOBILE_SECTIONS: { id: string; segment: string; icon: string; color: strin
             <span class="trip-cnt">{{ hostedTrips().length }}</span>
           </div>
           <div class="trips-grid">
-            <a *ngFor="let t of hostedTrips()" class="trip-card" [routerLink]="['/trips', t.id]">
+            <a *ngFor="let t of hostedTrips()" class="trip-card" [routerLink]="['/trips', tripSlug(t.origin, t.destination, t.id)]">
               <div class="tc-img" [style.backgroundImage]="'url(' + getImg(t) + ')'">
                 <div class="tc-img-ov"></div>
                 <span class="tc-status-chip" [class]="'st-' + t.status">{{ STATUS_LABEL[t.status] || t.status }}</span>
@@ -620,6 +621,7 @@ export class UserProfilePageComponent {
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly api = inject(ApiService);
+  readonly tripSlug = tripSlug;
   readonly auth = inject(AuthService);
 
   readonly profile = signal<PublicUser | null>(null);
