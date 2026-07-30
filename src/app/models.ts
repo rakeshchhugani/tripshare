@@ -94,6 +94,9 @@ export interface Trip {
   host: Host;
   itinerary?: any[];
   routePoints?: RoutePoint[];
+  /** Whether the host shares in a split of logged trip expenses (default true). If false, new
+   *  expenses default to excluding the host from the split — they're organizing, not paying. */
+  hostSharesExpenses?: boolean;
   requests?: JoinRequest[];
   messages?: ChatMessage[];
   /** Current logged-in user's join-request status on this trip, from the /trips list endpoint only. */

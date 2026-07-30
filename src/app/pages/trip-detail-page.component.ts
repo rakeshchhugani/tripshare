@@ -522,6 +522,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <button class="button primary small" type="button" *ngIf="currentUserRole() === 'host' || currentUserRole() === 'member'" (click)="openAddExpenseModal()">+ Add expense</button>
               </div>
 
+              <div class="host-no-share-note" *ngIf="trip()!.hostSharesExpenses === false">
+                ℹ️ The host is organizing this trip without sharing in the costs — expenses split among travelers only.
+              </div>
+
               <ng-container *ngIf="currentUserRole() === 'host' || currentUserRole() === 'member'; else expenseSignedOutTpl">
 
                 <!-- Balance summary -->
@@ -1432,6 +1436,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     /* ── Expenses: balances + itemized list ── */
     .expense-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
     .expense-card-head h3 { margin:0; }
+    .host-no-share-note { font-size:12.5px; font-weight:600; color:#4456d4; background:#f0f3ff; border:1px solid #c4cfff; border-radius:10px; padding:9px 13px; margin-bottom:16px; }
     .field-label { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--body); margin-bottom:10px; display:block; }
     .field-label-optional { text-transform:none; font-weight:600; letter-spacing:0; }
 
@@ -2719,7 +2724,12 @@ export class TripDetailPageComponent implements OnDestroy {
     this.expenseNotes = '';
     this.expenseError.set('');
     this.expensePayerId.set(this.auth.user()?.id ?? null);
-    this.expenseSelectedIds.set(new Set(this.tripParticipants().map((p) => p.id)));
+    const hostId = this.trip()?.host.id;
+    const hostShares = this.trip()?.hostSharesExpenses !== false;
+    const defaultIds = this.tripParticipants()
+      .filter((p) => hostShares || p.id !== hostId)
+      .map((p) => p.id);
+    this.expenseSelectedIds.set(new Set(defaultIds));
     this.expenseModalOpen.set(true);
   }
 

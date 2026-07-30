@@ -111,6 +111,14 @@ const TRIP_MAX_DURATION_DAYS = 60;
             </div>
           </label>
 
+          <div class="field-group">
+            <span class="section-label">Expense sharing</span>
+            <label class="host-share-toggle">
+              <input type="checkbox" [(ngModel)]="form.hostSharesExpenses" name="hostSharesExpenses" />
+              <span>I'll share trip expenses too <em>(uncheck if you're organizing for free — travelers split logged costs among themselves, not you)</em></span>
+            </label>
+          </div>
+
           <label>
             <span>Travel mode</span>
             <select [(ngModel)]="form.travelMode" name="travelMode">
@@ -361,6 +369,9 @@ const TRIP_MAX_DURATION_DAYS = 60;
     .btn-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:6px; }
     button:disabled { opacity:.65; cursor:not-allowed; }
     .field-group { grid-column:span 2; display:grid; gap:10px; }
+    .host-share-toggle { display:flex; align-items:flex-start; gap:10px; font-size:13px; font-weight:600; color:var(--ink); cursor:pointer; }
+    .host-share-toggle input { margin-top:2px; width:16px; height:16px; flex-shrink:0; accent-color:var(--blue); cursor:pointer; }
+    .host-share-toggle em { display:block; font-style:normal; font-weight:500; color:var(--body); font-size:12px; margin-top:2px; }
     .field-label { color:var(--body); font-size:12px; font-weight:800; }
     .gender-options { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
     .gender-option { display:grid; grid-template-rows:auto auto auto; justify-items:center; gap:4px; padding:16px 12px; border:2px solid var(--line); border-radius:16px; background:#fff; cursor:pointer; transition:border-color .15s, background .15s; text-align:center; }
@@ -396,6 +407,7 @@ export class CreateTripPageComponent {
     tripType: 'day_trip',
     seatsTotal: null as number | null,
     estimatedSplit: null as number | null,
+    hostSharesExpenses: true,
     travelMode: 'Car',
     vibe: 'Chill',
     category: '',
