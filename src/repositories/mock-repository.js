@@ -61,6 +61,13 @@ export const mockRepository = {
     return store.trips.slice(0, 3).map((trip) => enrichTrip(trip));
   },
 
+  async getWomenOnlyTrips(limit = 6) {
+    return store.trips
+      .filter(t => t.status === 'open' && t.genderPreference === 'women_only')
+      .slice(0, limit)
+      .map((trip) => enrichTrip(trip));
+  },
+
   async getTripById(id) {
     const trip = store.trips.find((entry) => entry.id === Number(id));
     return trip ? enrichTrip(trip) : null;

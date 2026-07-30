@@ -391,6 +391,52 @@ export function createMysqlRepository(config) {
       }));
     },
 
+    async getWomenOnlyTrips(limit = 6) {
+      const [rows] = await pool.query(
+        `SELECT
+          t.id,
+          t.title,
+          t.origin,
+          t.destination,
+          t.departure_date AS departureDate,
+          t.departure_time AS departureTime,
+          t.end_date AS endDate,
+          t.trip_type AS tripType,
+          t.seats_total AS seatsTotal,
+          t.seats_left AS seatsLeft,
+          t.estimated_split AS estimatedSplit,
+          t.vibe,
+          t.travel_mode AS travelMode,
+          t.status,
+          t.gender_preference AS genderPreference,
+          t.category,
+          t.description,
+          t.meeting_point AS meetingPoint,
+          t.custom_image_url AS customImageUrl,
+          u.id AS hostId,
+          u.full_name AS hostName,
+          u.rating AS hostRating,
+          u.is_verified AS hostVerified,
+          u.avatar_url AS hostAvatarUrl
+        FROM trips t
+        INNER JOIN users u ON u.id = t.host_user_id
+        WHERE t.status = 'open' AND t.gender_preference = 'women_only'
+        ORDER BY (SELECT COUNT(*) FROM trip_requests WHERE trip_id = t.id AND status = 'approved') DESC, t.departure_date ASC
+        LIMIT ?`,
+        [limit]
+      );
+      return rows.map((row) => ({
+        ...row,
+        host: {
+          id: row.hostId,
+          name: row.hostName,
+          rating: Number(row.hostRating),
+          verified: Boolean(row.hostVerified),
+          avatarUrl: row.hostAvatarUrl || null
+        }
+      }));
+    },
+
     async getTripById(id) {
       const [rows] = await pool.query(
         `SELECT

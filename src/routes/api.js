@@ -164,11 +164,19 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  router.get('/hosts', async (_req, res, next) => {
+    try {
+      res.json(await service.getHostsDirectory());
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.get('/sitemap.xml', async (req, res, next) => {
     try {
       const trips = await service.getTrips();
       const escapeXml = (s) => String(s).replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&apos;', '"': '&quot;' }[c]));
-      const staticUrls = ['', 'discover', 'help'];
+      const staticUrls = ['', 'discover', 'help', 'hosts'];
       const tripUrls = trips
         .filter((t) => t.status === 'open')
         .map((t) => {
