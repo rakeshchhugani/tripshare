@@ -129,7 +129,7 @@ function avatarColor(name: string): string {
           <div class="trust-avs">
             <span *ngFor="let a of trustAvts" class="trust-av" [style.background]="trustAvColor(a)">{{ a }}</span>
           </div>
-          <span class="trust-count"><strong>{{ displayTravelers() }}</strong> Happy travelers</span>
+          <span class="trust-count"><strong>Growing</strong> traveler community</span>
         </div>
       </div>
 
@@ -257,11 +257,11 @@ function avatarColor(name: string): string {
       <div class="stats-card">
         <div class="stat-item">
           <span class="stat-ic s-green">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
           </span>
           <div>
-            <strong>{{ displayTravelers() }}</strong>
-            <span>Active travelers</span>
+            <strong>Growing</strong>
+            <span>every week</span>
           </div>
         </div>
         <div class="stat-item">
@@ -269,8 +269,8 @@ function avatarColor(name: string): string {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
           </span>
           <div>
-            <strong>{{ displayTrips() }}</strong>
-            <span>Hosted trips</span>
+            <strong>Real trips</strong>
+            <span>real verified hosts</span>
           </div>
         </div>
         <div class="stat-item">
@@ -279,7 +279,7 @@ function avatarColor(name: string): string {
           </span>
           <div>
             <strong>{{ displayRating() }}/5</strong>
-            <span>From {{ displayReviews() }} reviews</span>
+            <span>Traveler rated</span>
           </div>
         </div>
         <div class="stat-item">
@@ -675,7 +675,7 @@ function avatarColor(name: string): string {
       <div class="cta-inner container">
         <div class="cta-text">
           <h2>Ready to find your travel crew?</h2>
-          <p>Join {{ displayTravelers() }} verified travelers already exploring India together.</p>
+          <p>Join a growing community of verified travelers exploring India together.</p>
         </div>
         <div class="cta-btns">
           <a routerLink="/discover" class="cta-primary">
@@ -1503,30 +1503,11 @@ export class LandingPageComponent {
 
   readonly stats = computed(() => this.landing()?.stats ?? null);
 
-  readonly displayTravelers = computed(() => {
-    const v = this.stats()?.totalUsers ?? 0;
-    if (v === 0) return '1,200+';
-    if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K+`;
-    return `${v}+`;
-  });
-
-  readonly displayTrips = computed(() => {
-    const v = this.stats()?.totalTrips ?? 0;
-    return v > 0 ? `${v}+` : '80+';
-  });
-
   readonly displayRating = computed(() => {
     const r = this.stats()?.avgRating;
     if (r == null) return '4.8';
     const n = typeof r === 'string' ? parseFloat(r) : r;
     return isNaN(n) ? '4.8' : n.toFixed(1);
-  });
-
-  readonly displayReviews = computed(() => {
-    const n = this.stats()?.totalReviews ?? 0;
-    if (n === 0) return '650+';
-    if (n >= 1000) return `${Math.floor(n / 1000)}K+`;
-    return `${n}+`;
   });
 
   getTripImg    = getTripImage;
