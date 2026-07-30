@@ -92,7 +92,8 @@ export const mockRepository = {
       meetingPoint: payload.meetingPoint,
       rules: payload.rules || [],
       host: { id: host.id, name: host.name, rating: host.rating, verified: host.verified },
-      itinerary: payload.itinerary || []
+      itinerary: payload.itinerary || [],
+      hostSharesExpenses: payload.hostSharesExpenses === false ? false : true
     };
 
     store.trips.unshift(newTrip);

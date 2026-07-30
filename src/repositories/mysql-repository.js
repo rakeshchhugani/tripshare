@@ -190,6 +190,7 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE trips ADD COLUMN no_show_reason_submitted_at TIMESTAMP NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN postponed_at TIMESTAMP NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN route_points JSON DEFAULT NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trips ADD COLUMN host_shares_expenses TINYINT(1) NOT NULL DEFAULT 1`).catch(() => {});
 
   pool.query(`CREATE TABLE IF NOT EXISTS trip_arrival_confirmations (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -416,6 +417,7 @@ export function createMysqlRepository(config) {
           t.itinerary,
           t.tags,
           t.route_points AS routePoints,
+          t.host_shares_expenses AS hostSharesExpenses,
           t.custom_image_url AS customImageUrl,
           t.outcome,
           t.verification_state AS verificationState,
@@ -457,6 +459,7 @@ export function createMysqlRepository(config) {
         itinerary: typeof row.itinerary === 'string' ? JSON.parse(row.itinerary) : (row.itinerary || []),
         tags: typeof row.tags === 'string' ? JSON.parse(row.tags) : (row.tags || []),
         routePoints: typeof row.routePoints === 'string' ? JSON.parse(row.routePoints) : (row.routePoints || null),
+        hostSharesExpenses: Boolean(row.hostSharesExpenses),
         host: {
           id: row.hostId,
           name: row.hostName,
@@ -491,8 +494,8 @@ export function createMysqlRepository(config) {
     async createTrip(payload) {
       const [result] = await pool.query(
         `INSERT INTO trips
-          (host_user_id, title, origin, destination, departure_date, departure_time, end_date, trip_type, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, category, rules, itinerary, tags, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (host_user_id, title, origin, destination, departure_date, departure_time, end_date, trip_type, seats_total, seats_left, estimated_split, vibe, travel_mode, description, meeting_point, gender_preference, category, rules, itinerary, tags, status, host_shares_expenses)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           payload.hostUserId,
           payload.title || `${payload.origin} to ${payload.destination} Shared Trip`,
@@ -514,7 +517,8 @@ export function createMysqlRepository(config) {
           JSON.stringify(payload.rules || []),
           JSON.stringify(payload.itinerary || []),
           JSON.stringify(payload.tags || []),
-          payload.status === 'draft' ? 'draft' : 'open'
+          payload.status === 'draft' ? 'draft' : 'open',
+          payload.hostSharesExpenses === false ? 0 : 1
         ]
       );
       return this.getTripById(result.insertId);
