@@ -11,7 +11,8 @@ export function createTripshareService(repository) {
         repository.getLandingReviews(),
         repository.getTopHosts(),
         repository.getCommunityAvatars(),
-      ]).then(([stats, featuredTrips, categories, destinations, reviews, topHosts, communityAvatars]) => ({
+        repository.getWomenOnlyTrips(),
+      ]).then(([stats, featuredTrips, categories, destinations, reviews, topHosts, communityAvatars, womenOnlyTrips]) => ({
         stats,
         featuredTrips,
         categories,
@@ -19,11 +20,18 @@ export function createTripshareService(repository) {
         reviews,
         topHosts,
         communityAvatars,
+        womenOnlyTrips,
       }));
     },
 
     getTrips() {
       return repository.getTrips();
+    },
+
+    // For the standalone "hosts directory" page — same criteria as the landing page's
+    // small preview, just with a much higher limit.
+    getHostsDirectory() {
+      return repository.getTopHosts(200);
     },
 
     getUserRequestStatusMap(userId) {
