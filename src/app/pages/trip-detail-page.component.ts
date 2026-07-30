@@ -660,6 +660,9 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <span class="bk-big-price">₹{{ effectiveSplitCost() | number:'1.0-0' }}</span>
                 <span class="bk-per-person">/ person</span>
               </div>
+              <div class="bk-host-no-share-note" *ngIf="trip()!.hostSharesExpenses === false">
+                ℹ️ Host isn't sharing trip costs — expenses split among travelers only
+              </div>
               <div class="bk-seats-left"
                    *ngIf="trip()!.status === 'open' && trip()!.seatsLeft > 0">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
@@ -1530,6 +1533,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-gender-women { color:#b0388a; background:#fdf0f9; border:1px solid #f5bce3; }
     .bk-gender-men { color:#1d4ed8; background:#eef4ff; border:1px solid #c7d9ff; }
     .bk-price-row { display:flex; align-items:baseline; gap:5px; margin-bottom:6px; }
+    .bk-host-no-share-note { font-size:11.5px; font-weight:600; color:#4456d4; background:#f0f3ff; border:1px solid #c4cfff; border-radius:8px; padding:6px 10px; margin-bottom:10px; }
     .bk-big-price { font-size:26px; font-weight:900; color:var(--ink); line-height:1; font-family:var(--font-display); letter-spacing:-.02em; }
     .bk-per-person { font-size:12px; color:var(--body); font-weight:500; }
     .bk-seats-left { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:#16a34a; }
