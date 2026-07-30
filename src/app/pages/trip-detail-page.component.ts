@@ -1254,7 +1254,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
     /* ── About ── */
     .about-card h3 { margin-bottom:12px; }
-    .desc-text { margin:0 0 14px; color:var(--ink); font-size:14px; line-height:1.75; opacity:.8; }
+    .desc-text { margin:0 0 14px; color:var(--ink); font-size:14px; line-height:1.75; opacity:.8; white-space:pre-line; }
     .read-more-btn { background:none; border:none; color:var(--blue); font-size:13px; font-weight:700; cursor:pointer; padding:2px 0; margin-bottom:14px; display:block; }
     /* Amenity badge row */
     .tag-badges-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
