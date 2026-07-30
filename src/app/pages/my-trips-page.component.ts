@@ -156,6 +156,12 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
         <div class="state-icon">⚠️</div>
         <h2>Something went wrong</h2>
         <p>{{ error() }}</p>
+        <button class="button primary" type="button" (click)="reload()">Try again</button>
+      </div>
+
+      <div class="action-error-banner" *ngIf="actionError()">
+        <span>⚠️ {{ actionError() }}</span>
+        <button type="button" aria-label="Dismiss" (click)="actionError.set('')">×</button>
       </div>
 
       <ng-container *ngIf="!loading() && !error()">
@@ -778,6 +784,9 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .state-card p { margin:0; color:var(--body); }
     .state-icon { font-size:36px; margin-bottom:14px; }
     .error-card { border-color:#f5c5be; background:#fff0ee; }
+    .error-card .button { margin-top:16px; }
+    .action-error-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:960px; margin:0 auto 20px; padding:12px 16px; border-radius:14px; background:#fff0ee; border:1px solid #f5c5be; color:#a3281a; font-size:13.5px; font-weight:700; }
+    .action-error-banner button { background:none; border:none; color:inherit; font-size:20px; line-height:1; cursor:pointer; padding:0 4px; }
     .empty-state { max-width:480px; margin:48px auto; padding:48px 32px; text-align:center; border:1px solid var(--line); border-radius:28px; background:#fff; box-shadow:0 14px 34px rgba(20,69,128,.06); }
     .empty-icon { font-size:44px; margin-bottom:14px; }
     .empty-state h2 { margin:0 0 10px; font-family:var(--font-display); font-size:26px; }
@@ -1208,6 +1217,18 @@ export class MyTripsPageComponent {
 
   readonly loading = signal(true);
   readonly error = signal('');
+  readonly actionError = signal('');
+  private actionErrorTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private flashActionError(message: string): void {
+    if (this.actionErrorTimer) clearTimeout(this.actionErrorTimer);
+    this.actionError.set(message);
+    this.actionErrorTimer = setTimeout(() => this.actionError.set(''), 6000);
+  }
+
+  reload(): void {
+    window.location.reload();
+  }
   readonly travelerTrips = signal<TravelerTrip[]>([]);
   readonly hostingTrips = signal<Trip[]>([]);
   readonly savedTrips = signal<SavedTrip[]>([]);
@@ -1787,7 +1808,7 @@ export class MyTripsPageComponent {
           ? { ...t, requests: (t.requests ?? []).map(r => r.id === requestId ? { ...r, status } : r) }
           : t));
       },
-      error: () => this.error.set('Failed to update request.')
+      error: (err) => this.flashActionError(err?.error?.message || 'Failed to update request.')
     });
   }
 
@@ -1798,7 +1819,7 @@ export class MyTripsPageComponent {
         const body = STATUS_FLASH[status];
         if (body) this.notifications.showToast({ title: 'Trip updated', body });
       },
-      error: () => this.error.set('Failed to update trip status.')
+      error: (err) => this.flashActionError(err?.error?.message || 'Failed to update trip status.')
     });
   }
 
