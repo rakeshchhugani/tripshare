@@ -218,6 +218,7 @@ export interface LandingData {
   destinations: { name: string; trips: number }[];
   reviews: LandingReview[];
   topHosts: TopHost[];
+  communityAvatars: { id: number; name: string; avatarUrl: string | null }[];
 }
 
 export interface AppNotification {

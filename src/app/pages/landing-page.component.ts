@@ -68,7 +68,6 @@ const TESTIMONIALS = [
   },
 ];
 
-const TRUST_AVTS = ['A','S','R','M','P'];
 
 const FAQS = [
   {
@@ -127,7 +126,7 @@ function avatarColor(name: string): string {
         </div>
         <div class="trust-travelers">
           <div class="trust-avs">
-            <span *ngFor="let a of trustAvts" class="trust-av" [style.background]="trustAvColor(a)">{{ a }}</span>
+            <img class="trust-av" *ngFor="let u of landing()?.communityAvatars" [src]="avatarSrc(u.name, u.avatarUrl)" [alt]="u.name" />
           </div>
           <span class="trust-count"><strong>Growing</strong> traveler community</span>
         </div>
@@ -728,9 +727,8 @@ function avatarColor(name: string): string {
     .trust-avs { display: flex; }
     .trust-av {
       width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #fff;
-      font-size: 9px; font-weight: 800; color: #fff; text-transform: uppercase;
-      display: flex; align-items: center; justify-content: center;
-      margin-left: -5px;
+      object-fit: cover; display: block; flex-shrink: 0;
+      margin-left: -5px; box-shadow: 0 1px 3px rgba(0,0,0,.15);
     }
     .trust-av:first-child { margin-left: 0; }
     .trust-count { font-size: 11px; font-weight: 600; color: #555; white-space: nowrap; }
@@ -1391,7 +1389,6 @@ export class LandingPageComponent {
 
   readonly landing      = signal<LandingData | null>(null);
   readonly heroImg      = HERO_IMAGE;
-  readonly trustAvts    = TRUST_AVTS;
   readonly openFaq      = signal<number | null>(null);
 
   searchDest   = '';
@@ -1526,10 +1523,6 @@ export class LandingPageComponent {
 
   starsArray(rating: number): number[] {
     return [1, 2, 3, 4, 5];
-  }
-
-  trustAvColor(a: string): string {
-    return AVATAR_COLORS[a.charCodeAt(0) % AVATAR_COLORS.length];
   }
 
   approvedMembers(trip: Trip): JoinRequest[] {
