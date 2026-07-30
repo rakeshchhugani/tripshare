@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AppNotification, ArrivalConfirmationStatus, AuthResponse, ChatMessage, Conversation, DirectMessage, HostReliability, ImageReview, JoinRequest, LandingData, PublicUser, Review, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
+import { AppNotification, ArrivalConfirmationStatus, AuthResponse, ChatMessage, Conversation, DirectMessage, HostReliability, ImageReview, JoinRequest, LandingData, PublicUser, Review, TopHost, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
 import { environment } from '../../environments/environment';
 
 export const mediaBaseUrl = environment.apiUrl.replace(/\/api$/, '');
@@ -13,6 +13,10 @@ export class ApiService {
 
   getLanding(): Observable<LandingData> {
     return this.http.get<LandingData>(`${this.baseUrl}/landing`);
+  }
+
+  getHostsDirectory(): Observable<TopHost[]> {
+    return this.http.get<TopHost[]>(`${this.baseUrl}/hosts`);
   }
 
   getTrips(): Observable<Trip[]> {
