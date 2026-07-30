@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Allow: /discover
+Allow: /hosts
 Allow: /trips/
 Allow: /help
 Allow: /users/

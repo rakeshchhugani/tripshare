@@ -222,6 +222,7 @@ export interface LandingData {
   reviews: LandingReview[];
   topHosts: TopHost[];
   communityAvatars: { id: number; name: string; avatarUrl: string | null }[];
+  womenOnlyTrips: Trip[];
 }
 
 export interface AppNotification {

@@ -293,6 +293,57 @@ function avatarColor(name: string): string {
       </div>
     </div>
 
+    <!-- Shared trip-card template, reused by Upcoming trips and Women-only trips -->
+    <ng-template #tripCardTpl let-trip>
+      <a class="trip-card" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">
+
+        <!-- Image with overlays -->
+        <div class="tc-img" [style.background-image]="'url(' + getTripImg(trip) + ')'">
+          <div class="tc-img-grad"></div>
+
+          <!-- Top badges -->
+          <div class="tc-top">
+            <span class="tc-badge" [class.tc-few]="trip.seatsLeft <= 2 && trip.seatsLeft > 1" [class.tc-almost]="trip.seatsLeft === 1" [class.tc-full]="trip.seatsLeft <= 0">
+              {{ trip.seatsLeft <= 0 ? 'Sold Out' : (trip.seatsLeft === 1 ? 'Almost Full' : trip.seatsLeft + ' seats left') }}
+            </span>
+            <span class="tc-verified" *ngIf="trip.host.verified">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Verified Host
+            </span>
+          </div>
+
+          <!-- Host info overlay at bottom of image -->
+          <div class="tc-host">
+            <img class="tc-host-av" [src]="avatarSrc(trip.host.name, trip.host.avatarUrl)" [alt]="trip.host.name" />
+            <div class="tc-host-info">
+              <span class="tc-host-name">{{ trip.host.name }}</span>
+              <span class="tc-host-meta">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="#facc15"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                {{ trip.host.rating | number:'1.1-1' }}
+                <span class="tc-host-trips" *ngIf="trip.host.tripsCompleted">({{ trip.host.tripsCompleted }} trips)</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- White card body -->
+        <div class="tc-body">
+          <h3 class="tc-name">{{ trip.title }}</h3>
+          <p class="tc-info">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <ng-container *ngIf="trip.endDate; else singleDate">{{ trip.departureDate | date:'MMM d' }} – {{ trip.endDate | date:'MMM d, yyyy' }}</ng-container>
+            <ng-template #singleDate>{{ trip.departureDate | date:'MMM d, yyyy' }}</ng-template>
+            <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
+          </p>
+          <p class="tc-info">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            {{ trip.destination }}
+          </p>
+          <p class="tc-price">&#8377;{{ trip.estimatedSplit | number }}<em> / person</em></p>
+        </div>
+      </a>
+    </ng-template>
+
     <!-- ── UPCOMING TRIPS ── -->
     <section class="section">
       <div class="sec-hd container">
@@ -305,53 +356,9 @@ function avatarColor(name: string): string {
       </div>
 
       <div class="hscroll" *ngIf="openTrips().length > 0">
-        <a class="trip-card" *ngFor="let trip of openTrips()" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">
-
-          <!-- Image with overlays -->
-          <div class="tc-img" [style.background-image]="'url(' + getTripImg(trip) + ')'">
-            <div class="tc-img-grad"></div>
-
-            <!-- Top badges -->
-            <div class="tc-top">
-              <span class="tc-badge" [class.tc-few]="trip.seatsLeft <= 2 && trip.seatsLeft > 1" [class.tc-almost]="trip.seatsLeft === 1" [class.tc-full]="trip.seatsLeft <= 0">
-                {{ trip.seatsLeft <= 0 ? 'Sold Out' : (trip.seatsLeft === 1 ? 'Almost Full' : trip.seatsLeft + ' seats left') }}
-              </span>
-              <span class="tc-verified" *ngIf="trip.host.verified">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                Verified Host
-              </span>
-            </div>
-
-            <!-- Host info overlay at bottom of image -->
-            <div class="tc-host">
-              <img class="tc-host-av" [src]="avatarSrc(trip.host.name, trip.host.avatarUrl)" [alt]="trip.host.name" />
-              <div class="tc-host-info">
-                <span class="tc-host-name">{{ trip.host.name }}</span>
-                <span class="tc-host-meta">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="#facc15"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                  {{ trip.host.rating | number:'1.1-1' }}
-                  <span class="tc-host-trips" *ngIf="trip.host.tripsCompleted">({{ trip.host.tripsCompleted }} trips)</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- White card body -->
-          <div class="tc-body">
-            <h3 class="tc-name">{{ trip.title }}</h3>
-            <p class="tc-info">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              <ng-container *ngIf="trip.endDate; else singleDate">{{ trip.departureDate | date:'MMM d' }} – {{ trip.endDate | date:'MMM d, yyyy' }}</ng-container>
-              <ng-template #singleDate>{{ trip.departureDate | date:'MMM d, yyyy' }}</ng-template>
-              <span [class]="tripBadgeClass(trip.endDate, trip.tripType)">{{ tripBadge(trip.departureDate, trip.endDate, trip.tripType) }}</span>
-            </p>
-            <p class="tc-info">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              {{ trip.destination }}
-            </p>
-            <p class="tc-price">&#8377;{{ trip.estimatedSplit | number }}<em> / person</em></p>
-          </div>
-        </a>
+        <ng-container *ngFor="let trip of openTrips()">
+          <ng-container *ngTemplateOutlet="tripCardTpl; context: { $implicit: trip }"></ng-container>
+        </ng-container>
       </div>
 
       <div class="no-trips container" *ngIf="landing() && openTrips().length === 0">
@@ -360,14 +367,27 @@ function avatarColor(name: string): string {
       </div>
     </section>
 
+    <!-- ── WOMEN-ONLY TRIPS ── -->
+    <section class="section" *ngIf="womenOnlyTrips().length > 0">
+      <div class="sec-hd container">
+        <h2>♀ Women-only trips</h2>
+        <a routerLink="/discover" class="view-all">View all trips &rarr;</a>
+      </div>
+      <div class="hscroll">
+        <ng-container *ngFor="let trip of womenOnlyTrips()">
+          <ng-container *ngTemplateOutlet="tripCardTpl; context: { $implicit: trip }"></ng-container>
+        </ng-container>
+      </div>
+    </section>
+
     <!-- ── TOP HOSTS ── -->
     <section class="section th-section" *ngIf="topHosts().length > 3">
       <div class="sec-hd container">
         <h2>Meet our top hosts</h2>
-        <a routerLink="/discover" class="view-all">View all trips &rarr;</a>
+        <a routerLink="/hosts" class="view-all">View all hosts &rarr;</a>
       </div>
       <div class="hscroll th-scroll">
-        <a class="th-card" *ngFor="let h of topHosts()" [routerLink]="['/host', h.id]">
+        <a class="th-card" *ngFor="let h of topHosts()" [routerLink]="['/users', h.id]">
 
           <!-- Dicebear photo area + rating badge -->
           <div class="th-photo">
@@ -396,7 +416,7 @@ function avatarColor(name: string): string {
             </div>
             <div class="th-meta-row">
               <span class="th-since" *ngIf="h.memberSince">Since {{ formatMemberSince(h.memberSince) }}</span>
-              <a class="th-profile-btn" [routerLink]="['/host', h.id]" (click)="$event.stopPropagation()">Profile</a>
+              <a class="th-profile-btn" [routerLink]="['/users', h.id]" (click)="$event.stopPropagation()">Profile</a>
             </div>
           </div>
 
@@ -1459,6 +1479,8 @@ export class LandingPageComponent {
   readonly openTrips = computed(() =>
     (this.landing()?.featuredTrips ?? []).filter(t => t.status === 'open').slice(0, 6)
   );
+
+  readonly womenOnlyTrips = computed(() => this.landing()?.womenOnlyTrips ?? []);
 
   readonly topHosts = computed(() => this.landing()?.topHosts ?? []);
 
