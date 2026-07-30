@@ -1359,6 +1359,21 @@ export function createMysqlRepository(config) {
       }));
     },
 
+    // Real users for the landing page's trust-badge avatar stack — deliberately looser than
+    // getTopHosts (no rating/hosting threshold), since it's just "real people on the platform,"
+    // not a leaderboard. Prioritizes users who've actually uploaded a photo.
+    async getCommunityAvatars(limit = 5) {
+      const [rows] = await pool.query(
+        `SELECT id, full_name AS name, avatar_url AS avatarUrl
+         FROM users
+         WHERE deleted_at IS NULL
+         ORDER BY (avatar_url IS NOT NULL) DESC, created_at DESC
+         LIMIT ?`,
+        [limit]
+      );
+      return rows.map(r => ({ id: r.id, name: r.name, avatarUrl: r.avatarUrl || null }));
+    },
+
     async getLandingReviews(limit = 8) {
       const [rows] = await pool.query(
         `SELECT r.id, r.rating, r.comment,

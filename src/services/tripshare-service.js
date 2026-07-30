@@ -10,13 +10,15 @@ export function createTripshareService(repository) {
         repository.getPopularDestinations(),
         repository.getLandingReviews(),
         repository.getTopHosts(),
-      ]).then(([stats, featuredTrips, categories, destinations, reviews, topHosts]) => ({
+        repository.getCommunityAvatars(),
+      ]).then(([stats, featuredTrips, categories, destinations, reviews, topHosts, communityAvatars]) => ({
         stats,
         featuredTrips,
         categories,
         destinations,
         reviews,
         topHosts,
+        communityAvatars,
       }));
     },
 

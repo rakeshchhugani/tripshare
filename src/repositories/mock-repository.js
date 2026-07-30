@@ -393,6 +393,10 @@ export const mockRepository = {
       }));
   },
 
+  async getCommunityAvatars(limit = 5) {
+    return store.users.slice(0, limit).map(u => ({ id: u.id, name: u.name, avatarUrl: u.avatarUrl || null }));
+  },
+
   async getLandingReviews(limit = 8) {
     return (store.reviews ?? [])
       .filter(r => r.comment && r.comment.trim())
