@@ -6,7 +6,7 @@ import { Location } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Geolocation } from '@capacitor/geolocation';
-import { ArrivalConfirmationStatus, ExpenseShareStatus, ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
+import { ArrivalConfirmationStatus, CallContact, ExpenseShareStatus, ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { RouteMapComponent } from '../components/route-map.component';
 import { SeoService } from '../services/seo.service';
@@ -902,6 +902,15 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
                 </a>
               </div>
+              <div class="bk-call-row" *ngFor="let c of callContacts()">
+                <div class="bk-chat-info">
+                  <span class="bk-chat-label">{{ c.isHost ? 'Call host' : 'Call traveler' }}</span>
+                  <strong class="bk-chat-title">{{ c.name }}</strong>
+                </div>
+                <a class="bk-call-btn" [href]="'tel:' + c.phone" [attr.aria-label]="'Call ' + c.name">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.24.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+                </a>
+              </div>
             </ng-container>
 
             <div class="bk-sep"></div>
@@ -1691,6 +1700,9 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-chat-title { font-size:13px; font-weight:800; color:var(--ink); }
     .bk-chat-btn { width:36px; height:36px; flex-shrink:0; border-radius:50%; background:#16a34a; color:#fff; display:flex; align-items:center; justify-content:center; text-decoration:none; transition:background .15s; }
     .bk-chat-btn:hover { background:#15803d; }
+    .bk-call-row { padding:8px 16px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .bk-call-btn { width:36px; height:36px; flex-shrink:0; border-radius:50%; background:#1269f3; color:#fff; display:flex; align-items:center; justify-content:center; text-decoration:none; transition:background .15s; }
+    .bk-call-btn:hover { background:#0d55c9; }
 
     /* Save + Share row */
     .bk-actions-row { padding:10px 16px; display:flex; align-items:center; }
@@ -1894,6 +1906,7 @@ export class TripDetailPageComponent implements OnDestroy {
   readonly expenses = signal<TripExpense[]>([]);
   readonly reviews = signal<Review[]>([]);
   readonly relatedTrips = signal<Trip[]>([]);
+  readonly callContacts = signal<CallContact[]>([]);
   readonly submittingRequest = signal(false);
   readonly requestError = signal('');
   readonly submittingReview = signal(false);
@@ -2409,6 +2422,7 @@ export class TripDetailPageComponent implements OnDestroy {
       this.trip.set(null);
       this.expenses.set([]);
       this.reviews.set([]);
+      this.callContacts.set([]);
       this.expenseEventSource?.close();
       this.expenseEventSource = null;
 
@@ -2436,6 +2450,13 @@ export class TripDetailPageComponent implements OnDestroy {
             if (trip.verificationState === 'waiting' && Number(trip.host?.id) !== Number(this.auth.user()?.id)) {
               this.api.getArrivalConfirmationStatus(trip.id).subscribe({
                 next: (status) => this.arrivalConfirmation.set(status),
+                error: () => {}
+              });
+            }
+            const role = this.currentUserRole();
+            if (role === 'host' || role === 'member') {
+              this.api.getTripCallContacts(id).subscribe({
+                next: (contacts) => this.callContacts.set(contacts),
                 error: () => {}
               });
             }

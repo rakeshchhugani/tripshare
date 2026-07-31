@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AppNotification, ArrivalConfirmationStatus, AuthResponse, ChatMessage, Conversation, DirectMessage, HostReliability, ImageReview, JoinRequest, LandingData, PublicUser, Review, TopHost, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
+import { AppNotification, ArrivalConfirmationStatus, AuthResponse, CallContact, ChatMessage, Conversation, DirectMessage, HostReliability, ImageReview, JoinRequest, LandingData, PublicUser, Review, TopHost, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
 import { environment } from '../../environments/environment';
 
 export const mediaBaseUrl = environment.apiUrl.replace(/\/api$/, '');
@@ -45,6 +45,10 @@ export class ApiService {
 
   getTripExpenses(tripId: string): Observable<TripExpense[]> {
     return this.http.get<TripExpense[]>(`${this.baseUrl}/trips/${tripId}/expenses`);
+  }
+
+  getTripCallContacts(tripId: string): Observable<CallContact[]> {
+    return this.http.get<CallContact[]>(`${this.baseUrl}/trips/${tripId}/call-contacts`);
   }
 
   addExpense(tripId: string, payload: Record<string, unknown>): Observable<TripExpense> {
