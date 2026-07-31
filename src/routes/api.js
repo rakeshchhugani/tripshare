@@ -719,6 +719,18 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  router.get('/trips/:tripId/call-contacts', requireAuth, async (req, res, next) => {
+    try {
+      if (!(await isTripParticipant(req.params.tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
+      res.json(await service.getTripCallContacts(req.params.tripId, req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.get('/trips/:tripId/messages', requireAuth, async (req, res, next) => {
     try {
       if (!(await isTripParticipant(req.params.tripId, req.auth.userId))) {

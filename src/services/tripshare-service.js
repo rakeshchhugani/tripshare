@@ -205,6 +205,10 @@ export function createTripshareService(repository) {
       return repository.getTripParticipantContacts(tripId);
     },
 
+    getTripCallContacts(tripId, userId) {
+      return repository.getTripCallContacts(tripId, userId);
+    },
+
     getTripsNeeding24hReminder() {
       return repository.getTripsNeeding24hReminder();
     },

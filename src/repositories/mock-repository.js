@@ -381,6 +381,23 @@ export const mockRepository = {
     return { hostUserId: host.id, hostEmail: host.email, hostName: host.name, tripTitle: trip.title };
   },
 
+  async getTripCallContacts(tripId, excludeUserId) {
+    const trip = store.trips.find((t) => t.id === Number(tripId));
+    if (!trip) return [];
+    const host = store.users.find((u) => u.id === trip.hostId);
+    const approvedTravelers = store.requests
+      .filter((r) => r.tripId === Number(tripId) && r.status === 'approved')
+      .map((r) => store.users.find((u) => u.id === r.travelerId))
+      .filter(Boolean);
+    const contacts = [
+      ...(host ? [{ ...host, isHost: true }] : []),
+      ...approvedTravelers.map((u) => ({ ...u, isHost: false })),
+    ];
+    return contacts
+      .filter((u) => u.id !== Number(excludeUserId) && u.phone)
+      .map((u) => ({ id: u.id, name: u.name, phone: u.phone, avatarUrl: u.avatarUrl || null, isHost: u.isHost }));
+  },
+
   async getTopHosts(limit = 6) {
     return store.users
       .filter(u => u.verified && u.rating >= 4.0)

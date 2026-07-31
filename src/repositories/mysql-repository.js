@@ -743,6 +743,25 @@ export function createMysqlRepository(config) {
       return rows;
     },
 
+    // Phone numbers for the "Call" button — every other participant on the trip
+    // (host + approved travelers), excluding whoever is asking. Never returned
+    // outside a trip-participant-gated route (see isTripParticipant in api.js).
+    async getTripCallContacts(tripId, excludeUserId) {
+      const [rows] = await pool.query(
+        `SELECT u.id, u.full_name AS name, u.phone, u.avatar_url AS avatarUrl, 1 AS isHost
+         FROM trips t
+         INNER JOIN users u ON u.id = t.host_user_id
+         WHERE t.id = ? AND u.id != ?
+         UNION
+         SELECT u.id, u.full_name AS name, u.phone, u.avatar_url AS avatarUrl, 0 AS isHost
+         FROM trip_requests tr
+         INNER JOIN users u ON u.id = tr.traveler_user_id
+         WHERE tr.trip_id = ? AND tr.status = 'approved' AND u.id != ?`,
+        [tripId, excludeUserId, tripId, excludeUserId]
+      );
+      return rows.filter(r => r.phone).map(r => ({ ...r, isHost: Boolean(r.isHost) }));
+    },
+
     async getTripsNeeding24hReminder() {
       const [rows] = await pool.query(
         `SELECT id, title, origin, destination, departure_date AS departureDate,
