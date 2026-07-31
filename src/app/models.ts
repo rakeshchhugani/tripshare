@@ -268,6 +268,14 @@ export interface DirectMessage {
   createdAt: string;
 }
 
+export interface CallContact {
+  id: number;
+  name: string;
+  phone: string;
+  avatarUrl?: string | null;
+  isHost: boolean;
+}
+
 export interface Review {
   id: number;
   tripId: number;
