@@ -58,7 +58,7 @@ export const mockRepository = {
   },
 
   async getFeaturedTrips() {
-    return store.trips.slice(0, 3).map((trip) => enrichTrip(trip));
+    return store.trips.slice(0, 6).map((trip) => enrichTrip(trip));
   },
 
   async getWomenOnlyTrips(limit = 6) {

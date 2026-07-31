@@ -376,7 +376,7 @@ export function createMysqlRepository(config) {
         INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.status = 'open'
         ORDER BY (SELECT COUNT(*) FROM trip_requests WHERE trip_id = t.id AND status = 'approved') DESC, t.departure_date ASC
-        LIMIT 3`
+        LIMIT 6`
       );
       return rows.map((row) => ({
         ...row,
