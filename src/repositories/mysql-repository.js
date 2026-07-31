@@ -1409,6 +1409,53 @@ export function createMysqlRepository(config) {
       }));
     },
 
+    // For the landing page's "Meet our hosts" section — deliberately looser than getTopHosts
+    // (no rating/verification threshold), since that's a leaderboard for the dedicated /hosts
+    // directory page, while this just needs to show real people who've actually hosted a trip.
+    // The card itself already shows a verified badge conditionally, so nothing dishonest here.
+    async getFeaturedHosts(limit = 6) {
+      const [rows] = await pool.query(
+        `SELECT
+          u.id,
+          u.full_name        AS name,
+          u.rating,
+          u.is_verified      AS verified,
+          u.avatar_url       AS avatarUrl,
+          u.city,
+          u.bio,
+          u.created_at       AS memberSince,
+          COUNT(DISTINCT CASE WHEN t.status IN ('open','completed') THEN t.id END) AS tripsHosted,
+          COUNT(DISTINCT CASE WHEN t.status = 'completed' THEN t.id END)           AS tripsCompleted,
+          COUNT(DISTINCT tr.trip_id)                                                 AS tripsTravelled,
+          COUNT(DISTINCT r.id)                                                       AS reviewCount
+        FROM users u
+        INNER JOIN trips t
+          ON t.host_user_id = u.id AND t.status != 'draft'
+        LEFT JOIN trip_requests tr
+          ON tr.traveler_user_id = u.id AND tr.status = 'approved'
+        LEFT JOIN reviews r
+          ON r.reviewee_user_id = u.id
+        GROUP BY u.id, u.full_name, u.rating, u.is_verified, u.avatar_url, u.city, u.bio, u.created_at
+        ORDER BY u.is_verified DESC, u.rating DESC, reviewCount DESC
+        LIMIT ?`,
+        [limit]
+      );
+      return rows.map(r => ({
+        id: r.id,
+        name: r.name,
+        rating: Number(r.rating),
+        verified: Boolean(r.verified),
+        avatarUrl: r.avatarUrl || null,
+        city: r.city || null,
+        bio: r.bio || null,
+        memberSince: r.memberSince ? String(r.memberSince).slice(0, 7) : null,
+        tripsHosted: Number(r.tripsHosted),
+        tripsCompleted: Number(r.tripsCompleted),
+        tripsTravelled: Number(r.tripsTravelled),
+        reviewCount: Number(r.reviewCount),
+      }));
+    },
+
     // Real users for the landing page's trust-badge avatar stack — deliberately looser than
     // getTopHosts (no rating/hosting threshold), since it's just "real people on the platform,"
     // not a leaderboard. Prioritizes users who've actually uploaded a photo.

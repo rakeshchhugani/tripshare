@@ -401,6 +401,27 @@ export const mockRepository = {
       }));
   },
 
+  async getFeaturedHosts(limit = 6) {
+    const hostIds = new Set(store.trips.filter(t => t.status !== 'draft').map(t => t.hostId));
+    return store.users
+      .filter(u => hostIds.has(u.id))
+      .slice(0, limit)
+      .map((u, i) => ({
+        id: u.id,
+        name: u.name,
+        rating: u.rating,
+        verified: u.verified,
+        avatarUrl: u.avatarUrl || null,
+        city: u.city || null,
+        bio: u.bio || null,
+        memberSince: '2024-01',
+        tripsHosted: 3 + i,
+        tripsCompleted: 2 + i,
+        tripsTravelled: 1 + i,
+        reviewCount: 5 + i * 2,
+      }));
+  },
+
   async getCommunityAvatars(limit = 5) {
     return store.users.slice(0, limit).map(u => ({ id: u.id, name: u.name, avatarUrl: u.avatarUrl || null }));
   },

@@ -9,18 +9,18 @@ export function createTripshareService(repository) {
         repository.getCategories(),
         repository.getPopularDestinations(),
         repository.getLandingReviews(),
-        repository.getTopHosts(),
         repository.getCommunityAvatars(),
         repository.getWomenOnlyTrips(),
-      ]).then(([stats, featuredTrips, categories, destinations, reviews, topHosts, communityAvatars, womenOnlyTrips]) => ({
+        repository.getFeaturedHosts(),
+      ]).then(([stats, featuredTrips, categories, destinations, reviews, communityAvatars, womenOnlyTrips, featuredHosts]) => ({
         stats,
         featuredTrips,
         categories,
         destinations,
         reviews,
-        topHosts,
         communityAvatars,
         womenOnlyTrips,
+        featuredHosts,
       }));
     },
 
