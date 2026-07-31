@@ -380,14 +380,14 @@ function avatarColor(name: string): string {
       </div>
     </section>
 
-    <!-- ── TOP HOSTS ── -->
-    <section class="section th-section" *ngIf="topHosts().length > 3">
+    <!-- ── MEET OUR HOSTS ── -->
+    <section class="section th-section" *ngIf="featuredHosts().length > 0">
       <div class="sec-hd container">
-        <h2>Meet our top hosts</h2>
+        <h2>Meet our hosts</h2>
         <a routerLink="/hosts" class="view-all">View all hosts &rarr;</a>
       </div>
       <div class="hscroll th-scroll">
-        <a class="th-card" *ngFor="let h of topHosts()" [routerLink]="['/users', h.id]">
+        <a class="th-card" *ngFor="let h of featuredHosts()" [routerLink]="['/users', h.id]">
 
           <!-- Dicebear photo area + rating badge -->
           <div class="th-photo">
@@ -1482,7 +1482,7 @@ export class LandingPageComponent {
 
   readonly womenOnlyTrips = computed(() => this.landing()?.womenOnlyTrips ?? []);
 
-  readonly topHosts = computed(() => this.landing()?.topHosts ?? []);
+  readonly featuredHosts = computed(() => this.landing()?.featuredHosts ?? []);
 
   private readonly HOST_GRADIENTS = [
     'linear-gradient(160deg, #1269f3 0%, #0ea472 100%)',
