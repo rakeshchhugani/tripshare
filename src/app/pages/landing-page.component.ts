@@ -392,10 +392,11 @@ function avatarColor(name: string): string {
           <!-- Dicebear photo area + rating badge -->
           <div class="th-photo">
             <img class="th-dicebear" [src]="avatarSrc(h.name, h.avatarUrl)" [alt]="h.name" />
-            <div class="th-rating-badge">
+            <div class="th-rating-badge" *ngIf="h.reviewCount > 0">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               {{ h.rating | number:'1.1-1' }}/5
             </div>
+            <div class="th-new-badge" *ngIf="h.reviewCount === 0">New host</div>
           </div>
 
           <!-- Info area -->
@@ -1103,6 +1104,12 @@ function avatarColor(name: string): string {
       background: #fff; border-radius: 999px; padding: 5px 11px;
       font-size: 12.5px; font-weight: 800; color: #111;
       box-shadow: 0 2px 10px rgba(0,0,0,.12);
+    }
+    .th-new-badge {
+      position: absolute; top: 12px; right: 12px;
+      background: #eef4ff; color: #1269f3; border-radius: 999px; padding: 5px 11px;
+      font-size: 11.5px; font-weight: 800;
+      box-shadow: 0 2px 10px rgba(0,0,0,.1);
     }
 
     /* Info area */
