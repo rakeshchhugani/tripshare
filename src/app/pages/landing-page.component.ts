@@ -1,5 +1,5 @@
 ﻿import { CommonModule } from '@angular/common';
-import { Component, computed, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
@@ -8,7 +8,13 @@ import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { SeoService } from '../services/seo.service';
 import { tripSlug } from '../utils/trip-slug.util';
 
-const HERO_IMAGE = 'https://images.unsplash.com/photo-1539635278303-d4002c07eae3?auto=format&fit=crop&w=1400&q=80';
+const HERO_IMAGES = [
+  'https://images.unsplash.com/photo-1539635278303-d4002c07eae3?auto=format&fit=crop&w=1400&q=80',
+  'https://images.unsplash.com/photo-1550486686-a496af34a2d5?auto=format&fit=crop&w=1400&q=80',
+  'https://images.unsplash.com/photo-1758272959595-1d4113b1118b?auto=format&fit=crop&w=1400&q=80',
+  'https://images.unsplash.com/photo-1758653003886-a70e78de253d?auto=format&fit=crop&w=1400&q=80',
+];
+const HERO_ROTATE_MS = 6000;
 
 const DEST_IMAGES: Record<string, string> = {
   kasol:          'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=400&q=80',
@@ -116,7 +122,8 @@ function avatarColor(name: string): string {
   imports: [CommonModule, RouterLink, FormsModule, DicebearPipe],
   template: `
     <!-- ── HERO ── -->
-    <section class="hero" [style.--hero-img]="'url(' + heroImg + ')'">
+    <section class="hero" [class.hero-anim-ready]="heroReady()">
+      <div class="hero-bg-layer" *ngFor="let img of heroImages; let i = index" [class.active]="i === heroImgIndex()" [style.background-image]="'url(' + img + ')'"></div>
 
       <!-- Trust badge + traveler count (top right) -->
       <div class="trust-block">
@@ -719,10 +726,19 @@ function avatarColor(name: string): string {
       position: relative; overflow: hidden; background: #e8f2ff;
       min-height: 420px;
     }
-    .hero::before {
-      content: ''; position: absolute; inset: 0;
-      background: var(--hero-img) center / cover no-repeat;
-      z-index: 0;
+    .hero-bg-layer {
+      position: absolute; inset: 0;
+      background-position: center; background-size: cover; background-repeat: no-repeat;
+      z-index: 0; opacity: 0;
+    }
+    .hero-bg-layer.active { opacity: 1; }
+    /* Transition only kicks in once the first image has already painted, so the
+       initial hero image appears instantly instead of fading in from blank. */
+    .hero-anim-ready .hero-bg-layer {
+      transition: opacity 1.6s ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-anim-ready .hero-bg-layer { transition: none; }
     }
     .hero::after {
       content: ''; position: absolute; inset: 0;
@@ -1359,7 +1375,6 @@ function avatarColor(name: string): string {
     /* ── MOBILE ── */
     @media (max-width: 760px) {
       .hero { min-height: 380px; }
-      .hero::before { background-size: cover; background-position: center; }
       .hero::after { background: linear-gradient(to right, rgba(232,242,255,.96) 22%, rgba(232,242,255,.65) 42%, rgba(232,242,255,0) 68%); }
       .hero-inner { padding: 92px 20px 48px; }
       h1 { font-size: clamp(34px, 9.5vw, 48px); letter-spacing: -.5px; }
@@ -1410,14 +1425,17 @@ function avatarColor(name: string): string {
     }
   `]
 })
-export class LandingPageComponent {
+export class LandingPageComponent implements OnDestroy {
   private readonly api    = inject(ApiService);
   private readonly router = inject(Router);
   private readonly seo    = inject(SeoService);
   readonly tripSlug = tripSlug;
 
   readonly landing      = signal<LandingData | null>(null);
-  readonly heroImg      = HERO_IMAGE;
+  readonly heroImages   = HERO_IMAGES;
+  readonly heroImgIndex = signal(0);
+  readonly heroReady    = signal(false);
+  private heroRotateTimer: ReturnType<typeof setInterval> | null = null;
   readonly openFaq      = signal<number | null>(null);
 
   searchDest   = '';
@@ -1582,5 +1600,17 @@ export class LandingPageComponent {
       ]
     });
     this.api.getLanding().subscribe(data => this.landing.set(data));
+
+    const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => this.heroReady.set(true), 300);
+    if (!reduceMotion && this.heroImages.length > 1) {
+      this.heroRotateTimer = setInterval(() => {
+        this.heroImgIndex.update(i => (i + 1) % this.heroImages.length);
+      }, HERO_ROTATE_MS);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.heroRotateTimer) clearInterval(this.heroRotateTimer);
   }
 }
