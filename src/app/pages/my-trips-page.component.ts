@@ -547,7 +547,8 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                   <div class="host-row">
                     <app-avatar class="host-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="18"></app-avatar>
                     <span class="host-name">Hosted by {{ trip.host.name }}</span>
-                    <span class="host-rating">★ {{ trip.host.rating }}</span>
+                    <span class="host-rating" *ngIf="(trip.host.reviewCount ?? 0) > 0">★ {{ trip.host.rating }}</span>
+                    <span class="host-rating" *ngIf="!(trip.host.reviewCount ?? 0)">New host</span>
                   </div>
                 </div>
                 <div class="jx-actions">
@@ -613,7 +614,8 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                   <h3>{{ entry.trip.title }}</h3>
                   <span class="cx-daterange">{{ dateRange(entry.trip) }}</span>
                   <div class="cx-rating-row">
-                    <span class="cx-rating">★ {{ entry.trip.host.rating }}</span>
+                    <span class="cx-rating" *ngIf="entry.trip.host.reviewCount">★ {{ entry.trip.host.rating }}</span>
+                    <span class="cx-rating" *ngIf="!entry.trip.host.reviewCount">New host</span>
                     <span class="cx-review-count" *ngIf="entry.trip.host.reviewCount">({{ entry.trip.host.reviewCount }} reviews)</span>
                   </div>
                   <div class="cx-actions">
@@ -654,7 +656,8 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <div class="host-row">
                       <app-avatar class="host-av" [name]="trip.host.name" [url]="trip.host.avatarUrl" [size]="18"></app-avatar>
                       <span class="host-name">Hosted by {{ trip.host.name }}</span>
-                      <span class="host-rating">★ {{ trip.host.rating }}</span>
+                      <span class="host-rating" *ngIf="(trip.host.reviewCount ?? 0) > 0">★ {{ trip.host.rating }}</span>
+                      <span class="host-rating" *ngIf="!(trip.host.reviewCount ?? 0)">New host</span>
                     </div>
                   </div>
                 </a>
