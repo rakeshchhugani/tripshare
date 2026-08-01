@@ -590,19 +590,6 @@ function avatarColor(name: string): string {
 
         </div>
 
-        <!-- FAQ accordion -->
-        <div class="st-faq">
-          <p class="st-faq-label">Common questions</p>
-
-          <div class="faq-item" *ngFor="let faq of faqs; let i = index">
-            <button class="faq-q" (click)="toggleFaq(i)" [class.faq-open]="openFaq() === i">
-              <span>{{ faq.q }}</span>
-              <svg class="faq-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="faq-a" *ngIf="openFaq() === i">{{ faq.a }}</div>
-          </div>
-        </div>
-
       </div>
     </section>
 
@@ -687,27 +674,48 @@ function avatarColor(name: string): string {
       </div>
     </section>
 
-    <!-- ── POPULAR DESTINATIONS ── -->
-    <section class="section" *ngIf="destinations().length > 0">
-      <div class="sec-hd container">
-        <h2>Popular destinations</h2>
-      </div>
-      <div class="hscroll">
-        <a *ngFor="let d of destinations()" class="dest-card" routerLink="/discover"
-           [queryParams]="{ q: d.name }"
-           [style.background-image]="'url(' + d.img + ')'">
-          <div class="dest-grad"></div>
-          <div class="dest-body">
-            <strong>{{ d.name }}</strong>
-            <span>{{ d.trips }} Trips</span>
+    <!-- ── DESTINATIONS + FAQ ── -->
+    <section class="section df-section">
+      <div class="container df-row">
+
+        <div class="df-col" *ngIf="destinations().length > 0">
+          <div class="sec-hd">
+            <h2>Popular destinations</h2>
           </div>
-        </a>
-        <a class="dest-card dest-more" routerLink="/discover">
-          <span class="dest-more-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-          </span>
-          <span class="dest-more-lbl">Explore<br>more</span>
-        </a>
+          <div class="df-dest-grid">
+            <a *ngFor="let d of destinations()" class="dest-card" routerLink="/discover"
+               [queryParams]="{ q: d.name }"
+               [style.background-image]="'url(' + d.img + ')'">
+              <div class="dest-grad"></div>
+              <div class="dest-body">
+                <strong>{{ d.name }}</strong>
+                <span>{{ d.trips }} Trips</span>
+              </div>
+            </a>
+            <a class="dest-card dest-more" routerLink="/discover">
+              <span class="dest-more-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              </span>
+              <span class="dest-more-lbl">Explore<br>more</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="df-col">
+          <div class="sec-hd">
+            <h2>Common questions</h2>
+          </div>
+          <div class="st-faq">
+            <div class="faq-item" *ngFor="let faq of faqs; let i = index">
+              <button class="faq-q" (click)="toggleFaq(i)" [class.faq-open]="openFaq() === i">
+                <span>{{ faq.q }}</span>
+                <svg class="faq-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="faq-a" *ngIf="openFaq() === i">{{ faq.a }}</div>
+            </div>
+          </div>
+        </div>
+
       </div>
     </section>
 
@@ -1346,10 +1354,6 @@ function avatarColor(name: string): string {
     .st-pillar p  { margin: 0; font-size: 12.5px; color: #666; line-height: 1.55; }
 
     .st-faq { width: 100%; }
-    .st-faq-label {
-      margin: 0 0 16px; font-size: 11px; font-weight: 800; letter-spacing: .1em;
-      text-transform: uppercase; color: #aab2be;
-    }
     .faq-item { border-bottom: 1px solid #eef0f4; }
     .faq-q {
       width: 100%; display: flex; justify-content: space-between; align-items: center;
@@ -1371,6 +1375,15 @@ function avatarColor(name: string): string {
       .st-pillars { flex-direction: column; border-radius: 14px; }
       .st-pillar { border-right: none; border-bottom: 1.5px solid #e8edf2; }
       .st-pillar:last-child { border-bottom: none; }
+    }
+
+    /* ── DESTINATIONS + FAQ ROW ── */
+    .df-row { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+    .df-col { min-width: 0; }
+    .df-dest-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .df-dest-grid .dest-card { width: 100%; min-width: 0; height: 130px; }
+    @media (max-width: 760px) {
+      .df-row { grid-template-columns: 1fr; gap: 8px; }
     }
 
     /* ── TESTIMONIALS ── */
