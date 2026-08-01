@@ -319,7 +319,8 @@ function avatarColor(name: string): string {
               <span class="tc-host-name">{{ trip.host.name }}</span>
               <span class="tc-host-meta">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="#facc15"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                {{ trip.host.rating | number:'1.1-1' }}
+                <ng-container *ngIf="(trip.host.reviewCount ?? 0) > 0; else tcNewHost">{{ trip.host.rating | number:'1.1-1' }}</ng-container>
+                <ng-template #tcNewHost>New host</ng-template>
                 <span class="tc-host-trips" *ngIf="trip.host.tripsCompleted">({{ trip.host.tripsCompleted }} trips)</span>
               </span>
             </div>
@@ -489,7 +490,8 @@ function avatarColor(name: string): string {
                     <img class="ap-av" [src]="avatarSrc(t.host.name, t.host.avatarUrl)" [alt]="t.host.name" />
                     <div>
                       <span class="ap-hname">{{ t.host.name }}</span>
-                      <span class="ap-rating">★ {{ t.host.rating | number:'1.1-1' }}{{ t.host.verified ? ' · Verified' : '' }}</span>
+                      <span class="ap-rating" *ngIf="(t.host.reviewCount ?? 0) > 0">★ {{ t.host.rating | number:'1.1-1' }}{{ t.host.verified ? ' · Verified' : '' }}</span>
+                      <span class="ap-rating" *ngIf="!(t.host.reviewCount ?? 0)">New host{{ t.host.verified ? ' · Verified' : '' }}</span>
                     </div>
                   </div>
                 </div>

@@ -970,7 +970,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                   <span>Trips</span>
                 </div>
                 <div class="hc2-stat">
-                  <strong>★ {{ trip()!.host.rating }}</strong>
+                  <strong *ngIf="(trip()!.host.reviewCount ?? 0) > 0">★ {{ trip()!.host.rating }}</strong>
+                  <strong *ngIf="!(trip()!.host.reviewCount ?? 0)">New</strong>
                   <span>Rating</span>
                 </div>
                 <div class="hc2-stat">
