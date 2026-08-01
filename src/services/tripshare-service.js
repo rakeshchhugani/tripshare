@@ -31,7 +31,7 @@ export function createTripshareService(repository) {
     // For the standalone "hosts directory" page — same criteria as the landing page's
     // small preview, just with a much higher limit.
     getHostsDirectory() {
-      return repository.getTopHosts(200);
+      return repository.getFeaturedHosts(200);
     },
 
     getUserRequestStatusMap(userId) {
