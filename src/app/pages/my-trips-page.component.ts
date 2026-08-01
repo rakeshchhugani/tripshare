@@ -260,7 +260,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
           <!-- REQUESTS: master-detail -->
           <ng-container *ngIf="hostingSubTab() === 'requests'">
             <div class="req-master-detail" [class.has-selection]="selectedRequestItem() !== null">
-              <div class="req-list-col">
+              <div class="req-list-col" [class.req-list-col-full]="filteredRequestsInbox().length === 0">
                 <div class="empty-state" *ngIf="filteredRequestsInbox().length === 0">
                   <div class="empty-icon">👋</div>
                   <h2>No pending requests</h2>
@@ -1065,6 +1065,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     /* ── Requests master-detail ── */
     .req-master-detail { display:grid; grid-template-columns:1fr 380px; gap:20px; align-items:start; }
     .req-list-col { min-width:0; }
+    .req-list-col-full { grid-column:1 / -1; }
     .req-detail-col { position:sticky; top:90px; background:#fff; border:1px solid var(--line); border-radius:20px; padding:20px; min-width:0; }
     .req-list-card { display:flex; align-items:flex-start; gap:12px; padding:14px 16px; background:#fff; border:1px solid var(--line); border-radius:16px; margin-bottom:12px; cursor:pointer; transition:box-shadow .2s, border-color .2s; }
     .req-list-card:hover { box-shadow:0 6px 20px rgba(20,69,128,.08); }
