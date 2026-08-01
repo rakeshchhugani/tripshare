@@ -389,87 +389,6 @@ function avatarColor(name: string): string {
       </a>
     </ng-template>
 
-    <!-- ── UPCOMING TRIPS ── -->
-    <section class="section">
-      <div class="sec-hd container">
-        <h2>Upcoming trips</h2>
-        <a routerLink="/discover" class="view-all">View all trips &rarr;</a>
-      </div>
-
-      <div class="hscroll" *ngIf="!landing()">
-        <div class="trip-card-sk" *ngFor="let s of [1,2,3]"></div>
-      </div>
-
-      <div class="hscroll" *ngIf="openTrips().length > 0">
-        <ng-container *ngFor="let trip of openTrips()">
-          <ng-container *ngTemplateOutlet="tripCardTpl; context: { $implicit: trip }"></ng-container>
-        </ng-container>
-      </div>
-
-      <div class="no-trips container" *ngIf="landing() && openTrips().length === 0">
-        <p>No upcoming trips right now.</p>
-        <a routerLink="/host/create" class="btn-sm">Be the first to host</a>
-      </div>
-    </section>
-
-    <!-- ── WOMEN-ONLY TRIPS ── -->
-    <section class="section" *ngIf="womenOnlyTrips().length > 0">
-      <div class="sec-hd container">
-        <h2>♀ Women-only trips</h2>
-        <a routerLink="/discover" class="view-all">View all trips &rarr;</a>
-      </div>
-      <div class="hscroll">
-        <ng-container *ngFor="let trip of womenOnlyTrips()">
-          <ng-container *ngTemplateOutlet="tripCardTpl; context: { $implicit: trip }"></ng-container>
-        </ng-container>
-      </div>
-    </section>
-
-    <!-- ── MEET OUR HOSTS ── -->
-    <section class="section th-section" *ngIf="featuredHosts().length > 0">
-      <div class="sec-hd container">
-        <h2>Meet our hosts</h2>
-        <a routerLink="/hosts" class="view-all">View all hosts &rarr;</a>
-      </div>
-      <div class="hscroll th-scroll">
-        <a class="th-card" *ngFor="let h of featuredHosts()" [routerLink]="['/users', h.id]">
-
-          <!-- Dicebear photo area + rating badge -->
-          <div class="th-photo">
-            <img class="th-dicebear" [src]="avatarSrc(h.name, h.avatarUrl)" [alt]="h.name" />
-            <div class="th-rating-badge" *ngIf="h.reviewCount > 0">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              {{ h.rating | number:'1.1-1' }}/5
-            </div>
-            <div class="th-new-badge" *ngIf="h.reviewCount === 0">New host</div>
-          </div>
-
-          <!-- Info area -->
-          <div class="th-info">
-            <div class="th-name-row">
-              <span class="th-name">{{ h.name }}</span>
-              <span class="th-verified-dot" *ngIf="h.verified" title="Verified host">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-              </span>
-            </div>
-            <div class="th-city" *ngIf="h.city">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              {{ h.city }}
-            </div>
-            <div class="th-trips-line">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="#e56c0a"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-              {{ h.tripsCompleted }} trips completed
-            </div>
-            <div class="th-meta-row">
-              <span class="th-since" *ngIf="h.memberSince">Since {{ formatMemberSince(h.memberSince) }}</span>
-              <a class="th-profile-btn" [routerLink]="['/users', h.id]" (click)="$event.stopPropagation()">Profile</a>
-            </div>
-          </div>
-
-        </a>
-      </div>
-    </section>
-
     <!-- ── HOW IT WORKS ── -->
     <section class="hiw-section">
       <div class="container hiw-layout">
@@ -620,30 +539,6 @@ function avatarColor(name: string): string {
       </div>
     </section>
 
-    <!-- ── POPULAR DESTINATIONS ── -->
-    <section class="section" *ngIf="destinations().length > 0">
-      <div class="sec-hd container">
-        <h2>Popular destinations</h2>
-      </div>
-      <div class="hscroll">
-        <a *ngFor="let d of destinations()" class="dest-card" routerLink="/discover"
-           [queryParams]="{ q: d.name }"
-           [style.background-image]="'url(' + d.img + ')'">
-          <div class="dest-grad"></div>
-          <div class="dest-body">
-            <strong>{{ d.name }}</strong>
-            <span>{{ d.trips }} Trips</span>
-          </div>
-        </a>
-        <a class="dest-card dest-more" routerLink="/discover">
-          <span class="dest-more-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-          </span>
-          <span class="dest-more-lbl">Explore<br>more</span>
-        </a>
-      </div>
-    </section>
-
     <!-- ── SAFETY & TRUST ── -->
     <section class="st-section">
       <div class="container">
@@ -708,6 +603,111 @@ function avatarColor(name: string): string {
           </div>
         </div>
 
+      </div>
+    </section>
+
+    <!-- ── UPCOMING TRIPS ── -->
+    <section class="section">
+      <div class="sec-hd container">
+        <h2>Upcoming trips</h2>
+        <a routerLink="/discover" class="view-all">View all trips &rarr;</a>
+      </div>
+
+      <div class="hscroll" *ngIf="!landing()">
+        <div class="trip-card-sk" *ngFor="let s of [1,2,3]"></div>
+      </div>
+
+      <div class="hscroll" *ngIf="openTrips().length > 0">
+        <ng-container *ngFor="let trip of openTrips()">
+          <ng-container *ngTemplateOutlet="tripCardTpl; context: { $implicit: trip }"></ng-container>
+        </ng-container>
+      </div>
+
+      <div class="no-trips container" *ngIf="landing() && openTrips().length === 0">
+        <p>No upcoming trips right now.</p>
+        <a routerLink="/host/create" class="btn-sm">Be the first to host</a>
+      </div>
+    </section>
+
+    <!-- ── WOMEN-ONLY TRIPS ── -->
+    <section class="section" *ngIf="womenOnlyTrips().length > 0">
+      <div class="sec-hd container">
+        <h2>♀ Women-only trips</h2>
+        <a routerLink="/discover" class="view-all">View all trips &rarr;</a>
+      </div>
+      <div class="hscroll">
+        <ng-container *ngFor="let trip of womenOnlyTrips()">
+          <ng-container *ngTemplateOutlet="tripCardTpl; context: { $implicit: trip }"></ng-container>
+        </ng-container>
+      </div>
+    </section>
+
+    <!-- ── MEET OUR HOSTS ── -->
+    <section class="section th-section" *ngIf="featuredHosts().length > 0">
+      <div class="sec-hd container">
+        <h2>Meet our hosts</h2>
+        <a routerLink="/hosts" class="view-all">View all hosts &rarr;</a>
+      </div>
+      <div class="hscroll th-scroll">
+        <a class="th-card" *ngFor="let h of featuredHosts()" [routerLink]="['/users', h.id]">
+
+          <!-- Dicebear photo area + rating badge -->
+          <div class="th-photo">
+            <img class="th-dicebear" [src]="avatarSrc(h.name, h.avatarUrl)" [alt]="h.name" />
+            <div class="th-rating-badge" *ngIf="h.reviewCount > 0">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              {{ h.rating | number:'1.1-1' }}/5
+            </div>
+            <div class="th-new-badge" *ngIf="h.reviewCount === 0">New host</div>
+          </div>
+
+          <!-- Info area -->
+          <div class="th-info">
+            <div class="th-name-row">
+              <span class="th-name">{{ h.name }}</span>
+              <span class="th-verified-dot" *ngIf="h.verified" title="Verified host">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+            </div>
+            <div class="th-city" *ngIf="h.city">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              {{ h.city }}
+            </div>
+            <div class="th-trips-line">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="#e56c0a"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              {{ h.tripsCompleted }} trips completed
+            </div>
+            <div class="th-meta-row">
+              <span class="th-since" *ngIf="h.memberSince">Since {{ formatMemberSince(h.memberSince) }}</span>
+              <a class="th-profile-btn" [routerLink]="['/users', h.id]" (click)="$event.stopPropagation()">Profile</a>
+            </div>
+          </div>
+
+        </a>
+      </div>
+    </section>
+
+    <!-- ── POPULAR DESTINATIONS ── -->
+    <section class="section" *ngIf="destinations().length > 0">
+      <div class="sec-hd container">
+        <h2>Popular destinations</h2>
+      </div>
+      <div class="hscroll">
+        <a *ngFor="let d of destinations()" class="dest-card" routerLink="/discover"
+           [queryParams]="{ q: d.name }"
+           [style.background-image]="'url(' + d.img + ')'">
+          <div class="dest-grad"></div>
+          <div class="dest-body">
+            <strong>{{ d.name }}</strong>
+            <span>{{ d.trips }} Trips</span>
+          </div>
+        </a>
+        <a class="dest-card dest-more" routerLink="/discover">
+          <span class="dest-more-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="dest-more-lbl">Explore<br>more</span>
+        </a>
       </div>
     </section>
 
