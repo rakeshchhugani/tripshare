@@ -1780,7 +1780,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .state-actions { display:flex; gap:12px; margin-top:20px; flex-wrap:wrap; }
 
     /* ── Why travel with us ── */
-    .wtw-card { padding:16px !important; }
+    .wtw-card { padding:16px !important; background:#e8faf4 !important; border-color:#cdeee2 !important; }
     .wtw-heading { margin:0 0 14px; font-size:14px; font-weight:800; color:var(--ink); }
     .wtw-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:12px; }
     .wtw-item { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--ink); font-weight:500; }
