@@ -974,6 +974,7 @@ export class DiscoverPageComponent {
     const fd = p.get('fromDate'); if (fd) this.fromDate.set(fd);
     const td = p.get('toDate');   if (td) this.toDate.set(td);
     const v = p.get('vibe');     if (v) this.vibe.set(v);
+    const g = p.get('gender');   if (g) this.gender.set(g);
     const b = p.get('budget');   if (b) { const n = Number(b); if (n) this.maxBudget.set(n); }
     const solo = p.get('solo');  if (solo === '1') this.soloFriendly.set(true);
     const sort = p.get('sort');  if (sort) this.sortBy.set(sort);
