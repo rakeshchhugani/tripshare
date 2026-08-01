@@ -13,6 +13,9 @@ const HERO_IMAGES = [
   'https://images.unsplash.com/photo-1550486686-a496af34a2d5?auto=format&fit=crop&w=1400&q=80',
   'https://images.unsplash.com/photo-1758272959595-1d4113b1118b?auto=format&fit=crop&w=1400&q=80',
   'https://images.unsplash.com/photo-1758653003886-a70e78de253d?auto=format&fit=crop&w=1400&q=80',
+  'https://images.unsplash.com/photo-1520880867055-1e30d1cb001c?auto=format&fit=crop&w=1400&q=80',
+  'https://images.unsplash.com/photo-1758523981210-481ef3e1654f?auto=format&fit=crop&w=1400&q=80',
+  'https://images.unsplash.com/photo-1760637627644-21a07fb5353a?auto=format&fit=crop&w=1400&q=80',
 ];
 const HERO_ROTATE_MS = 6000;
 
