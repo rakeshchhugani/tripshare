@@ -371,7 +371,8 @@ export function createMysqlRepository(config) {
           u.full_name AS hostName,
           u.rating AS hostRating,
           u.is_verified AS hostVerified,
-          u.avatar_url AS hostAvatarUrl
+          u.avatar_url AS hostAvatarUrl,
+          (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS hostReviewCount
         FROM trips t
         INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.status = 'open'
@@ -385,7 +386,8 @@ export function createMysqlRepository(config) {
           name: row.hostName,
           rating: Number(row.hostRating),
           verified: Boolean(row.hostVerified),
-          avatarUrl: row.hostAvatarUrl || null
+          avatarUrl: row.hostAvatarUrl || null,
+          reviewCount: Number(row.hostReviewCount)
         }
       }));
     },
@@ -416,7 +418,8 @@ export function createMysqlRepository(config) {
           u.full_name AS hostName,
           u.rating AS hostRating,
           u.is_verified AS hostVerified,
-          u.avatar_url AS hostAvatarUrl
+          u.avatar_url AS hostAvatarUrl,
+          (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS hostReviewCount
         FROM trips t
         INNER JOIN users u ON u.id = t.host_user_id
         WHERE t.status = 'open' AND t.gender_preference = 'women_only'
@@ -431,7 +434,8 @@ export function createMysqlRepository(config) {
           name: row.hostName,
           rating: Number(row.hostRating),
           verified: Boolean(row.hostVerified),
-          avatarUrl: row.hostAvatarUrl || null
+          avatarUrl: row.hostAvatarUrl || null,
+          reviewCount: Number(row.hostReviewCount)
         }
       }));
     },
@@ -1772,6 +1776,7 @@ export function createMysqlRepository(config) {
           t.status, t.gender_preference AS genderPreference, t.category,
           t.description, t.meeting_point AS meetingPoint, t.custom_image_url AS customImageUrl,
           u.id AS hostId, u.full_name AS hostName, u.rating AS hostRating, u.is_verified AS hostVerified, u.avatar_url AS hostAvatarUrl,
+          (SELECT COUNT(*) FROM reviews WHERE reviewee_user_id = u.id) AS hostReviewCount,
           st.created_at AS savedAt
         FROM saved_trips st
         INNER JOIN trips t ON t.id = st.trip_id
@@ -1782,7 +1787,7 @@ export function createMysqlRepository(config) {
       );
       return rows.map(row => ({
         ...row,
-        host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified), avatarUrl: row.hostAvatarUrl || null }
+        host: { id: row.hostId, name: row.hostName, rating: Number(row.hostRating), verified: Boolean(row.hostVerified), avatarUrl: row.hostAvatarUrl || null, reviewCount: Number(row.hostReviewCount) }
       }));
     },
 
