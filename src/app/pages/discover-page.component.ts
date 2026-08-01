@@ -61,6 +61,7 @@ const BUDGET_PRESETS = [
   { label: 'Under ₹1k', value: 1000 },
   { label: '₹1k–2k',   value: 2000 },
   { label: '₹2k–5k',   value: 5000 },
+  { label: '₹5k–10k',  value: 10000 },
   { label: 'Any',       value: 0    },
 ];
 const STATUS_FILTERS = [
@@ -383,6 +384,13 @@ const STATUS_FILTERS = [
         <div class="tog-sub">Extra trust &amp; accountability</div>
       </div>
       <div class="toggle" [class.on]="verifiedOnly()"></div>
+    </div>
+    <div class="tog-row" (click)="soloFriendly.set(!soloFriendly())">
+      <div>
+        <div class="tog-lbl">Solo-friendly</div>
+        <div class="tog-sub">2+ seats open, easy to join alone</div>
+      </div>
+      <div class="toggle" [class.on]="soloFriendly()"></div>
     </div>
   </div>
 </ng-template>
@@ -820,6 +828,7 @@ export class DiscoverPageComponent {
   readonly maxBudget     = signal(0);
   readonly openOnly      = signal(true);
   readonly verifiedOnly  = signal(false);
+  readonly soloFriendly  = signal(false);
   readonly statusFilter  = signal('');
   readonly sortBy        = signal('newest');
   readonly activeCategory = signal('all');
@@ -837,6 +846,7 @@ export class DiscoverPageComponent {
     this.maxBudget() > 0,
     !this.openOnly(),
     this.verifiedOnly(),
+    this.soloFriendly(),
     this.tripTypeFilter(),
     this.statusFilter(),
   ].filter(Boolean).length);
@@ -863,7 +873,7 @@ export class DiscoverPageComponent {
 
   readonly filteredTrips = computed(() => {
     let list = this.trips().filter(trip => {
-      if (this.openOnly() && (trip.status !== 'open' || trip.seatsLeft <= 0)) return false;
+      if (!this.statusFilter() && this.openOnly() && (trip.status !== 'open' || trip.seatsLeft <= 0)) return false;
       if (this.verifiedOnly() && !trip.host.verified) return false;
 
       const q = this.query().toLowerCase().trim();
@@ -886,6 +896,7 @@ export class DiscoverPageComponent {
       if (this.fromDate() && trip.departureDate.slice(0, 10) < this.fromDate()) return false;
       if (this.toDate()   && trip.departureDate.slice(0, 10) > this.toDate())   return false;
       if (this.maxBudget() > 0 && trip.estimatedSplit > this.maxBudget()) return false;
+      if (this.soloFriendly() && trip.seatsLeft < 2) return false;
       if (this.tripTypeFilter() && trip.tripType !== this.tripTypeFilter()) return false;
       if (this.statusFilter() && trip.status !== this.statusFilter()) return false;
 
@@ -927,6 +938,7 @@ export class DiscoverPageComponent {
     }
     if (!this.openOnly())    f.push({ key: 'openOnly',    label: 'Incl. full/past' });
     if (this.verifiedOnly()) f.push({ key: 'verifiedOnly', label: 'Verified only'  });
+    if (this.soloFriendly()) f.push({ key: 'soloFriendly', label: 'Solo-friendly'  });
     if (this.statusFilter()) {
       const s = STATUS_FILTERS.find(x => x.value === this.statusFilter());
       if (s) f.push({ key: 'statusFilter', label: s.label });
@@ -960,8 +972,13 @@ export class DiscoverPageComponent {
     const p = this.route.snapshot.queryParamMap;
     const q = p.get('q');        if (q) this.query.set(q);
     const fd = p.get('fromDate'); if (fd) this.fromDate.set(fd);
+    const td = p.get('toDate');   if (td) this.toDate.set(td);
     const v = p.get('vibe');     if (v) this.vibe.set(v);
     const b = p.get('budget');   if (b) { const n = Number(b); if (n) this.maxBudget.set(n); }
+    const solo = p.get('solo');  if (solo === '1') this.soloFriendly.set(true);
+    const sort = p.get('sort');  if (sort) this.sortBy.set(sort);
+    const st = p.get('status');  if (st) this.statusFilter.set(st);
+    const oo = p.get('openOnly'); if (oo === '0') this.openOnly.set(false);
   }
 
   toggleSave(tripId: number, event: Event): void {
@@ -1117,6 +1134,7 @@ export class DiscoverPageComponent {
        mode: () => this.mode.set(''), fromDate: () => this.fromDate.set(''), toDate: () => this.toDate.set(''),
        maxBudget: () => this.maxBudget.set(0), openOnly: () => this.openOnly.set(true),
        verifiedOnly: () => this.verifiedOnly.set(false),
+       soloFriendly: () => this.soloFriendly.set(false),
        statusFilter: () => this.statusFilter.set('') } as Record<string, () => void>)[key]?.();
   }
 
@@ -1127,7 +1145,7 @@ export class DiscoverPageComponent {
   clearAll(): void {
     this.query.set(''); this.vibe.set(''); this.gender.set(''); this.mode.set('');
     this.fromDate.set(''); this.toDate.set(''); this.maxBudget.set(0);
-    this.openOnly.set(true); this.verifiedOnly.set(false);
+    this.openOnly.set(true); this.verifiedOnly.set(false); this.soloFriendly.set(false);
     this.tripTypeFilter.set(''); this.statusFilter.set('');
     this.activeCategory.set('all'); this.showFilters.set(false);
   }

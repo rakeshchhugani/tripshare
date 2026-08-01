@@ -261,6 +261,36 @@ function avatarColor(name: string): string {
       </div>
     </div>
 
+    <!-- ── QUICK FILTER CHIPS ── -->
+    <div class="qf-wrap">
+      <div class="qf-row">
+        <a class="qf-chip" [routerLink]="['/discover']" [queryParams]="{ budget: 5000 }">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          Under &#8377;5,000
+        </a>
+        <a class="qf-chip" [routerLink]="['/discover']" [queryParams]="{ budget: 10000 }">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          Under &#8377;10,000
+        </a>
+        <a class="qf-chip" [routerLink]="['/discover']" [queryParams]="{ sort: 'price_low' }">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+          Cheapest first
+        </a>
+        <a class="qf-chip" [routerLink]="['/discover']" [queryParams]="{ fromDate: weekendRange.from, toDate: weekendRange.to }">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          This weekend
+        </a>
+        <a class="qf-chip" [routerLink]="['/discover']" [queryParams]="{ solo: 1 }">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Solo-friendly
+        </a>
+        <a class="qf-chip" [routerLink]="['/discover']" [queryParams]="{ status: 'in_progress', openOnly: 0 }">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Trips in progress
+        </a>
+      </div>
+    </div>
+
     <!-- ── STATS CARD ── -->
     <div class="stats-card-wrap">
       <div class="stats-card">
@@ -937,6 +967,24 @@ function avatarColor(name: string): string {
     .hs-drop-opt.hs-drop-active { color: #1269f3; font-weight: 700; background: #eff6ff; }
     .hs-drop-opt.hs-drop-active svg { color: #1269f3; }
 
+    /* ── QUICK FILTER CHIPS ── */
+    .qf-wrap { width: min(1180px, calc(100% - 48px)); margin: 14px auto 0; position: relative; z-index: 10; }
+    .qf-row {
+      display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px;
+      -ms-overflow-style: none; scrollbar-width: none;
+    }
+    .qf-row::-webkit-scrollbar { display: none; }
+    .qf-chip {
+      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+      background: #fff; border: 1.5px solid #e2e8f0; border-radius: 999px;
+      padding: 8px 14px; font-size: 12.5px; font-weight: 700; color: #333;
+      text-decoration: none; white-space: nowrap;
+      box-shadow: 0 1px 4px rgba(0,0,0,.05);
+      transition: border-color .13s, color .13s, background .13s;
+    }
+    .qf-chip svg { color: #1269f3; flex-shrink: 0; }
+    .qf-chip:hover { border-color: #1269f3; color: #1269f3; background: #f5f9ff; }
+
     /* ── STATS CARD ── */
     .stats-card-wrap { width: min(1180px, calc(100% - 48px)); margin: 20px auto 0; position: relative; z-index: 10; }
     .stats-card {
@@ -1438,6 +1486,19 @@ export class LandingPageComponent implements OnDestroy {
   readonly heroImages   = HERO_IMAGES;
   readonly heroImgIndex = signal(0);
   readonly heroReady    = signal(false);
+  readonly weekendRange = (() => {
+    const now = new Date();
+    const day = now.getDay();
+    const toISO = (d: Date) => d.toISOString().slice(0, 10);
+    if (day === 6) {
+      const sun = new Date(now); sun.setDate(now.getDate() + 1);
+      return { from: toISO(now), to: toISO(sun) };
+    }
+    if (day === 0) return { from: toISO(now), to: toISO(now) };
+    const sat = new Date(now); sat.setDate(now.getDate() + (6 - day));
+    const sun = new Date(sat); sun.setDate(sat.getDate() + 1);
+    return { from: toISO(sat), to: toISO(sun) };
+  })();
   private heroRotateTimer: ReturnType<typeof setInterval> | null = null;
   readonly openFaq      = signal<number | null>(null);
 
