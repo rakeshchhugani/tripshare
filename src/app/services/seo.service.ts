@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 
-const DEFAULT_TITLE = 'CoRoute — Travel together, not alone';
+const DEFAULT_TITLE = 'CoRoute — Find Travel Buddies and Shared Trips Across India';
 const DEFAULT_DESCRIPTION = 'Find and join shared road trips, treks, and getaways with verified hosts and travelers across India.';
 const SITE_URL = 'https://coroute.in';
 
