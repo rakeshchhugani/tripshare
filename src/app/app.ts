@@ -48,7 +48,6 @@ export class App {
 
   constructor() {
     this.auth.loadMe();
-    this.analytics.init();
     effect(() => this.analytics.trackPageView(this.currentUrl()));
 
     // Android hardware back button isn't wired to anything by default — Capacitor just exits
