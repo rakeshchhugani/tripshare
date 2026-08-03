@@ -10,6 +10,7 @@ import { AvatarComponent } from './components/avatar.component';
 import { ApiService } from './services/api.service';
 import { AuthService } from './services/auth.service';
 import { NotificationService } from './services/notification.service';
+import { AnalyticsService } from './services/analytics.service';
 
 @Component({
   selector: 'app-root',
@@ -22,6 +23,7 @@ export class App {
   readonly notifications = inject(NotificationService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly analytics = inject(AnalyticsService);
 
   readonly resending = signal(false);
   readonly resendSent = signal(false);
@@ -46,6 +48,8 @@ export class App {
 
   constructor() {
     this.auth.loadMe();
+    this.analytics.init();
+    effect(() => this.analytics.trackPageView(this.currentUrl()));
 
     // Android hardware back button isn't wired to anything by default — Capacitor just exits
     // the app whenever the WebView has no native history to pop, which happens far more often
