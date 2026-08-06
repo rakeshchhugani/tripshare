@@ -323,7 +323,7 @@ export function createMysqlRepository(config) {
         ORDER BY t.departure_date, t.departure_time`
       );
 
-      return rows.map((row) => ({
+      const trips = rows.map((row) => ({
         ...row,
         host: {
           id: row.hostId,
@@ -333,6 +333,26 @@ export function createMysqlRepository(config) {
           avatarUrl: row.hostAvatarUrl || null
         }
       }));
+
+      // Only 'approved' — getTripRequests() also returns pending requests with private intro/
+      // pickup-preference text, which must never leak on this public listing.
+      if (trips.length > 0) {
+        const [approvedRows] = await pool.query(
+          `SELECT tr.trip_id AS tripId, tr.traveler_user_id AS travelerId,
+                  u.full_name AS travelerName, u.avatar_url AS travelerAvatarUrl, tr.status
+           FROM trip_requests tr INNER JOIN users u ON u.id = tr.traveler_user_id
+           WHERE tr.trip_id IN (?) AND tr.status = 'approved'`,
+          [trips.map((t) => t.id)]
+        );
+        const byTripId = new Map();
+        for (const r of approvedRows) {
+          if (!byTripId.has(r.tripId)) byTripId.set(r.tripId, []);
+          byTripId.get(r.tripId).push(r);
+        }
+        for (const trip of trips) trip.requests = byTripId.get(trip.id) || [];
+      }
+
+      return trips;
     },
 
     async getUserRequestStatusMap(userId) {
