@@ -272,6 +272,10 @@ const STATUS_FILTERS = [
               <div class="tc-host-blk">
                 <app-avatar class="tc-hav" [name]="t.host.name" [url]="t.host.avatarUrl" [size]="24"></app-avatar>
                 <span class="tc-hname">{{ t.host.name.split(' ')[0] }}</span>
+                <div class="tc-trav-stack" *ngIf="approvedMembers(t).length > 0">
+                  <app-avatar *ngFor="let m of approvedMembers(t).slice(0, 3)" class="tc-trav-av" [name]="m.travelerName" [url]="m.travelerAvatarUrl" [size]="20"></app-avatar>
+                  <span class="tc-trav-more" *ngIf="approvedMembers(t).length > 3">+{{ approvedMembers(t).length - 3 }}</span>
+                </div>
                 <button class="tc-join" (click)="joinTrip(t, $event)">{{ coTravelerBadge(t) ? 'View' : 'Join' }} &rarr;</button>
               </div>
             </div>
@@ -619,6 +623,13 @@ const STATUS_FILTERS = [
     .tc-host-blk { display: flex; align-items: center; gap: 6px; }
     .tc-hav { width: 24px; height: 24px; border-radius: 50%; font-size: .66rem; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .tc-hname { font-size: .76rem; color: #555; font-weight: 600; }
+    .tc-trav-stack { display: flex; align-items: center; }
+    .tc-trav-av { border: 2px solid #fff; border-radius: 50%; margin-left: -8px; }
+    .tc-trav-more {
+      margin-left: -8px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff;
+      background: #eef2ff; color: #1269f3; font-size: .58rem; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
     .tc-join {
       padding: 6px 12px; border-radius: 50px; background: #1269f3; color: #fff;
       border: none; font-size: .76rem; font-weight: 700; cursor: pointer; transition: background .13s;
@@ -647,7 +658,8 @@ const STATUS_FILTERS = [
     }
     .trips-grid.list-mode .tc-price-blk { flex-direction: column; align-items: flex-end; gap: 0; }
     .trips-grid.list-mode .tc-hav,
-    .trips-grid.list-mode .tc-hname { display: none; }
+    .trips-grid.list-mode .tc-hname,
+    .trips-grid.list-mode .tc-trav-stack { display: none; }
     .trips-grid.list-mode .tc-host-blk { justify-content: flex-end; }
 
     /* ── URGENCY (fill bar + chip) ── */
