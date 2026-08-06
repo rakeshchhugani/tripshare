@@ -263,6 +263,7 @@ const STATUS_FILTERS = [
               <div class="tc-tags">
                 <span class="tc-tag">{{ t.travelMode }}</span>
                 <div class="tc-trav-stack" *ngIf="approvedMembers(t).length > 0">
+                  <span class="tc-trav-count">{{ approvedMembers(t).length + 1 }} members</span>
                   <app-avatar *ngFor="let m of approvedMembers(t).slice(0, 3)" class="tc-trav-av" [name]="m.travelerName" [url]="m.travelerAvatarUrl" [size]="20"></app-avatar>
                   <span class="tc-trav-more" *ngIf="approvedMembers(t).length > 3">+{{ approvedMembers(t).length - 3 }}</span>
                 </div>
@@ -624,6 +625,7 @@ const STATUS_FILTERS = [
     .tc-hav { width: 24px; height: 24px; border-radius: 50%; font-size: .66rem; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .tc-hname { font-size: .76rem; color: #555; font-weight: 600; }
     .tc-trav-stack { display: flex; align-items: center; }
+    .tc-trav-count { font-size: .68rem; color: #777; font-weight: 600; white-space: nowrap; margin-right: 5px; }
     .tc-trav-av { border: 2px solid #fff; border-radius: 50%; margin-left: -8px; }
     .tc-trav-more {
       margin-left: -8px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff;
