@@ -262,6 +262,10 @@ const STATUS_FILTERS = [
               </p>
               <div class="tc-tags">
                 <span class="tc-tag">{{ t.travelMode }}</span>
+                <div class="tc-trav-stack" *ngIf="approvedMembers(t).length > 0">
+                  <app-avatar *ngFor="let m of approvedMembers(t).slice(0, 3)" class="tc-trav-av" [name]="m.travelerName" [url]="m.travelerAvatarUrl" [size]="20"></app-avatar>
+                  <span class="tc-trav-more" *ngIf="approvedMembers(t).length > 3">+{{ approvedMembers(t).length - 3 }}</span>
+                </div>
               </div>
             </div>
             <div class="tc-foot">
@@ -272,10 +276,6 @@ const STATUS_FILTERS = [
               <div class="tc-host-blk">
                 <app-avatar class="tc-hav" [name]="t.host.name" [url]="t.host.avatarUrl" [size]="24"></app-avatar>
                 <span class="tc-hname">{{ t.host.name.split(' ')[0] }}</span>
-                <div class="tc-trav-stack" *ngIf="approvedMembers(t).length > 0">
-                  <app-avatar *ngFor="let m of approvedMembers(t).slice(0, 3)" class="tc-trav-av" [name]="m.travelerName" [url]="m.travelerAvatarUrl" [size]="20"></app-avatar>
-                  <span class="tc-trav-more" *ngIf="approvedMembers(t).length > 3">+{{ approvedMembers(t).length - 3 }}</span>
-                </div>
                 <button class="tc-join" (click)="joinTrip(t, $event)">{{ coTravelerBadge(t) ? 'View' : 'Join' }} &rarr;</button>
               </div>
             </div>
@@ -604,7 +604,7 @@ const STATUS_FILTERS = [
     .tc-title { font-size: .9rem; font-weight: 700; margin: 0; color: #111; line-height: 1.3; flex: 1; }
     .tc-verif { font-size: .7rem; font-weight: 600; color: #0b5f4b; background: #d1fae5; border-radius: 50px; padding: 2px 7px; white-space: nowrap; flex-shrink: 0; }
     .tc-meta { font-size: .76rem; color: #666; margin: 0; display: flex; align-items: center; gap: 5px; }
-    .tc-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .tc-tags { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
     .tc-tag { font-size: .7rem; font-weight: 600; padding: 2px 8px; border-radius: 50px; background: #f0f4ff; color: #1269f3; }
     .dur-chip { font-size:10.5px; font-weight:800; padding:1px 7px; border-radius:999px; white-space:nowrap; }
     .dur-duration { background:#f0fdf4; color:#15803d; }
@@ -658,8 +658,7 @@ const STATUS_FILTERS = [
     }
     .trips-grid.list-mode .tc-price-blk { flex-direction: column; align-items: flex-end; gap: 0; }
     .trips-grid.list-mode .tc-hav,
-    .trips-grid.list-mode .tc-hname,
-    .trips-grid.list-mode .tc-trav-stack { display: none; }
+    .trips-grid.list-mode .tc-hname { display: none; }
     .trips-grid.list-mode .tc-host-blk { justify-content: flex-end; }
 
     /* ── URGENCY (fill bar + chip) ── */
