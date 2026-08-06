@@ -1781,7 +1781,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .similar-card { padding:16px !important; }
     .similar-card h3 { margin-bottom:14px; font-size:14px; }
     .similar-list { display:flex; flex-direction:column; gap:12px; }
-    .similar-item { display:flex; gap:10px; text-decoration:none; align-items:flex-start; transition:opacity .15s; }
+    .similar-item { display:flex; gap:10px; text-decoration:none; align-items:flex-start; transition:opacity .15s; min-width:0; }
     .similar-item:hover { opacity:.82; }
     .similar-img { width:60px; height:48px; border-radius:8px; object-fit:cover; flex-shrink:0; }
     .similar-info { display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
