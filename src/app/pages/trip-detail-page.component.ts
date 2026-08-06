@@ -833,6 +833,12 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 </form>
               </ng-container>
 
+              <!-- Removed by host -->
+              <div *ngIf="currentUserRole() === 'removed'" class="bk-notice rejected-state">
+                <strong>You were removed from this trip</strong>
+                <p>The host removed you from this trip and your seat was released.</p>
+              </div>
+
               <!-- Member withdraw (open trip) -->
               <ng-container *ngIf="currentUserRole() === 'member' && trip()!.status === 'open' && isUpcomingTrip()">
                 <div class="withdraw-row" *ngIf="!confirmWithdraw()">
@@ -2171,7 +2177,7 @@ export class TripDetailPageComponent implements OnDestroy {
   readonly confirmDeleteExpenseId = signal<number | null>(null);
   readonly deletingExpenseId = signal<number | null>(null);
 
-  readonly currentUserRole = computed<'host' | 'member' | 'pending' | 'rejected' | 'withdrawn' | 'none'>(() => {
+  readonly currentUserRole = computed<'host' | 'member' | 'pending' | 'rejected' | 'withdrawn' | 'removed' | 'none'>(() => {
     const user = this.auth.user();
     const trip = this.trip();
     if (!user || !trip) return 'none';
@@ -2181,6 +2187,7 @@ export class TripDetailPageComponent implements OnDestroy {
     if (req?.status === 'pending') return 'pending';
     if (req?.status === 'rejected') return 'rejected';
     if (req?.status === 'withdrawn') return 'withdrawn';
+    if (req?.status === 'removed') return 'removed';
     return 'none';
   });
 
