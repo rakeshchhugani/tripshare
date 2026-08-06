@@ -9,6 +9,7 @@ import { AuthService } from '../services/auth.service';
 import { effectiveTripBadge, tripStatusLabel } from '../utils/trip-status.util';
 import { SeoService } from '../services/seo.service';
 import { tripSlug } from '../utils/trip-slug.util';
+import { AvatarComponent } from '../components/avatar.component';
 
 const CATEGORIES = [
   { id: 'all',       label: 'All',       icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>` },
@@ -19,7 +20,6 @@ const CATEGORIES = [
   { id: 'beach',     label: 'Beach',     icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8"/><path d="M4.93 10.93 A10 10 0 0 1 19.07 10.93"/><path d="M2 18h20"/><path d="M5 21l7-3 7 3"/></svg>` },
 ];
 
-const AVATAR_COLORS = ['#1269f3','#0b5f4b','#b0388a','#e56c0a','#2a5bd7','#7c3aed','#047857'];
 const VIBES   = ['Chill','Scenic','Adventure','Flexible','Fast'];
 
 function travelPhoto(destination: string, title = '', params = 'w=800&h=500', category?: string | null): string {
@@ -74,7 +74,7 @@ const STATUS_FILTERS = [
 @Component({
   selector: 'app-discover-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, AvatarComponent],
   template: `
 <div class="disc-root">
 
@@ -270,7 +270,7 @@ const STATUS_FILTERS = [
                 <span class="tc-pp">/pp</span>
               </div>
               <div class="tc-host-blk">
-                <span class="tc-hav" [style.background]="avatarColor(t.host.name)">{{ t.host.name[0] }}</span>
+                <app-avatar class="tc-hav" [name]="t.host.name" [url]="t.host.avatarUrl" [size]="24"></app-avatar>
                 <span class="tc-hname">{{ t.host.name.split(' ')[0] }}</span>
                 <button class="tc-join" (click)="joinTrip(t, $event)">{{ coTravelerBadge(t) ? 'View' : 'Join' }} &rarr;</button>
               </div>
@@ -1012,8 +1012,6 @@ export class DiscoverPageComponent {
   destImage(dest: string): string {
     return travelPhoto(dest, '', 'w=400&h=600');
   }
-
-  avatarColor(name: string): string { return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length]; }
 
   approvedMembers(trip: Trip): JoinRequest[] { return (trip.requests ?? []).filter(r => r.status === 'approved'); }
 
