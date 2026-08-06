@@ -2681,9 +2681,9 @@ export class TripDetailPageComponent implements OnDestroy {
           error: () => this.loading.set(false)
         });
       },
-      error: () => {
+      error: (err) => {
         this.submittingRequest.set(false);
-        this.requestError.set('Failed to send your request. Please try again.');
+        this.requestError.set(err?.error?.message || 'Failed to send your request. Please try again.');
       }
     });
   }
