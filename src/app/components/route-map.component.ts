@@ -68,7 +68,10 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   async ngAfterViewInit(): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
-    this.L = await import('leaflet');
+    const leafletModule = await import('leaflet');
+    // Leaflet is CommonJS — a dynamic import() wraps its exports under `.default` instead of
+    // exposing them directly, unlike the bundler-level interop a static `import * as` gets.
+    this.L = ((leafletModule as unknown as { default?: L }).default ?? leafletModule) as L;
     this.viewReady = true;
     this.render();
     // The map's container size at init time can be wrong — content above it (host card,
