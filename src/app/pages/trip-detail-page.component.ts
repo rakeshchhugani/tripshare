@@ -1778,7 +1778,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .wtw-icon { width:20px; height:20px; flex-shrink:0; color:#6b7280; stroke-width:1.8; }
 
     /* ── You may also like ── */
-    .similar-card { padding:16px !important; }
+    .similar-card { padding:16px !important; min-width:0; }
     .similar-card h3 { margin-bottom:14px; font-size:14px; }
     .similar-list { display:flex; flex-direction:column; gap:12px; }
     .similar-item { display:flex; gap:10px; text-decoration:none; align-items:flex-start; transition:opacity .15s; min-width:0; }
