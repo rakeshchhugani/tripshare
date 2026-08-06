@@ -8,6 +8,7 @@ import { catchError } from 'rxjs/operators';
 import { HostReliability, PublicUser, UserReview, Trip } from '../models';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { SeoService } from '../services/seo.service';
 import { AvatarComponent } from '../components/avatar.component';
 import { tripSlug } from '../utils/trip-slug.util';
 
@@ -621,6 +622,7 @@ export class UserProfilePageComponent {
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly api = inject(ApiService);
+  private readonly seo = inject(SeoService);
   readonly tripSlug = tripSlug;
   readonly auth = inject(AuthService);
 
@@ -752,6 +754,15 @@ export class UserProfilePageComponent {
           this.hostedTrips.set(trips.hosted as Trip[]);
           this.traveledCount.set(trips.traveledCount);
           this.loading.set(false);
+          const avatar = profile.avatarUrl
+            ? (profile.avatarUrl.startsWith('http') ? profile.avatarUrl : `${mediaBaseUrl}${profile.avatarUrl}`)
+            : `https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(profile.name)}`;
+          this.seo.set({
+            title: `${profile.name}${profile.city ? ` — ${profile.city}` : ''}`,
+            description: profile.bio || `${profile.name} on CoRoute — ${trips.hosted.length} trip${trips.hosted.length !== 1 ? 's' : ''} hosted, ${profile.reviewCount} review${profile.reviewCount !== 1 ? 's' : ''}.`,
+            image: avatar,
+            path: `/users/${profile.id}`
+          });
           this.api.getHostReliability(profile.id).subscribe({
             next: (rel) => this.reliability.set(rel.reliabilityScore !== null ? rel : null),
             error: () => {}
@@ -766,6 +777,7 @@ export class UserProfilePageComponent {
         error: () => {
           this.profile.set(null);
           this.loading.set(false);
+          this.seo.set({ title: 'Profile not found', noindex: true });
         }
       });
     });

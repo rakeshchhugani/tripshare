@@ -1,4 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { tap } from 'rxjs';
 import { AuthResponse, User } from '../models';
 import { ApiService } from './api.service';
@@ -9,7 +10,8 @@ const USER_KEY = 'coroute_user';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly api = inject(ApiService);
-  readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY));
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  readonly token = signal<string | null>(this.isBrowser ? localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) : null);
   readonly user = signal<User | null>(this.readUser());
   readonly isAuthenticated = computed(() => !!this.token() && !!this.user());
   readonly isEmailVerified = computed(() => this.user()?.emailVerified !== false);
@@ -28,7 +30,7 @@ export class AuthService {
 
   updateUser(user: User) {
     this.user.set(user);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    if (this.isBrowser) localStorage.setItem(USER_KEY, JSON.stringify(user));
   }
 
   loadMe() {
@@ -36,7 +38,7 @@ export class AuthService {
     this.api.me().subscribe({
       next: (user) => {
         this.user.set(user);
-        localStorage.setItem(USER_KEY, JSON.stringify(user));
+        if (this.isBrowser) localStorage.setItem(USER_KEY, JSON.stringify(user));
       },
       error: () => this.clearSession()
     });
@@ -49,6 +51,7 @@ export class AuthService {
   clearSession() {
     this.token.set(null);
     this.user.set(null);
+    if (!this.isBrowser) return;
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
@@ -58,6 +61,7 @@ export class AuthService {
   private persistSession(response: AuthResponse, remember = true) {
     this.token.set(response.token);
     this.user.set(response.user);
+    if (!this.isBrowser) return;
     // "Remember me" off -> session storage only, cleared when the browser/tab closes
     const storage = remember ? localStorage : sessionStorage;
     storage.setItem(TOKEN_KEY, response.token);
@@ -65,6 +69,7 @@ export class AuthService {
   }
 
   private readUser(): User | null {
+    if (!this.isBrowser) return null;
     const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
     if (!raw) return null;
     try {

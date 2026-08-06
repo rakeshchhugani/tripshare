@@ -15,7 +15,7 @@ export class AnalyticsService {
   private skippedInitial = false;
 
   trackPageView(path: string, title?: string): void {
-    if (typeof window.gtag !== 'function') return;
+    if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;
     if (!this.skippedInitial) {
       this.skippedInitial = true;
       return;

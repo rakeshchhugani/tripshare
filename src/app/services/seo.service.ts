@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
+import { DOCUMENT } from '@angular/common';
 
 const DEFAULT_TITLE = 'CoRoute — Find Travel Buddies and Shared Trips Across India';
 const DEFAULT_DESCRIPTION = 'Find and join shared road trips, treks, and getaways with verified hosts and travelers across India.';
@@ -20,6 +21,7 @@ export interface SeoOptions {
 export class SeoService {
   private readonly titleService = inject(Title);
   private readonly meta = inject(Meta);
+  private readonly document = inject(DOCUMENT);
 
   set(opts: SeoOptions): void {
     const title = opts.title ? `${opts.title} | CoRoute` : DEFAULT_TITLE;
@@ -49,18 +51,18 @@ export class SeoService {
 
   /** Injects/replaces a single <script type="application/ld+json"> block in <head>. */
   setJsonLd(data: Record<string, unknown>): void {
-    let script = document.getElementById('seo-jsonld') as HTMLScriptElement | null;
+    let script = this.document.getElementById('seo-jsonld') as HTMLScriptElement | null;
     if (!script) {
-      script = document.createElement('script');
+      script = this.document.createElement('script');
       script.id = 'seo-jsonld';
       script.type = 'application/ld+json';
-      document.head.appendChild(script);
+      this.document.head.appendChild(script);
     }
     script.textContent = JSON.stringify({ '@context': 'https://schema.org', ...data });
   }
 
   clearJsonLd(): void {
-    document.getElementById('seo-jsonld')?.remove();
+    this.document.getElementById('seo-jsonld')?.remove();
   }
 
   private updateTag(attr: 'name' | 'property', key: string, content: string): void {
@@ -68,11 +70,11 @@ export class SeoService {
   }
 
   private updateCanonical(url: string): void {
-    let link: HTMLLinkElement | null = document.querySelector('link[rel="canonical"]');
+    let link: HTMLLinkElement | null = this.document.querySelector('link[rel="canonical"]');
     if (!link) {
-      link = document.createElement('link');
+      link = this.document.createElement('link');
       link.setAttribute('rel', 'canonical');
-      document.head.appendChild(link);
+      this.document.head.appendChild(link);
     }
     link.setAttribute('href', url);
   }

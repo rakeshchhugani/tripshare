@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal, HostListener } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { Component, PLATFORM_ID, computed, effect, inject, signal, HostListener } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
@@ -46,7 +46,14 @@ export class App {
   );
   readonly isAuthRoute = computed(() => this.currentUrl().startsWith('/auth'));
 
+  private readonly platformId = inject(PLATFORM_ID);
+
   constructor() {
+    // None of this is relevant to prerendering (auth/notifications/native listeners/analytics
+    // are all live-session, runtime-only concerns) — skip it entirely on the server so the
+    // build doesn't do pointless work or hang on open SSE/WebSocket connections.
+    if (!isPlatformBrowser(this.platformId)) return;
+
     this.auth.loadMe();
     effect(() => this.analytics.trackPageView(this.currentUrl()));
 

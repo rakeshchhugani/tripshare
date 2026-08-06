@@ -1,7 +1,9 @@
-import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, Input, OnChanges, OnDestroy, SimpleChanges, ViewChild } from '@angular/core';
-import * as L from 'leaflet';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { AfterViewInit, Component, ElementRef, Input, OnChanges, OnDestroy, PLATFORM_ID, SimpleChanges, ViewChild, inject } from '@angular/core';
+import type * as Leaflet from 'leaflet';
 import { RoutePoint } from '../models';
+
+type L = typeof Leaflet;
 
 const KIND_COLOR: Record<RoutePoint['kind'], string> = {
   pickup: '#1269f3',
@@ -51,15 +53,22 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() points: RoutePoint[] = [];
   @ViewChild('mapEl') mapEl!: ElementRef<HTMLDivElement>;
 
+  private readonly platformId = inject(PLATFORM_ID);
+
   readonly KIND_COLOR = KIND_COLOR;
   readonly KIND_LABEL = KIND_LABEL;
 
-  private map: L.Map | null = null;
+  // Leaflet touches `window` at module-load time, which crashes server-side prerendering — it's
+  // loaded dynamically here so the import itself never happens outside the browser.
+  private L: L | null = null;
+  private map: Leaflet.Map | null = null;
   private viewReady = false;
   private resizeObserver: ResizeObserver | null = null;
-  private lastBounds: L.LatLngBounds | null = null;
+  private lastBounds: Leaflet.LatLngBounds | null = null;
 
-  ngAfterViewInit(): void {
+  async ngAfterViewInit(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.L = await import('leaflet');
     this.viewReady = true;
     this.render();
     // The map's container size at init time can be wrong — content above it (host card,
@@ -85,23 +94,24 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private render(): void {
+    if (!this.L) return;
     if (!this.map) {
-      this.map = L.map(this.mapEl.nativeElement, { scrollWheelZoom: false });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      this.map = this.L.map(this.mapEl.nativeElement, { scrollWheelZoom: false });
+      this.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 18
       }).addTo(this.map);
     }
     this.map.eachLayer(layer => {
-      if (layer instanceof L.Marker || layer instanceof L.Polyline) this.map!.removeLayer(layer);
+      if (layer instanceof this.L!.Marker || layer instanceof this.L!.Polyline) this.map!.removeLayer(layer);
     });
 
     if (!this.points.length) return;
 
-    const latLngs = this.points.map(p => L.latLng(p.lat, p.lng));
+    const latLngs = this.points.map(p => this.L!.latLng(p.lat, p.lng));
     this.points.forEach(p => {
       const color = KIND_COLOR[p.kind];
-      const icon = L.divIcon({
+      const icon = this.L!.divIcon({
         className: 'rm-pin',
         html: `<svg width="28" height="36" viewBox="0 0 24 32" style="display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))">
           <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12z" fill="${color}"/>
@@ -110,16 +120,16 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         iconSize: [28, 36],
         iconAnchor: [14, 36]
       });
-      L.marker([p.lat, p.lng], { icon }).addTo(this.map!).bindPopup(`<strong>${p.label}</strong><br>${KIND_LABEL[p.kind]}`);
+      this.L!.marker([p.lat, p.lng], { icon }).addTo(this.map!).bindPopup(`<strong>${p.label}</strong><br>${KIND_LABEL[p.kind]}`);
     });
-    L.polyline(latLngs, { color: '#1269f3', weight: 4, opacity: 0.75, dashArray: '1,10', lineCap: 'round' }).addTo(this.map);
+    this.L.polyline(latLngs, { color: '#1269f3', weight: 4, opacity: 0.75, dashArray: '1,10', lineCap: 'round' }).addTo(this.map);
 
     this.map.invalidateSize();
     if (latLngs.length === 1) {
       this.lastBounds = null;
       this.map.setView(latLngs[0], 12);
     } else {
-      this.lastBounds = L.latLngBounds(latLngs);
+      this.lastBounds = this.L.latLngBounds(latLngs);
       this.map.fitBounds(this.lastBounds, { padding: [32, 32] });
     }
   }

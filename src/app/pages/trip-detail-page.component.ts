@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { ChangeDetectorRef, Component, computed, effect, inject, signal, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -1889,6 +1889,7 @@ export class TripDetailPageComponent implements OnDestroy {
   private readonly notif = inject(NotificationService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly seo = inject(SeoService);
+  private readonly document = inject(DOCUMENT);
   readonly tripSlug = tripSlug;
   private expenseEventSource: EventSource | null = null;
 
@@ -2341,9 +2342,9 @@ export class TripDetailPageComponent implements OnDestroy {
   constructor() {
     effect(() => {
       if (this.stickyCta()) {
-        document.body.classList.add('trip-detail-open');
+        this.document.body.classList.add('trip-detail-open');
       } else {
-        document.body.classList.remove('trip-detail-open');
+        this.document.body.classList.remove('trip-detail-open');
       }
     });
 
@@ -2485,7 +2486,7 @@ export class TripDetailPageComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    document.body.classList.remove('trip-detail-open');
+    this.document.body.classList.remove('trip-detail-open');
     this.expenseEventSource?.close();
   }
 
