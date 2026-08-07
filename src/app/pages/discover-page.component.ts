@@ -625,8 +625,9 @@ const STATUS_FILTERS = [
     .tc-hav { width: 24px; height: 24px; border-radius: 50%; font-size: .66rem; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .tc-hname { font-size: .76rem; color: #555; font-weight: 600; }
     .tc-trav-stack { display: flex; align-items: center; }
-    .tc-trav-count { font-size: .68rem; color: #777; font-weight: 600; white-space: nowrap; margin-right: 5px; }
-    .tc-trav-av { border: 2px solid #fff; border-radius: 50%; margin-left: -8px; }
+    .tc-trav-count { font-size: .68rem; color: #777; font-weight: 600; white-space: nowrap; margin-right: 6px; }
+    .tc-trav-av { border: 2px solid #fff; border-radius: 50%; }
+    .tc-trav-av:not(:first-of-type) { margin-left: -8px; }
     .tc-trav-more {
       margin-left: -8px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff;
       background: #eef2ff; color: #1269f3; font-size: .58rem; font-weight: 800;
