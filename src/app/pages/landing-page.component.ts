@@ -2,6 +2,7 @@
 import { Component, computed, HostListener, inject, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { LandingData, LandingReview, TopHost, Trip, JoinRequest } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
@@ -388,6 +389,30 @@ function avatarColor(name: string): string {
         </div>
       </a>
     </ng-template>
+
+    <!-- ── PROMO VIDEO ── -->
+    <section class="promo-section">
+      <div class="container promo-layout">
+        <div class="promo-text">
+          <span class="eyebrow">Why CoRoute exists</span>
+          <h2 class="promo-title">Traveling solo shouldn't mean traveling alone</h2>
+          <p class="promo-sub">Planning a trip by yourself is expensive, and finding people you actually trust to travel with is harder still. CoRoute connects you with verified travelers headed the same way, so you split the cost, share the journey, and never go it alone.</p>
+        </div>
+        <div class="promo-video-wrap">
+          <ng-container *ngIf="!videoPlaying(); else videoTpl">
+            <button type="button" class="promo-poster" [style.backgroundImage]="'url(' + promoPoster + ')'" (click)="playPromoVideo()">
+              <span class="promo-play-btn" *ngIf="promoVideoId">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+              <span class="promo-soon-badge" *ngIf="!promoVideoId">Video coming soon</span>
+            </button>
+          </ng-container>
+          <ng-template #videoTpl>
+            <iframe class="promo-video" [src]="promoEmbedUrl()" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen frameborder="0"></iframe>
+          </ng-template>
+        </div>
+      </div>
+    </section>
 
     <!-- ── HOW IT WORKS ── -->
     <section class="hiw-section">
@@ -1219,6 +1244,41 @@ function avatarColor(name: string): string {
     }
     .th-profile-btn:hover { background: #dbe8ff; border-color: #1269f3; }
 
+    /* ── PROMO VIDEO ── */
+    .promo-section { padding: 52px 0; background: #fff; }
+    .promo-layout { display: flex; flex-direction: column; gap: 28px; }
+    .promo-text { flex: 1; }
+    .promo-text .eyebrow { margin-bottom: 10px; display: inline-block; }
+    .promo-title { margin: 0 0 12px; font-size: 24px; font-weight: 900; color: #111; line-height: 1.25; }
+    .promo-sub { margin: 0; font-size: 14.5px; color: #666; line-height: 1.6; max-width: 480px; }
+    .promo-video-wrap { flex: 1; display: flex; justify-content: center; }
+    .promo-poster, .promo-video {
+      display: block; width: 100%; max-width: 320px; aspect-ratio: 9/16; border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(20,69,128,.14);
+    }
+    .promo-poster {
+      position: relative; background-size: cover; background-position: center;
+      border: none; padding: 0; cursor: default; overflow: hidden;
+    }
+    .promo-poster::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.35));
+    }
+    .promo-play-btn {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1;
+      width: 64px; height: 64px; border-radius: 50%; background: rgba(18,105,243,.92);
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+      transition: transform .15s;
+    }
+    .promo-poster:has(.promo-play-btn) { cursor: pointer; }
+    .promo-poster:has(.promo-play-btn):hover .promo-play-btn { transform: translate(-50%, -50%) scale(1.08); }
+    .promo-soon-badge {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1;
+      padding: 8px 18px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff;
+      font-size: 13px; font-weight: 700; white-space: nowrap;
+    }
+    .promo-video { background: #000; }
+
     /* ── HOW IT WORKS ── */
     .hiw-section { padding: 52px 0 52px; background: #f8fafb; }
 
@@ -1484,6 +1544,8 @@ function avatarColor(name: string): string {
       .hiw-layout { flex-direction: row; align-items: flex-start; gap: 60px; }
       .hiw-left { flex: 0 0 400px; }
       .hiw-title { font-size: 26px; }
+      .promo-layout { flex-direction: row; align-items: center; gap: 60px; }
+      .promo-video-wrap { justify-content: flex-end; }
       .hiw-right { flex: 1; }
       .testi-scroll { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; padding: 4px 0 20px; width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
       .testi-card { min-width: unset; width: auto; }
@@ -1497,12 +1559,28 @@ export class LandingPageComponent implements OnDestroy {
   private readonly api    = inject(ApiService);
   private readonly router = inject(Router);
   private readonly seo    = inject(SeoService);
+  private readonly sanitizer = inject(DomSanitizer);
   readonly tripSlug = tripSlug;
 
   readonly landing      = signal<LandingData | null>(null);
   readonly heroImages   = HERO_IMAGES;
   readonly heroImgIndex = signal(0);
   readonly heroReady    = signal(false);
+
+  readonly promoVideoId = 'QPWcMccVUVE';
+  readonly promoPoster = HERO_IMAGES[0];
+  readonly videoPlaying = signal(false);
+  readonly promoEmbedUrl = computed<SafeResourceUrl | null>(() => {
+    if (!this.promoVideoId) return null;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
+      `https://www.youtube-nocookie.com/embed/${this.promoVideoId}?autoplay=1&rel=0&playsinline=1`
+    );
+  });
+
+  playPromoVideo(): void {
+    if (!this.promoVideoId) return;
+    this.videoPlaying.set(true);
+  }
   readonly weekendRange = (() => {
     const now = new Date();
     const day = now.getDay();
