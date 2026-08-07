@@ -397,19 +397,30 @@ function avatarColor(name: string): string {
           <span class="eyebrow">Why CoRoute exists</span>
           <h2 class="promo-title">Traveling solo shouldn't mean traveling alone</h2>
           <p class="promo-sub">Planning a trip by yourself is expensive, and finding people you actually trust to travel with is harder still. CoRoute connects you with verified travelers headed the same way, so you split the cost, share the journey, and never go it alone.</p>
+
+          <a routerLink="/discover" class="promo-cta">
+            Explore trips
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
         </div>
         <div class="promo-video-wrap">
-          <ng-container *ngIf="!videoPlaying(); else videoTpl">
-            <button type="button" class="promo-poster" [style.backgroundImage]="'url(' + promoPoster + ')'" (click)="playPromoVideo()">
-              <span class="promo-play-btn" *ngIf="promoVideoId">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
-              </span>
-              <span class="promo-soon-badge" *ngIf="!promoVideoId">Video coming soon</span>
-            </button>
-          </ng-container>
-          <ng-template #videoTpl>
-            <iframe class="promo-video" [src]="promoEmbedUrl()" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen frameborder="0"></iframe>
-          </ng-template>
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <ng-container *ngIf="!videoPlaying(); else videoTpl">
+                <button type="button" class="promo-poster" [style.backgroundImage]="'url(' + promoPoster + ')'" (click)="playPromoVideo()">
+                  <span class="promo-play-btn" *ngIf="promoVideoId">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+                  </span>
+                  <span class="promo-soon-badge" *ngIf="!promoVideoId">Video coming soon</span>
+                </button>
+              </ng-container>
+              <ng-template #videoTpl>
+                <iframe class="promo-video" [src]="promoEmbedUrl()" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen frameborder="0"></iframe>
+              </ng-template>
+            </div>
+            <div class="phone-home-bar"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -1245,20 +1256,44 @@ function avatarColor(name: string): string {
     .th-profile-btn:hover { background: #dbe8ff; border-color: #1269f3; }
 
     /* ── PROMO VIDEO ── */
-    .promo-section { padding: 52px 0; background: #fff; }
+    .promo-section { padding: 52px 0; background: #f8fafb; }
     .promo-layout { display: flex; flex-direction: column; gap: 28px; }
     .promo-text { flex: 1; }
     .promo-text .eyebrow { margin-bottom: 10px; display: inline-block; }
     .promo-title { margin: 0 0 12px; font-size: 24px; font-weight: 900; color: #111; line-height: 1.25; }
     .promo-sub { margin: 0; font-size: 14.5px; color: #666; line-height: 1.6; max-width: 480px; }
-    .promo-video-wrap { flex: 1; display: flex; justify-content: center; }
-    .promo-poster, .promo-video {
-      display: block; width: 100%; max-width: 320px; aspect-ratio: 9/16; border-radius: 20px;
-      box-shadow: 0 20px 50px rgba(20,69,128,.14);
+    .promo-cta {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 48px; padding: 0 26px; border-radius: 14px; margin-top: 24px;
+      background: #1269f3; color: #fff; text-decoration: none;
+      font-size: 14.5px; font-weight: 800; box-shadow: 0 8px 24px rgba(18,105,243,.28);
+      transition: transform .14s;
     }
+    .promo-cta:hover { transform: translateY(-2px); }
+    .promo-video-wrap { flex: 1; display: flex; justify-content: center; }
+
+    /* Phone bezel — makes the vertical clip read as "this is your phone", not an oddly-shaped box */
+    .phone-frame {
+      position: relative; width: 100%; max-width: 280px; aspect-ratio: 9/18.5;
+      background: #0c0c0e; border-radius: 46px; padding: 14px 12px;
+      box-shadow: 0 25px 60px rgba(20,69,128,.22), 0 0 0 2px rgba(255,255,255,.06) inset;
+    }
+    .phone-notch {
+      position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2;
+      width: 84px; height: 20px; background: #0c0c0e; border-radius: 0 0 14px 14px;
+    }
+    .phone-home-bar {
+      position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); z-index: 2;
+      width: 84px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.35);
+    }
+    .phone-screen {
+      width: 100%; height: 100%; border-radius: 32px; overflow: hidden;
+      position: relative; background: #000;
+    }
+    .promo-poster, .promo-video { display: block; width: 100%; height: 100%; border: none; }
     .promo-poster {
       position: relative; background-size: cover; background-position: center;
-      border: none; padding: 0; cursor: default; overflow: hidden;
+      padding: 0; cursor: default; overflow: hidden;
     }
     .promo-poster::after {
       content: ''; position: absolute; inset: 0;
@@ -1266,7 +1301,7 @@ function avatarColor(name: string): string {
     }
     .promo-play-btn {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1;
-      width: 64px; height: 64px; border-radius: 50%; background: rgba(18,105,243,.92);
+      width: 60px; height: 60px; border-radius: 50%; background: rgba(18,105,243,.92);
       display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,.25);
       transition: transform .15s;
     }
@@ -1277,7 +1312,6 @@ function avatarColor(name: string): string {
       padding: 8px 18px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff;
       font-size: 13px; font-weight: 700; white-space: nowrap;
     }
-    .promo-video { background: #000; }
 
     /* ── HOW IT WORKS ── */
     .hiw-section { padding: 52px 0 52px; background: #f8fafb; }
