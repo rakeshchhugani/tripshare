@@ -183,7 +183,7 @@ function avatarColor(name: string): string {
         </div>
         <div class="hero-video-thumb-text">
           <strong>Watch how CoRoute works</strong>
-          <span>See travelers connect &amp; explore</span>
+          <span>See how travelers connect &amp; explore</span>
         </div>
       </button>
     </section>
