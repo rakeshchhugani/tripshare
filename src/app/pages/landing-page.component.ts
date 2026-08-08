@@ -1641,7 +1641,7 @@ function avatarColor(name: string): string {
       .hiw-layout { flex-direction: row; align-items: flex-start; gap: 60px; }
       .hiw-left { flex: 0 0 400px; }
       .hiw-title { font-size: 26px; }
-      .hero-video-thumb { display: flex; }
+      .hero-video-thumb { display: flex; right: max(24px, calc((100% - 1180px) / 2)); }
       .mobile-promo-wrap { display: none; }
       .hiw-right { flex: 1; }
       .testi-scroll { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; padding: 4px 0 20px; width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
