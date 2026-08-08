@@ -393,6 +393,20 @@ function avatarColor(name: string): string {
     <!-- ── PROMO VIDEO ── -->
     <section class="promo-section">
       <div class="container promo-layout">
+        <div class="promo-thumb-wrap">
+          <button type="button" class="promo-thumb-card" (click)="openVideoModal()">
+            <div class="promo-thumb-img" [style.backgroundImage]="'url(' + promoPoster + ')'">
+              <span class="promo-thumb-play">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+            </div>
+            <div class="promo-thumb-text">
+              <strong>Watch how CoRoute works</strong>
+              <span>30 sec video &middot; See how travelers connect and explore together</span>
+            </div>
+            <svg class="promo-thumb-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
         <div class="promo-text">
           <span class="eyebrow">Why CoRoute exists</span>
           <h2 class="promo-title">Traveling solo shouldn't mean traveling alone</h2>
@@ -403,27 +417,39 @@ function avatarColor(name: string): string {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </a>
         </div>
-        <div class="promo-video-wrap">
-          <div class="phone-frame">
-            <div class="phone-notch"></div>
-            <div class="phone-screen">
-              <ng-container *ngIf="!videoPlaying(); else videoTpl">
-                <button type="button" class="promo-poster" [style.backgroundImage]="'url(' + promoPoster + ')'" (click)="playPromoVideo()">
-                  <span class="promo-play-btn" *ngIf="promoVideoId">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
-                  </span>
-                  <span class="promo-soon-badge" *ngIf="!promoVideoId">Video coming soon</span>
-                </button>
-              </ng-container>
-              <ng-template #videoTpl>
-                <iframe class="promo-video" [src]="promoEmbedUrl()" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen frameborder="0"></iframe>
-              </ng-template>
-            </div>
-            <div class="phone-home-bar"></div>
-          </div>
-        </div>
       </div>
     </section>
+
+    <!-- ── PROMO VIDEO MODAL ── -->
+    <div class="video-modal-backdrop" *ngIf="videoModalOpen()" (click)="closeVideoModal()">
+      <div class="video-modal" (click)="$event.stopPropagation()">
+        <button type="button" class="video-modal-close" (click)="closeVideoModal()" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <div class="video-modal-media">
+          <ng-container *ngIf="!videoPlaying(); else modalVideoTpl">
+            <div class="video-modal-poster" [style.backgroundImage]="'url(' + promoPoster + ')'">
+              <span class="video-modal-play" *ngIf="promoVideoId" (click)="playPromoVideo()">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+              <span class="promo-soon-badge" *ngIf="!promoVideoId">Video coming soon</span>
+            </div>
+          </ng-container>
+          <ng-template #modalVideoTpl>
+            <iframe class="video-modal-iframe" [src]="promoEmbedUrl()" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen frameborder="0"></iframe>
+          </ng-template>
+        </div>
+        <div class="video-modal-text">
+          <h3>See how CoRoute brings travelers together!</h3>
+          <p>Watch a quick video to see how real people explore, connect, and travel together.</p>
+          <button type="button" class="video-modal-watch-btn" *ngIf="!videoPlaying() && promoVideoId" (click)="playPromoVideo()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            Watch video
+          </button>
+          <button type="button" class="video-modal-later-btn" (click)="closeVideoModal()">Maybe later</button>
+        </div>
+      </div>
+    </div>
 
     <!-- ── HOW IT WORKS ── -->
     <section class="hiw-section">
@@ -1257,7 +1283,7 @@ function avatarColor(name: string): string {
 
     /* ── PROMO VIDEO ── */
     .promo-section { padding: 52px 0; background: #f8fafb; }
-    .promo-layout { display: flex; flex-direction: column; gap: 28px; }
+    .promo-layout { display: flex; flex-direction: column-reverse; gap: 24px; }
     .promo-text { flex: 1; }
     .promo-text .eyebrow { margin-bottom: 10px; display: inline-block; }
     .promo-title { margin: 0 0 12px; font-size: 24px; font-weight: 900; color: #111; line-height: 1.25; }
@@ -1270,47 +1296,79 @@ function avatarColor(name: string): string {
       transition: transform .14s;
     }
     .promo-cta:hover { transform: translateY(-2px); }
-    .promo-video-wrap { flex: 1; display: flex; justify-content: center; }
 
-    /* Phone bezel — makes the vertical clip read as "this is your phone", not an oddly-shaped box */
-    .phone-frame {
-      position: relative; width: 100%; max-width: 280px; aspect-ratio: 9/18.5;
-      background: #0c0c0e; border-radius: 46px; padding: 14px 12px;
-      box-shadow: 0 25px 60px rgba(20,69,128,.22), 0 0 0 2px rgba(255,255,255,.06) inset;
+    /* Compact horizontal thumbnail card — click opens the video modal */
+    .promo-thumb-wrap { flex: 1; }
+    .promo-thumb-card {
+      display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px;
+      background: #fff; border: 1px solid #e8ecf2; border-radius: 16px; padding: 10px;
+      box-shadow: 0 10px 30px rgba(20,69,128,.08); cursor: pointer; text-align: left;
+      transition: box-shadow .15s, transform .15s;
     }
-    .phone-notch {
-      position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2;
-      width: 84px; height: 20px; background: #0c0c0e; border-radius: 0 0 14px 14px;
+    .promo-thumb-card:hover { box-shadow: 0 14px 34px rgba(20,69,128,.14); transform: translateY(-1px); }
+    .promo-thumb-img {
+      position: relative; flex-shrink: 0; width: 92px; height: 68px; border-radius: 10px;
+      background-size: cover; background-position: center;
     }
-    .phone-home-bar {
-      position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); z-index: 2;
-      width: 84px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.35);
+    .promo-thumb-play {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 34px; height: 34px; border-radius: 50%; background: rgba(18,105,243,.92);
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,.25);
     }
-    .phone-screen {
-      width: 100%; height: 100%; border-radius: 32px; overflow: hidden;
-      position: relative; background: #000;
+    .promo-thumb-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .promo-thumb-text strong { font-size: 14px; color: #111; font-weight: 800; }
+    .promo-thumb-text span { font-size: 12px; color: #777; line-height: 1.4; }
+    .promo-thumb-chevron { flex-shrink: 0; color: #aab2c0; }
+
+    /* ── VIDEO MODAL ── */
+    .video-modal-backdrop {
+      position: fixed; inset: 0; z-index: 1000; background: rgba(10,16,32,.6);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
     }
-    .promo-poster, .promo-video { display: block; width: 100%; height: 100%; border: none; }
-    .promo-poster {
-      position: relative; background-size: cover; background-position: center;
-      padding: 0; cursor: default; overflow: hidden;
+    .video-modal {
+      position: relative; width: 100%; max-width: 640px; background: #fff; border-radius: 22px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.35); overflow: hidden;
+      display: flex; flex-direction: column;
     }
-    .promo-poster::after {
+    .video-modal-close {
+      position: absolute; top: 14px; right: 14px; z-index: 2;
+      width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(0,0,0,.45); color: #fff;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .video-modal-media { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; }
+    .video-modal-poster {
+      position: relative; width: 100%; height: 100%; background-size: cover; background-position: center;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .video-modal-poster::after {
       content: ''; position: absolute; inset: 0;
-      background: linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.35));
+      background: linear-gradient(180deg, rgba(0,0,0,.1), rgba(0,0,0,.4));
     }
-    .promo-play-btn {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1;
-      width: 60px; height: 60px; border-radius: 50%; background: rgba(18,105,243,.92);
-      display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,.25);
-      transition: transform .15s;
+    .video-modal-play {
+      position: relative; z-index: 1; width: 56px; height: 56px; border-radius: 50%;
+      background: rgba(18,105,243,.92); display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,.3); cursor: pointer; transition: transform .15s;
     }
-    .promo-poster:has(.promo-play-btn) { cursor: pointer; }
-    .promo-poster:has(.promo-play-btn):hover .promo-play-btn { transform: translate(-50%, -50%) scale(1.08); }
+    .video-modal-play:hover { transform: scale(1.08); }
+    .video-modal-iframe { display: block; width: 100%; height: 100%; border: none; }
+    .video-modal-text { padding: 22px 26px 26px; }
+    .video-modal-text h3 { margin: 0 0 8px; font-size: 19px; font-weight: 900; color: #111; text-wrap: balance; }
+    .video-modal-text p { margin: 0 0 18px; font-size: 14px; color: #666; line-height: 1.55; }
+    .video-modal-watch-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 44px; padding: 0 22px; border-radius: 12px; border: none; margin-right: 10px;
+      background: #1269f3; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(18,105,243,.28); transition: transform .14s;
+    }
+    .video-modal-watch-btn:hover { transform: translateY(-1px); }
+    .video-modal-later-btn {
+      height: 44px; padding: 0 18px; border-radius: 12px; border: none; background: transparent;
+      color: #777; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .video-modal-later-btn:hover { color: #333; }
     .promo-soon-badge {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1;
-      padding: 8px 18px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff;
-      font-size: 13px; font-weight: 700; white-space: nowrap;
+      position: relative; z-index: 1; padding: 8px 18px; border-radius: 999px;
+      background: rgba(0,0,0,.55); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap;
     }
 
     /* ── HOW IT WORKS ── */
@@ -1579,7 +1637,6 @@ function avatarColor(name: string): string {
       .hiw-left { flex: 0 0 400px; }
       .hiw-title { font-size: 26px; }
       .promo-layout { flex-direction: row; align-items: center; gap: 60px; }
-      .promo-video-wrap { justify-content: flex-end; }
       .hiw-right { flex: 1; }
       .testi-scroll { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; padding: 4px 0 20px; width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
       .testi-card { min-width: unset; width: auto; }
@@ -1604,12 +1661,22 @@ export class LandingPageComponent implements OnDestroy {
   readonly promoVideoId = 'QPWcMccVUVE';
   readonly promoPoster = HERO_IMAGES[0];
   readonly videoPlaying = signal(false);
+  readonly videoModalOpen = signal(false);
   readonly promoEmbedUrl = computed<SafeResourceUrl | null>(() => {
     if (!this.promoVideoId) return null;
     return this.sanitizer.bypassSecurityTrustResourceUrl(
       `https://www.youtube-nocookie.com/embed/${this.promoVideoId}?autoplay=1&rel=0&playsinline=1`
     );
   });
+
+  openVideoModal(): void {
+    this.videoModalOpen.set(true);
+  }
+
+  closeVideoModal(): void {
+    this.videoModalOpen.set(false);
+    this.videoPlaying.set(false);
+  }
 
   playPromoVideo(): void {
     if (!this.promoVideoId) return;
