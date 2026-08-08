@@ -173,6 +173,19 @@ function avatarColor(name: string): string {
         </ul>
 
       </div>
+
+      <!-- Watch how CoRoute works (bottom right, desktop only) -->
+      <button type="button" class="hero-video-thumb" (click)="openVideoModal()">
+        <div class="hero-video-thumb-img" [style.backgroundImage]="'url(' + promoPoster + ')'">
+          <span class="hero-video-thumb-play">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+          </span>
+        </div>
+        <div class="hero-video-thumb-text">
+          <strong>Watch how CoRoute works</strong>
+          <span>30 sec video</span>
+        </div>
+      </button>
     </section>
 
     <!-- ── HERO SEARCH BAR ── -->
@@ -390,35 +403,21 @@ function avatarColor(name: string): string {
       </a>
     </ng-template>
 
-    <!-- ── PROMO VIDEO ── -->
-    <section class="promo-section">
-      <div class="container promo-layout">
-        <div class="promo-thumb-wrap">
-          <button type="button" class="promo-thumb-card" (click)="openVideoModal()">
-            <div class="promo-thumb-img" [style.backgroundImage]="'url(' + promoPoster + ')'">
-              <span class="promo-thumb-play">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
-              </span>
-            </div>
-            <div class="promo-thumb-text">
-              <strong>Watch how CoRoute works</strong>
-              <span>30 sec video &middot; See how travelers connect and explore together</span>
-            </div>
-            <svg class="promo-thumb-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
+    <!-- ── PROMO VIDEO THUMB (mobile only — desktop shows it inside the hero) ── -->
+    <div class="container mobile-promo-wrap">
+      <button type="button" class="mobile-promo-thumb" (click)="openVideoModal()">
+        <div class="mobile-promo-thumb-img" [style.backgroundImage]="'url(' + promoPoster + ')'">
+          <span class="mobile-promo-thumb-play">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+          </span>
         </div>
-        <div class="promo-text">
-          <span class="eyebrow">Why CoRoute exists</span>
-          <h2 class="promo-title">Traveling solo shouldn't mean traveling alone</h2>
-          <p class="promo-sub">Planning a trip by yourself is expensive, and finding people you actually trust to travel with is harder still. CoRoute connects you with verified travelers headed the same way, so you split the cost, share the journey, and never go it alone.</p>
-
-          <a routerLink="/discover" class="promo-cta">
-            Explore trips
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-          </a>
+        <div class="mobile-promo-thumb-text">
+          <strong>Watch how CoRoute works</strong>
+          <span>30 sec video &middot; See how travelers connect and explore together</span>
         </div>
-      </div>
-    </section>
+        <svg class="mobile-promo-thumb-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
 
     <!-- ── PROMO VIDEO MODAL ── -->
     <div class="video-modal-backdrop" *ngIf="videoModalOpen()" (click)="closeVideoModal()">
@@ -1281,44 +1280,50 @@ function avatarColor(name: string): string {
     }
     .th-profile-btn:hover { background: #dbe8ff; border-color: #1269f3; }
 
-    /* ── PROMO VIDEO ── */
-    .promo-section { padding: 52px 0; background: #f8fafb; }
-    .promo-layout { display: flex; flex-direction: column-reverse; gap: 24px; }
-    .promo-text { flex: 1; }
-    .promo-text .eyebrow { margin-bottom: 10px; display: inline-block; }
-    .promo-title { margin: 0 0 12px; font-size: 24px; font-weight: 900; color: #111; line-height: 1.25; }
-    .promo-sub { margin: 0; font-size: 14.5px; color: #666; line-height: 1.6; max-width: 480px; }
-    .promo-cta {
-      display: inline-flex; align-items: center; gap: 8px;
-      height: 48px; padding: 0 26px; border-radius: 14px; margin-top: 24px;
-      background: #1269f3; color: #fff; text-decoration: none;
-      font-size: 14.5px; font-weight: 800; box-shadow: 0 8px 24px rgba(18,105,243,.28);
-      transition: transform .14s;
+    /* ── HERO VIDEO THUMB (bottom right, desktop only) ── */
+    .hero-video-thumb {
+      display: none; position: absolute; z-index: 3; right: 16px; bottom: 16px;
+      align-items: center; gap: 10px; max-width: 260px;
+      background: rgba(255,255,255,.96); border: none; border-radius: 14px; padding: 9px;
+      box-shadow: 0 10px 28px rgba(0,0,0,.16); cursor: pointer; text-align: left;
+      transition: box-shadow .15s, transform .15s;
     }
-    .promo-cta:hover { transform: translateY(-2px); }
+    .hero-video-thumb:hover { box-shadow: 0 14px 34px rgba(0,0,0,.22); transform: translateY(-1px); }
+    .hero-video-thumb-img {
+      position: relative; flex-shrink: 0; width: 64px; height: 48px; border-radius: 9px;
+      background-size: cover; background-position: center;
+    }
+    .hero-video-thumb-play {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 26px; height: 26px; border-radius: 50%; background: rgba(18,105,243,.92);
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,.25);
+    }
+    .hero-video-thumb-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .hero-video-thumb-text strong { font-size: 12.5px; color: #111; font-weight: 800; }
+    .hero-video-thumb-text span { font-size: 11px; color: #777; }
 
-    /* Compact horizontal thumbnail card — click opens the video modal */
-    .promo-thumb-wrap { flex: 1; }
-    .promo-thumb-card {
-      display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px;
+    /* ── PROMO VIDEO THUMB (mobile only) ── */
+    .mobile-promo-wrap { margin: 22px auto; }
+    .mobile-promo-thumb {
+      display: flex; align-items: center; gap: 12px; width: 100%;
       background: #fff; border: 1px solid #e8ecf2; border-radius: 16px; padding: 10px;
       box-shadow: 0 10px 30px rgba(20,69,128,.08); cursor: pointer; text-align: left;
       transition: box-shadow .15s, transform .15s;
     }
-    .promo-thumb-card:hover { box-shadow: 0 14px 34px rgba(20,69,128,.14); transform: translateY(-1px); }
-    .promo-thumb-img {
+    .mobile-promo-thumb:hover { box-shadow: 0 14px 34px rgba(20,69,128,.14); transform: translateY(-1px); }
+    .mobile-promo-thumb-img {
       position: relative; flex-shrink: 0; width: 92px; height: 68px; border-radius: 10px;
       background-size: cover; background-position: center;
     }
-    .promo-thumb-play {
+    .mobile-promo-thumb-play {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: 34px; height: 34px; border-radius: 50%; background: rgba(18,105,243,.92);
       display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,.25);
     }
-    .promo-thumb-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-    .promo-thumb-text strong { font-size: 14px; color: #111; font-weight: 800; }
-    .promo-thumb-text span { font-size: 12px; color: #777; line-height: 1.4; }
-    .promo-thumb-chevron { flex-shrink: 0; color: #aab2c0; }
+    .mobile-promo-thumb-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .mobile-promo-thumb-text strong { font-size: 14px; color: #111; font-weight: 800; }
+    .mobile-promo-thumb-text span { font-size: 12px; color: #777; line-height: 1.4; }
+    .mobile-promo-thumb-chevron { flex-shrink: 0; color: #aab2c0; }
 
     /* ── VIDEO MODAL ── */
     .video-modal-backdrop {
@@ -1636,7 +1641,8 @@ function avatarColor(name: string): string {
       .hiw-layout { flex-direction: row; align-items: flex-start; gap: 60px; }
       .hiw-left { flex: 0 0 400px; }
       .hiw-title { font-size: 26px; }
-      .promo-layout { flex-direction: row; align-items: center; gap: 60px; }
+      .hero-video-thumb { display: flex; }
+      .mobile-promo-wrap { display: none; }
       .hiw-right { flex: 1; }
       .testi-scroll { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; padding: 4px 0 20px; width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
       .testi-card { min-width: unset; width: auto; }
