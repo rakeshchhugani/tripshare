@@ -20,8 +20,14 @@ async function hostUserIdParams(): Promise<Record<string, string>[]> {
 }
 
 export const serverRoutes: ServerRoute[] = [
-  // Public, static content — safe to prerender as-is.
-  { path: '', renderMode: RenderMode.Prerender },
+  // Client-rendered, not prerendered: the homepage's dynamic sections (upcoming trips, hosts,
+  // destinations) each toggle between a loading/empty/populated *ngIf branch tied to one async
+  // signal that resolves after first paint — Angular 21.2's hydration reconciliation reliably
+  // corrupts this pattern (NG0500 "expected a comment node but found <a>", confirmed via
+  // multiple isolated rebuilds; ngSkipHydration didn't fully resolve it either). The page's
+  // static SEO metadata (title/description/OG tags) is still set via SeoService regardless of
+  // render mode, so this only gives up prerendering the dynamic list content specifically.
+  { path: '', renderMode: RenderMode.Client },
   { path: 'discover', renderMode: RenderMode.Prerender },
   { path: 'hosts', renderMode: RenderMode.Prerender },
   { path: 'help', renderMode: RenderMode.Prerender },
