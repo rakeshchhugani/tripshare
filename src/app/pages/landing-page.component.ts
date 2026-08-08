@@ -1282,7 +1282,7 @@ function avatarColor(name: string): string {
 
     /* ── HERO VIDEO THUMB (bottom right, desktop only) ── */
     .hero-video-thumb {
-      display: none; position: absolute; z-index: 3; right: 16px; bottom: 16px;
+      display: none; position: absolute; z-index: 3; right: 16px; top: 358px;
       align-items: center; gap: 10px; max-width: 260px;
       background: rgba(255,255,255,.96); border: none; border-radius: 14px; padding: 9px;
       box-shadow: 0 10px 28px rgba(0,0,0,.16); cursor: pointer; text-align: left;
