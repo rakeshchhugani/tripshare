@@ -183,7 +183,7 @@ function avatarColor(name: string): string {
         </div>
         <div class="hero-video-thumb-text">
           <strong>Watch how CoRoute works</strong>
-          <span>30 sec video</span>
+          <span>See travelers connect &amp; explore</span>
         </div>
       </button>
     </section>
@@ -413,7 +413,7 @@ function avatarColor(name: string): string {
         </div>
         <div class="mobile-promo-thumb-text">
           <strong>Watch how CoRoute works</strong>
-          <span>30 sec video &middot; See how travelers connect and explore together</span>
+          <span>See how travelers connect and explore together</span>
         </div>
         <svg class="mobile-promo-thumb-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
@@ -1303,7 +1303,7 @@ function avatarColor(name: string): string {
     .hero-video-thumb-text span { font-size: 11px; color: #777; }
 
     /* ── PROMO VIDEO THUMB (mobile only) ── */
-    .mobile-promo-wrap { margin: 22px auto; }
+    .mobile-promo-wrap { margin-top: 20px; }
     .mobile-promo-thumb {
       display: flex; align-items: center; gap: 12px; width: 100%;
       background: #fff; border: 1px solid #e8ecf2; border-radius: 16px; padding: 10px;
