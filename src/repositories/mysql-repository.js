@@ -202,6 +202,46 @@ export function createMysqlRepository(config) {
     INDEX idx_tac_trip (trip_id)
   )`).catch(console.error);
 
+  // Live trip tracking (GPS sharing during a trip)
+  pool.query(`CREATE TABLE IF NOT EXISTS tracking_sessions (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    trip_id BIGINT NOT NULL,
+    host_user_id BIGINT NOT NULL,
+    status ENUM('active','paused','completed','cancelled') NOT NULL DEFAULT 'active',
+    started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    ended_at TIMESTAMP NULL,
+    pause_reason VARCHAR(120) NULL,
+    pause_started_at TIMESTAMP NULL,
+    pause_expected_minutes SMALLINT NULL,
+    last_deviation_alert_at TIMESTAMP NULL,
+    INDEX idx_trip_status (trip_id, status)
+  )`).catch(console.error);
+
+  pool.query(`CREATE TABLE IF NOT EXISTS location_pings (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    tracking_session_id BIGINT NOT NULL,
+    trip_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    role ENUM('host','traveler') NOT NULL,
+    latitude DECIMAL(10,7) NOT NULL,
+    longitude DECIMAL(10,7) NOT NULL,
+    speed_kmh DECIMAL(6,2) NULL,
+    heading SMALLINT NULL,
+    accuracy_m SMALLINT NULL,
+    recorded_at TIMESTAMP NOT NULL,
+    received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_session_user_time (tracking_session_id, user_id, recorded_at),
+    INDEX idx_trip_time (trip_id, recorded_at)
+  )`).catch(console.error);
+
+  pool.query(`ALTER TABLE users ADD COLUMN emergency_contact_name VARCHAR(120) DEFAULT NULL`).catch(() => {});
+  pool.query(`ALTER TABLE users ADD COLUMN emergency_contact_phone VARCHAR(30) DEFAULT NULL`).catch(() => {});
+  pool.query(`ALTER TABLE users ADD COLUMN emergency_contact_email VARCHAR(180) DEFAULT NULL`).catch(() => {});
+
+  pool.query(`ALTER TABLE sos_events ADD COLUMN vehicle_info VARCHAR(255) DEFAULT NULL`).catch(() => {});
+  pool.query(`ALTER TABLE sos_events ADD COLUMN tracking_session_id BIGINT NULL`).catch(() => {});
+  pool.query(`ALTER TABLE sos_events ADD COLUMN resolved_at TIMESTAMP NULL`).catch(() => {});
+
   // Seed sample reviews for the landing page if the table is empty
   pool.query(`
     INSERT IGNORE INTO reviews (trip_id, reviewer_user_id, reviewee_user_id, rating, comment)
@@ -1076,6 +1116,9 @@ export function createMysqlRepository(config) {
       if (payload.vehicleInfo !== undefined) { fields.push('vehicle_info = ?'); values.push(payload.vehicleInfo || null); }
       if (payload.responseRate !== undefined) { fields.push('response_rate = ?'); values.push(payload.responseRate); }
       if (payload.responseTime !== undefined) { fields.push('response_time = ?'); values.push(payload.responseTime); }
+      if (payload.emergencyContactName !== undefined) { fields.push('emergency_contact_name = ?'); values.push(payload.emergencyContactName || null); }
+      if (payload.emergencyContactPhone !== undefined) { fields.push('emergency_contact_phone = ?'); values.push(payload.emergencyContactPhone || null); }
+      if (payload.emergencyContactEmail !== undefined) { fields.push('emergency_contact_email = ?'); values.push(payload.emergencyContactEmail || null); }
       if (payload.gender !== undefined) {
         const [[cur]] = await pool.query('SELECT gender FROM users WHERE id = ? LIMIT 1', [userId]);
         if (!cur?.gender) { fields.push('gender = ?'); values.push(payload.gender || null); }
@@ -2085,6 +2128,126 @@ export function createMysqlRepository(config) {
         [reason || null, adminUserId, id]
       );
       return review;
+    },
+
+    async getActiveTrackingSession(tripId) {
+      const [[row]] = await pool.query(
+        `SELECT id, trip_id AS tripId, host_user_id AS hostUserId, status,
+                started_at AS startedAt, ended_at AS endedAt,
+                pause_reason AS pauseReason, pause_started_at AS pauseStartedAt,
+                pause_expected_minutes AS pauseExpectedMinutes,
+                last_deviation_alert_at AS lastDeviationAlertAt
+         FROM tracking_sessions
+         WHERE trip_id = ? AND status IN ('active','paused')
+         ORDER BY id DESC LIMIT 1`,
+        [tripId]
+      );
+      return row || null;
+    },
+
+    async createTrackingSession(tripId, hostUserId) {
+      const [result] = await pool.query(
+        `INSERT INTO tracking_sessions (trip_id, host_user_id, status) VALUES (?, ?, 'active')`,
+        [tripId, hostUserId]
+      );
+      return this.getTrackingSessionById(result.insertId);
+    },
+
+    async getTrackingSessionById(id) {
+      const [[row]] = await pool.query(
+        `SELECT id, trip_id AS tripId, host_user_id AS hostUserId, status,
+                started_at AS startedAt, ended_at AS endedAt,
+                pause_reason AS pauseReason, pause_started_at AS pauseStartedAt,
+                pause_expected_minutes AS pauseExpectedMinutes,
+                last_deviation_alert_at AS lastDeviationAlertAt
+         FROM tracking_sessions WHERE id = ? LIMIT 1`,
+        [id]
+      );
+      return row || null;
+    },
+
+    async setTrackingSessionStatus(id, status) {
+      const endedAt = status === 'completed' || status === 'cancelled' ? 'NOW()' : 'NULL';
+      await pool.query(`UPDATE tracking_sessions SET status = ?, ended_at = ${endedAt} WHERE id = ?`, [status, id]);
+      return this.getTrackingSessionById(id);
+    },
+
+    async pauseTrackingSession(id, reason, expectedMinutes) {
+      await pool.query(
+        `UPDATE tracking_sessions
+         SET status = 'paused', pause_reason = ?, pause_started_at = NOW(), pause_expected_minutes = ?
+         WHERE id = ?`,
+        [reason || null, expectedMinutes || null, id]
+      );
+      return this.getTrackingSessionById(id);
+    },
+
+    async resumeTrackingSession(id) {
+      await pool.query(
+        `UPDATE tracking_sessions
+         SET status = 'active', pause_reason = NULL, pause_started_at = NULL, pause_expected_minutes = NULL
+         WHERE id = ?`,
+        [id]
+      );
+      return this.getTrackingSessionById(id);
+    },
+
+    async touchTrackingDeviationAlert(id) {
+      await pool.query(`UPDATE tracking_sessions SET last_deviation_alert_at = NOW() WHERE id = ?`, [id]);
+    },
+
+    async endActiveTrackingSessionForTrip(tripId, status) {
+      const session = await this.getActiveTrackingSession(tripId);
+      if (!session) return null;
+      return this.setTrackingSessionStatus(session.id, status);
+    },
+
+    async insertLocationPings(trackingSessionId, tripId, userId, role, points) {
+      if (!points.length) return;
+      const values = points.map((p) => [
+        trackingSessionId, tripId, userId, role,
+        p.latitude, p.longitude, p.speedKmh ?? null, p.heading ?? null, p.accuracyM ?? null,
+        p.recordedAt ? new Date(p.recordedAt) : new Date()
+      ]);
+      await pool.query(
+        `INSERT INTO location_pings
+          (tracking_session_id, trip_id, user_id, role, latitude, longitude, speed_kmh, heading, accuracy_m, recorded_at)
+         VALUES ?`,
+        [values]
+      );
+    },
+
+    async getLatestLocationPing(trackingSessionId, userId) {
+      const [[row]] = await pool.query(
+        `SELECT latitude, longitude, speed_kmh AS speedKmh, heading, accuracy_m AS accuracyM,
+                recorded_at AS recordedAt
+         FROM location_pings
+         WHERE tracking_session_id = ? AND user_id = ?
+         ORDER BY recorded_at DESC LIMIT 1`,
+        [trackingSessionId, userId]
+      );
+      return row ? { ...row, latitude: Number(row.latitude), longitude: Number(row.longitude), speedKmh: row.speedKmh !== null ? Number(row.speedKmh) : null } : null;
+    },
+
+    async getRecentSpeeds(trackingSessionId, userId, limit = 5) {
+      const [rows] = await pool.query(
+        `SELECT speed_kmh AS speedKmh FROM location_pings
+         WHERE tracking_session_id = ? AND user_id = ? AND speed_kmh IS NOT NULL
+         ORDER BY recorded_at DESC LIMIT ?`,
+        [trackingSessionId, userId, limit]
+      );
+      return rows.map((r) => Number(r.speedKmh));
+    },
+
+    async getLastPingBefore(trackingSessionId, userId, beforeTime) {
+      const [[row]] = await pool.query(
+        `SELECT latitude, longitude, recorded_at AS recordedAt
+         FROM location_pings
+         WHERE tracking_session_id = ? AND user_id = ? AND recorded_at <= ?
+         ORDER BY recorded_at DESC LIMIT 1`,
+        [trackingSessionId, userId, beforeTime]
+      );
+      return row ? { ...row, latitude: Number(row.latitude), longitude: Number(row.longitude) } : null;
     },
 
     pool,

@@ -68,7 +68,7 @@ function getBearerToken(req) {
   return header.startsWith('Bearer ') ? header.slice(7) : null;
 }
 
-export function createApiRouter(service, sessions) {
+export function createApiRouter(service, sessions, trackingService) {
   const router = Router();
 
   // SSE registry: tripId (string) → Set of active response objects
@@ -79,6 +79,10 @@ export function createApiRouter(service, sessions) {
   const notificationSseClients = new Map();
   // SSE registry: tripId (string) → Set of active response objects, for live expense/balance updates
   const expenseSseClients = new Map();
+  // SSE registry: tripId (string) → Set of active response objects, for live GPS tracking updates.
+  // Each response also carries `res.locals.userId` (set at connect time) so TRAVELER_LOCATION
+  // events can be filtered to the host's own connection(s) instead of fanned out to everyone.
+  const trackingSseClients = new Map();
 
   function broadcastExpenseUpdate(tripId) {
     const clients = expenseSseClients.get(String(tripId));
@@ -86,6 +90,16 @@ export function createApiRouter(service, sessions) {
       const payload = `data: ${JSON.stringify({ type: 'expenses_changed' })}\n\n`;
       clients.forEach((client) => client.write(payload));
     }
+  }
+
+  function broadcastTracking(tripId, type, data, { hostOnlyUserId = null } = {}) {
+    const clients = trackingSseClients.get(String(tripId));
+    if (!clients?.size) return;
+    const payload = `data: ${JSON.stringify({ type, ...data })}\n\n`;
+    clients.forEach((client) => {
+      if (hostOnlyUserId !== null && Number(client.locals.userId) !== Number(hostOnlyUserId)) return;
+      client.write(payload);
+    });
   }
 
   async function notifyUser(userId, type, title, body, tripId = null, conversationId = null) {
@@ -801,6 +815,231 @@ export function createApiRouter(service, sessions) {
     }
   });
 
+  // --- Live trip tracking (Phase A: start/stop/location + SSE stream) ---
+
+  router.post('/trips/:tripId/tracking/start', requireAuth, async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      const trip = await getTripIfHost(tripId, req.auth.userId);
+      if (!trip) {
+        res.status(403).json({ message: 'Only the host can start live tracking.' });
+        return;
+      }
+      if (trip.status !== 'in_progress') {
+        res.status(400).json({ message: 'Set the trip status to "in progress" before starting live tracking.' });
+        return;
+      }
+      const session = await trackingService.startSession(tripId, req.auth.userId);
+      res.status(201).json(session);
+      broadcastTracking(tripId, 'HOST_STARTED', { sessionId: session.id });
+      service.getTripParticipantUserIds(tripId).then((ids) => {
+        const others = ids.filter((id) => Number(id) !== Number(req.auth.userId));
+        if (others.length) {
+          pushToUsers(service, others, 'Host started the journey', `"${trip.title}" — live tracking is now on.`, { tripId })
+            .catch((err) => console.error('[push] tracking start notify failed:', err?.message ?? err));
+          others.forEach((uid) => notifyUser(uid, 'tracking_started', '🚗 Host started the journey', `"${trip.title}" — live tracking is now on.`, parseInt(tripId)).catch(() => {}));
+        }
+      }).catch(() => {});
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/tracking/stop', requireAuth, async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      const trip = await getTripIfHost(tripId, req.auth.userId);
+      if (!trip) {
+        res.status(403).json({ message: 'Only the host can stop live tracking.' });
+        return;
+      }
+      const session = await trackingService.getActiveSession(tripId);
+      if (session) await trackingService.stopSession(session.id);
+      res.json({ stopped: true });
+      broadcastTracking(tripId, 'HOST_STOPPED', {});
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/tracking/session', requireAuth, async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      if (!(await isTripParticipant(tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
+      const session = await trackingService.getActiveSession(tripId);
+      if (!session) {
+        res.json({ session: null, hostPosition: null });
+        return;
+      }
+      const ping = await trackingService.getLatestLocationPing(session.id, session.hostUserId);
+      // Normalize to the same {lat,lng,...} shape the SSE stream's HOST_LOCATION event uses —
+      // the ping table itself stores latitude/longitude, but the client's TrackingPosition
+      // type (and route-map's live marker) expects lat/lng either way.
+      const hostPosition = ping ? {
+        userId: session.hostUserId, role: 'host',
+        lat: ping.latitude, lng: ping.longitude,
+        speedKmh: ping.speedKmh, heading: ping.heading, accuracyM: ping.accuracyM,
+        recordedAt: ping.recordedAt
+      } : null;
+      res.json({ session, hostPosition });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/tracking/location', requireAuth, async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      if (!(await isTripParticipant(tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
+      const trip = await service.getTripById(tripId);
+      if (!trip) {
+        res.status(404).json({ message: 'Trip not found' });
+        return;
+      }
+      const session = await trackingService.getActiveSession(tripId);
+      if (!session || session.status === 'cancelled' || session.status === 'completed') {
+        res.status(400).json({ message: 'No active tracking session for this trip.' });
+        return;
+      }
+      const points = Array.isArray(req.body.points) ? req.body.points : [req.body];
+      if (!points.length || points.some((p) => typeof p.latitude !== 'number' || typeof p.longitude !== 'number')) {
+        res.status(400).json({ message: 'latitude/longitude are required for every point.' });
+        return;
+      }
+      const role = Number(trip.host.id) === Number(req.auth.userId) ? 'host' : 'traveler';
+      if (role === 'traveler' && !trackingService.isTravelerSharing(session.id, req.auth.userId)) {
+        res.status(400).json({ message: 'Location sharing is off — turn it on to share your position.' });
+        return;
+      }
+      const result = await trackingService.recordLocation(session, trip, req.auth.userId, role, points);
+      res.status(201).json({ stored: points.length, autoStopSharing: result.autoStopSharing });
+      if (result.broadcast) {
+        if (role === 'host') {
+          broadcastTracking(tripId, 'HOST_LOCATION', result.point);
+        } else {
+          broadcastTracking(tripId, 'TRAVELER_LOCATION', result.point, { hostOnlyUserId: trip.host.id });
+        }
+      }
+      for (const event of result.proximityEvents) {
+        broadcastTracking(tripId, event.type, { distanceM: event.distanceM });
+        service.getTripParticipantUserIds(tripId).then((ids) => {
+          const travelers = ids.filter((id) => Number(id) !== Number(trip.host.id));
+          if (!travelers.length) return;
+          const title = event.type === 'ARRIVED_PICKUP' ? '🚗 Your ride has arrived' : '🚗 Host arriving soon';
+          const body = event.type === 'ARRIVED_PICKUP' ? `"${trip.title}" — the host is at the pickup point.` : `"${trip.title}" — the host is close to the pickup point.`;
+          pushToUsers(service, travelers, title, body, { tripId }).catch((err) => console.error('[push] proximity notify failed:', err?.message ?? err));
+          travelers.forEach((uid) => notifyUser(uid, event.type.toLowerCase(), title, body, parseInt(tripId)).catch(() => {}));
+        }).catch(() => {});
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/tracking/pause', requireAuth, async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      const trip = await getTripIfHost(tripId, req.auth.userId);
+      if (!trip) {
+        res.status(403).json({ message: 'Only the host can pause live tracking.' });
+        return;
+      }
+      const session = await trackingService.getActiveSession(tripId);
+      if (!session) {
+        res.status(400).json({ message: 'No active tracking session for this trip.' });
+        return;
+      }
+      const { reason, expectedMinutes } = req.body;
+      const updated = await trackingService.pauseSession(session.id, reason, expectedMinutes);
+      res.json(updated);
+      broadcastTracking(tripId, 'STOP_STARTED', { reason: updated.pauseReason, expectedMinutes: updated.pauseExpectedMinutes, pauseStartedAt: updated.pauseStartedAt });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/tracking/resume', requireAuth, async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      const trip = await getTripIfHost(tripId, req.auth.userId);
+      if (!trip) {
+        res.status(403).json({ message: 'Only the host can resume live tracking.' });
+        return;
+      }
+      const session = await trackingService.getActiveSession(tripId);
+      if (!session) {
+        res.status(400).json({ message: 'No active tracking session for this trip.' });
+        return;
+      }
+      const updated = await trackingService.resumeSession(session.id);
+      res.json(updated);
+      broadcastTracking(tripId, 'STOP_ENDED', {});
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/tracking/share', requireAuth, async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      const trip = await service.getTripById(tripId);
+      if (!trip) {
+        res.status(404).json({ message: 'Trip not found' });
+        return;
+      }
+      if (Number(trip.host.id) === Number(req.auth.userId) || !(await isTripParticipant(tripId, req.auth.userId))) {
+        res.status(403).json({ message: 'Not authorised.' });
+        return;
+      }
+      const session = await trackingService.getActiveSession(tripId);
+      if (!session) {
+        res.status(400).json({ message: 'No active tracking session for this trip.' });
+        return;
+      }
+      const sharing = !!req.body.sharing;
+      trackingService.setTravelerSharing(session.id, req.auth.userId, sharing);
+      res.json({ sharing });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/trips/:tripId/tracking/stream', async (req, res, next) => {
+    try {
+      const { tripId } = req.params;
+      const session = await sessions.resolve(req.query.token);
+      if (!session || !(await isTripParticipant(tripId, session.userId))) {
+        res.status(403).end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no'
+      });
+      res.flushHeaders();
+      res.locals.userId = session.userId;
+
+      if (!trackingSseClients.has(tripId)) trackingSseClients.set(tripId, new Set());
+      trackingSseClients.get(tripId).add(res);
+
+      const heartbeat = setInterval(() => res.write(':heartbeat\n\n'), 25000);
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        trackingSseClients.get(tripId)?.delete(res);
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.patch('/trips/:tripId', requireAuth, async (req, res, next) => {
     try {
       const existing = await service.getTripById(req.params.tripId);
@@ -913,6 +1152,11 @@ export function createApiRouter(service, sessions) {
       await service.clearVerification(req.params.tripId);
       if (status === 'cancelled') await service.setOutcome(req.params.tripId, 'cancelled_by_host');
       if (status === 'completed') await service.setOutcome(req.params.tripId, 'successful');
+      if (status === 'completed' || status === 'cancelled') {
+        trackingService.endActiveSessionForTrip(req.params.tripId, status).then((session) => {
+          if (session) broadcastTracking(req.params.tripId, 'TRIP_COMPLETED', {});
+        }).catch((err) => console.error('[tracking] session teardown failed:', err?.message ?? err));
+      }
       res.json(trip);
       // Notify approved members if cancelled (non-blocking)
       if (status === 'cancelled' && cancelContacts.length > 0) {
@@ -951,7 +1195,7 @@ export function createApiRouter(service, sessions) {
 
   router.patch('/me', requireAuth, async (req, res, next) => {
     try {
-      const { name, city, bio, vehicleInfo, languages, interests, role } = req.body;
+      const { name, city, bio, vehicleInfo, languages, interests, role, emergencyContactName, emergencyContactPhone, emergencyContactEmail } = req.body;
       if (name !== undefined && !isNonEmptyString(name, 120)) {
         res.status(400).json({ message: 'Name must be 1-120 characters.' });
         return;
@@ -978,6 +1222,18 @@ export function createApiRouter(service, sessions) {
       }
       if (role && !['host', 'traveler', 'both'].includes(role)) {
         res.status(400).json({ message: 'Invalid role.' });
+        return;
+      }
+      if (emergencyContactName !== undefined && emergencyContactName !== null && String(emergencyContactName).length > 120) {
+        res.status(400).json({ message: 'Emergency contact name must be 120 characters or fewer.' });
+        return;
+      }
+      if (emergencyContactPhone !== undefined && emergencyContactPhone !== null && emergencyContactPhone !== '' && !isValidPhone(emergencyContactPhone)) {
+        res.status(400).json({ message: 'Emergency contact phone number looks invalid.' });
+        return;
+      }
+      if (emergencyContactEmail !== undefined && emergencyContactEmail !== null && emergencyContactEmail !== '' && !isValidEmail(emergencyContactEmail)) {
+        res.status(400).json({ message: 'Emergency contact email looks invalid.' });
         return;
       }
       const newRole = req.body.role;
