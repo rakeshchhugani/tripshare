@@ -46,6 +46,8 @@ export interface User {
 export interface AuthResponse {
   token: string;
   user: User;
+  /** Google sign-in only: account still lacks phone/city (Google doesn't provide them). */
+  needsProfile?: boolean;
 }
 
 export type GenderPreference = 'mix' | 'women_only' | 'men_only';

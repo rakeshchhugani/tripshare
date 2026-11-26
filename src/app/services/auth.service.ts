@@ -15,6 +15,8 @@ export class AuthService {
   readonly user = signal<User | null>(this.readUser());
   readonly isAuthenticated = computed(() => !!this.token() && !!this.user());
   readonly isEmailVerified = computed(() => this.user()?.emailVerified !== false);
+  /** Accounts created via Google have no phone/city until /complete-profile is filled in. */
+  readonly needsProfile = computed(() => { const u = this.user(); return !!u && (!u.phone || !u.city); });
   readonly isHost = computed(() => {
     const role = this.user()?.role;
     return role === 'host' || role === 'both';
@@ -26,6 +28,10 @@ export class AuthService {
 
   register(payload: { name: string; email: string; phone: string; city: string; password: string; role?: string; gender?: string }) {
     return this.api.register(payload).pipe(tap((response) => this.persistSession(response)));
+  }
+
+  loginWithGoogle(idToken: string) {
+    return this.api.loginWithGoogle(idToken).pipe(tap((response) => this.persistSession(response)));
   }
 
   updateUser(user: User) {

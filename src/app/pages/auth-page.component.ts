@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal, computed, OnDestroy } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal, computed, OnDestroy } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
+import { GoogleAuthService } from '../services/google-auth.service';
 import { LandingData } from '../models';
 
 const AVATAR_COLORS = ['#1269f3', '#0b5f4b', '#b0388a', '#e56c0a', '#7c3aed', '#047857'];
@@ -362,7 +363,12 @@ const HERO_PHOTOS = [
             <button type="button" [class.active]="mode === 'register'" (click)="switchMode('register')">Sign up</button>
           </div>
 
-          <div class="auth-social-row">
+          <div class="auth-google-row" *ngIf="google.available">
+            <div class="auth-google-host" #googleBtnHost></div>
+            <p class="auth-google-status" *ngIf="googleSigningIn()"><span class="btn-spinner"></span> Signing in with Google…</p>
+            <p class="error-msg" *ngIf="googleError()">{{ googleError() }}</p>
+          </div>
+          <div class="auth-social-row" *ngIf="!google.available">
             <button type="button" class="auth-social-btn" (click)="showSocialComingSoon('Google')">
               <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.4 0 6.4 1.2 8.8 3.5l6.5-6.5C35.1 2.5 29.9.5 24 .5 14.9.5 7.1 5.7 3.3 13.3l7.6 5.9C12.6 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.6c-.5 3-2.2 5.5-4.7 7.2l7.3 5.7c4.3-4 6.8-9.8 6.8-17.4z"/><path fill="#FBBC05" d="M10.9 19.2c-.5 1.5-.8 3.1-.8 4.8s.3 3.3.8 4.8l-7.6 5.9C1.6 31.2.5 27.8.5 24s1.1-7.2 2.8-10.7l7.6 5.9z"/><path fill="#34A853" d="M24 47.5c6 0 11.1-2 14.8-5.4l-7.3-5.7c-2 1.4-4.6 2.2-7.5 2.2-6.2 0-11.4-4.1-13.2-9.7l-7.6 5.9C7.1 42.3 14.9 47.5 24 47.5z"/></svg>
               Continue with Google
@@ -875,6 +881,11 @@ const HERO_PHOTOS = [
 
     /* Social login */
     .auth-social-row { display: flex; gap: 10px; margin-bottom: 14px; }
+    .auth-google-row { margin-bottom: 14px; }
+    .auth-google-host { display: flex; justify-content: center; min-height: 44px; }
+    .auth-google-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 0; color: #5b6676; font-size: 13px; }
+    .auth-google-status .btn-spinner { border-color: #c8d3e0; border-top-color: #1269f3; }
+    .auth-google-row .error-msg { margin: 10px 0 0; text-align: center; }
     .auth-social-btn {
       flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px;
       min-height: 48px; border: 1px solid #dfe6ef; border-radius: 8px;
@@ -1191,6 +1202,17 @@ export class AuthPageComponent implements OnDestroy {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  protected readonly google = inject(GoogleAuthService);
+
+  readonly googleSigningIn = signal(false);
+  readonly googleError = signal('');
+
+  // The button host lives inside the signed-out template, so it appears/disappears with auth state.
+  @ViewChild('googleBtnHost') set googleBtnHost(ref: ElementRef<HTMLElement> | undefined) {
+    if (!ref) return;
+    this.google.renderButton(ref.nativeElement, (idToken) => this.signInWithGoogle(idToken))
+      .catch(() => this.googleError.set('Google sign-in could not load. Please continue with email.'));
+  }
 
   mode: 'login' | 'register' = 'login';
   result = '';
@@ -1466,6 +1488,21 @@ export class AuthPageComponent implements OnDestroy {
       error: (err) => {
         this.registering.set(false);
         this.error = err?.error?.message || 'Unable to create profile. Please try again.';
+      }
+    });
+  }
+
+  signInWithGoogle(idToken: string): void {
+    this.googleError.set('');
+    this.googleSigningIn.set(true);
+    this.auth.loginWithGoogle(idToken).subscribe({
+      next: (response) => {
+        this.googleSigningIn.set(false);
+        this.router.navigate([response.needsProfile ? '/complete-profile' : '/discover']);
+      },
+      error: (err) => {
+        this.googleSigningIn.set(false);
+        this.googleError.set(err?.error?.message || 'Google sign-in failed. Please try again.');
       }
     });
   }

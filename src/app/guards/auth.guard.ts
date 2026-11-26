@@ -9,5 +9,8 @@ export const authGuard: CanActivateFn = () => {
   if (!auth.isAuthenticated()) {
     return router.createUrlTree(['/auth']);
   }
+  if (auth.needsProfile()) {
+    return router.createUrlTree(['/complete-profile']);
+  }
   return true;
 };

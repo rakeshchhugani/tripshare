@@ -27,6 +27,7 @@ export const routes: Routes = [
   { path: 'host/dashboard', loadComponent: () => import('./pages/host-dashboard-redirect.component').then(m => m.HostDashboardRedirectComponent) },
   { path: 'auth', loadComponent: () => import('./pages/auth-page.component').then(m => m.AuthPageComponent) },
   { path: 'profile', loadComponent: () => import('./pages/guest-profile-page.component').then(m => m.GuestProfilePageComponent) },
+  { path: 'complete-profile', loadComponent: () => import('./pages/complete-profile-page.component').then(m => m.CompleteProfilePageComponent) },
   { path: 'forgot-password', loadComponent: () => import('./pages/forgot-password-page.component').then(m => m.ForgotPasswordPageComponent) },
   { path: 'reset-password', loadComponent: () => import('./pages/reset-password-page.component').then(m => m.ResetPasswordPageComponent) },
   { path: 'verify-email', loadComponent: () => import('./pages/verify-email-page.component').then(m => m.VerifyEmailPageComponent) },

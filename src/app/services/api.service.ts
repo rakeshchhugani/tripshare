@@ -95,6 +95,14 @@ export class ApiService {
     return this.http.post<AuthResponse>(`${this.baseUrl}/auth/register`, payload);
   }
 
+  loginWithGoogle(idToken: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.baseUrl}/auth/google`, { idToken });
+  }
+
+  completeProfile(payload: { phone: string; city: string; gender?: string; role?: string }): Observable<User> {
+    return this.http.post<User>(`${this.baseUrl}/me/complete-profile`, payload);
+  }
+
   logout(): Observable<{ success: boolean }> {
     return this.http.post<{ success: boolean }>(`${this.baseUrl}/auth/logout`, {});
   }
