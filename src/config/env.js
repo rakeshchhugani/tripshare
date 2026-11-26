@@ -26,6 +26,11 @@ export const env = {
   twoFactorApiKey: process.env.TWOFACTOR_API_KEY || '',
   internalCronSecret: process.env.INTERNAL_CRON_SECRET || '',
   adminEmail: process.env.ADMIN_EMAIL || '',
+  // Booking fee a traveler pays CoRoute to confirm a seat (also unlocks chatting with the host).
+  // 0 = switched off: no payment step anywhere. 'mock' provider = fake instant payment for testing.
+  bookingFeeInr: Math.max(0, Math.round(Number(process.env.BOOKING_FEE_INR) || 0)),
+  paymentProvider: process.env.PAYMENT_PROVIDER || 'mock',
+  seatHoldHours: Number(process.env.SEAT_HOLD_HOURS) || 24,
   // OAuth client IDs whose Google ID tokens we accept (web, plus Android once added). Comma-separated.
   googleClientIds: (process.env.GOOGLE_CLIENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
   adminUserId: process.env.ADMIN_USER_ID ? Number(process.env.ADMIN_USER_ID) : null,

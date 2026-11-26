@@ -81,8 +81,8 @@ export function createTripshareService(repository) {
       return repository.createJoinRequest(tripId, payload);
     },
 
-    updateRequestStatus(requestId, status) {
-      return repository.updateRequestStatus(requestId, status);
+    updateRequestStatus(requestId, status, options) {
+      return repository.updateRequestStatus(requestId, status, options);
     },
 
     updateTripStatus(tripId, status) {

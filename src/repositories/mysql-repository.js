@@ -87,11 +87,28 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_rate TINYINT UNSIGNED DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN response_time VARCHAR(20) DEFAULT NULL`).catch(() => {});
-  pool.query(`ALTER TABLE trip_requests MODIFY COLUMN status ENUM('pending','approved','rejected','withdrawn','removed') NOT NULL DEFAULT 'pending'`).catch(() => {});
+  // 'awaiting_payment' / 'expired' are the booking-fee states (approved but unpaid / hold lapsed).
+  pool.query(`ALTER TABLE trip_requests MODIFY COLUMN status ENUM('pending','approved','rejected','withdrawn','removed','awaiting_payment','expired') NOT NULL DEFAULT 'pending'`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN phone_verified TINYINT(1) NOT NULL DEFAULT 0`).catch(() => {});
   // Google sign-in: accounts created via Google have no password until they use "forgot password".
   pool.query(`ALTER TABLE users ADD COLUMN google_sub VARCHAR(64) NULL UNIQUE`).catch(() => {});
   pool.query(`ALTER TABLE users MODIFY COLUMN password_hash VARCHAR(255) NULL`).catch(() => {});
+  // Booking fee: an approved-but-unpaid request holds its seat until payment_due_at.
+  pool.query(`ALTER TABLE trip_requests ADD COLUMN payment_due_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`ALTER TABLE trip_requests ADD COLUMN payment_reminder_sent_at TIMESTAMP NULL`).catch(() => {});
+  pool.query(`CREATE TABLE IF NOT EXISTS booking_fees (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    trip_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    amount INT NOT NULL,
+    status ENUM('created','paid','refunded','failed') NOT NULL DEFAULT 'created',
+    provider VARCHAR(20) NOT NULL,
+    provider_order_id VARCHAR(100) NULL,
+    provider_payment_id VARCHAR(100) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    paid_at TIMESTAMP NULL,
+    INDEX idx_trip_user (trip_id, user_id)
+  )`).catch((err) => console.error('[db] booking_fees table:', err.message));
   pool.query(`ALTER TABLE trips ADD COLUMN reminder_24h_sent_at TIMESTAMP NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN reminder_short_sent_at TIMESTAMP NULL`).catch(() => {});
 
@@ -673,6 +690,7 @@ export function createMysqlRepository(config) {
           tr.intro,
           tr.pickup_preference AS pickupPreference,
           tr.status,
+          tr.payment_due_at AS paymentDueAt,
           tr.created_at AS createdAt
         FROM trip_requests tr
         INNER JOIN users u ON u.id = tr.traveler_user_id
@@ -682,6 +700,7 @@ export function createMysqlRepository(config) {
       );
       return rows.map((row) => ({
         ...row,
+        paymentDueAt: row.paymentDueAt ? parseIstTimestamp(row.paymentDueAt).toISOString() : null,
         travelerRating: row.travelerRating != null ? Number(row.travelerRating) : null,
         travelerReviewCount: Number(row.travelerReviewCount)
       }));
@@ -690,7 +709,7 @@ export function createMysqlRepository(config) {
     async createJoinRequest(tripId, payload) {
       const travelerId = payload.travelerId;
       const [[existing]] = await pool.query(
-        `SELECT id FROM trip_requests WHERE trip_id = ? AND traveler_user_id = ? AND status = 'withdrawn' LIMIT 1`,
+        `SELECT id FROM trip_requests WHERE trip_id = ? AND traveler_user_id = ? AND status IN ('withdrawn', 'expired') LIMIT 1`,
         [tripId, travelerId]
       );
       let requestId;
@@ -1085,13 +1104,21 @@ export function createMysqlRepository(config) {
       return { id: result.insertId, userName: user?.name, userPhone: user?.phone, tripTitle: trip?.title, origin: trip?.origin, destination: trip?.destination };
     },
 
-    async updateRequestStatus(requestId, status) {
+    // paymentDueMinutes: only for 'awaiting_payment' — how long the seat is held for payment.
+    async updateRequestStatus(requestId, status, { paymentDueMinutes = null } = {}) {
       const [[req]] = await pool.query('SELECT trip_id FROM trip_requests WHERE id = ? LIMIT 1', [requestId]);
       if (!req) return null;
-      await pool.query(`UPDATE trip_requests SET status = ? WHERE id = ?`, [status, requestId]);
-      // Keep seats_left accurate by recalculating from approved count
+      if (status === 'awaiting_payment') {
+        await pool.query(
+          `UPDATE trip_requests SET status = ?, payment_due_at = DATE_ADD(NOW(), INTERVAL ? MINUTE), payment_reminder_sent_at = NULL WHERE id = ?`,
+          [status, paymentDueMinutes, requestId]
+        );
+      } else {
+        await pool.query(`UPDATE trip_requests SET status = ?, payment_due_at = NULL WHERE id = ?`, [status, requestId]);
+      }
+      // Keep seats_left accurate by recalculating from approved count (+ seats held for payment)
       await pool.query(
-        `UPDATE trips SET seats_left = seats_total - (SELECT COUNT(*) FROM trip_requests WHERE trip_id = ? AND status = 'approved') WHERE id = ?`,
+        `UPDATE trips SET seats_left = seats_total - (SELECT COUNT(*) FROM trip_requests WHERE trip_id = ? AND status IN ('approved', 'awaiting_payment')) WHERE id = ?`,
         [req.trip_id, req.trip_id]
       );
       const [rows] = await pool.query(`SELECT id, trip_id AS tripId, status FROM trip_requests WHERE id = ?`, [requestId]);
@@ -1358,6 +1385,110 @@ export function createMysqlRepository(config) {
         [result.insertId]
       );
       return normalizeUser(rows[0] || null);
+    },
+
+    // ── Booking fee ──────────────────────────────────────────────────────────
+
+    async hasPaidBookingFee(tripId, userId) {
+      const [[row]] = await pool.query(
+        `SELECT id FROM booking_fees WHERE trip_id = ? AND user_id = ? AND status = 'paid' LIMIT 1`,
+        [tripId, userId]
+      );
+      return !!row;
+    },
+
+    async createBookingFeeOrder(tripId, userId, amount, provider) {
+      const [result] = await pool.query(
+        `INSERT INTO booking_fees (trip_id, user_id, amount, status, provider) VALUES (?, ?, ?, 'created', ?)`,
+        [tripId, userId, amount, provider]
+      );
+      return this.getBookingFeeOrder(result.insertId);
+    },
+
+    async getBookingFeeOrder(id) {
+      const [[row]] = await pool.query(
+        `SELECT id, trip_id AS tripId, user_id AS userId, amount, status, provider,
+                provider_order_id AS providerOrderId, provider_payment_id AS providerPaymentId
+         FROM booking_fees WHERE id = ? LIMIT 1`,
+        [id]
+      );
+      return row || null;
+    },
+
+    async markBookingFeePaid(id, providerPaymentId) {
+      const [result] = await pool.query(
+        `UPDATE booking_fees SET status = 'paid', provider_payment_id = ?, paid_at = NOW() WHERE id = ? AND status = 'created'`,
+        [providerPaymentId, id]
+      );
+      return result.affectedRows === 1;
+    },
+
+    // Marks paid fees refunded (one user, or everyone on the trip) and returns the affected user ids.
+    async refundBookingFees(tripId, userId = null) {
+      const [rows] = await pool.query(
+        `SELECT id, user_id AS userId FROM booking_fees WHERE trip_id = ? AND status = 'paid' ${userId ? 'AND user_id = ?' : ''}`,
+        userId ? [tripId, userId] : [tripId]
+      );
+      if (!rows.length) return [];
+      await pool.query(`UPDATE booking_fees SET status = 'refunded' WHERE id IN (?)`, [rows.map((r) => r.id)]);
+      return rows.map((r) => r.userId);
+    },
+
+    async getRequestForTripUser(tripId, userId) {
+      const [[row]] = await pool.query(
+        `SELECT id, status FROM trip_requests WHERE trip_id = ? AND traveler_user_id = ? LIMIT 1`,
+        [tripId, userId]
+      );
+      return row || null;
+    },
+
+    // Unpaid holds past their deadline (optionally for one trip) — the caller expires them.
+    async getOverdueBookingHolds(tripId = null) {
+      const [rows] = await pool.query(
+        `SELECT id FROM trip_requests
+         WHERE status = 'awaiting_payment' AND payment_due_at <= NOW() ${tripId ? 'AND trip_id = ?' : ''}`,
+        tripId ? [tripId] : []
+      );
+      return rows.map((r) => r.id);
+    },
+
+    // Holds with under `minutes` left that haven't had their reminder yet; marks them as reminded.
+    async claimBookingHoldsNeedingReminder(minutes) {
+      const [rows] = await pool.query(
+        `SELECT id FROM trip_requests
+         WHERE status = 'awaiting_payment' AND payment_reminder_sent_at IS NULL
+           AND payment_due_at > NOW() AND payment_due_at <= DATE_ADD(NOW(), INTERVAL ? MINUTE)`,
+        [minutes]
+      );
+      if (rows.length) {
+        await pool.query(`UPDATE trip_requests SET payment_reminder_sent_at = NOW() WHERE id IN (?)`, [rows.map((r) => r.id)]);
+      }
+      return rows.map((r) => r.id);
+    },
+
+    // Whether two users already have a reason to talk, so starting a chat needs no booking fee:
+    // an existing conversation, a shared trip (host or approved traveler on both sides), a request
+    // from the other user on one of the requester's trips, or a booking fee paid on the other's trip.
+    async canMessageWithoutFee(requesterId, otherUserId) {
+      const [[row]] = await pool.query(
+        `SELECT
+           EXISTS(SELECT 1 FROM conversations
+                  WHERE (user_one_id = ? AND user_two_id = ?) OR (user_one_id = ? AND user_two_id = ?)) AS hasConversation,
+           EXISTS(SELECT 1 FROM trip_requests tr INNER JOIN trips t ON t.id = tr.trip_id
+                  WHERE t.host_user_id = ? AND tr.traveler_user_id = ?) AS requestedMyTrip,
+           EXISTS(SELECT 1 FROM trips t INNER JOIN trip_requests tr ON tr.trip_id = t.id
+                  WHERE t.host_user_id = ? AND tr.traveler_user_id = ? AND tr.status = 'approved') AS onTheirTrip,
+           EXISTS(SELECT 1 FROM trip_requests a INNER JOIN trip_requests b ON a.trip_id = b.trip_id
+                  WHERE a.traveler_user_id = ? AND b.traveler_user_id = ? AND a.status = 'approved' AND b.status = 'approved') AS coTravelers,
+           EXISTS(SELECT 1 FROM booking_fees f INNER JOIN trips t ON t.id = f.trip_id
+                  WHERE f.user_id = ? AND t.host_user_id = ? AND f.status = 'paid') AS paidFee`,
+        [requesterId, otherUserId, otherUserId, requesterId,
+         requesterId, otherUserId,
+         otherUserId, requesterId,
+         requesterId, otherUserId,
+         requesterId, otherUserId]
+      );
+      return Object.values(row).some((v) => Number(v) === 1);
     },
 
     // Find-or-create for Google sign-in. Matching order: google_sub, then (only when Google

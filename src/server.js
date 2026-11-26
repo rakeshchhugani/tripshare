@@ -8,12 +8,14 @@ import { createMysqlRepository } from './repositories/mysql-repository.js';
 import { createApiRouter } from './routes/api.js';
 import { createTripshareService } from './services/tripshare-service.js';
 import { createTrackingService } from './services/tracking-service.js';
+import { createBookingFeeService } from './services/booking-fee-service.js';
 import { createDbSessionStore, createSessionStore } from './utils/auth.js';
 import { errorHandler } from './utils/error-handler.js';
 
 const repository = env.useMockData ? mockRepository : createMysqlRepository(env.mysql);
 const service = createTripshareService(repository);
 const trackingService = createTrackingService(repository);
+const bookingFees = createBookingFeeService(repository, env);
 const sessions = (!env.useMockData && repository.pool)
   ? createDbSessionStore(repository.pool)
   : createSessionStore();
@@ -40,7 +42,7 @@ fs.mkdirSync(path.join(uploadsDir, 'avatars'), { recursive: true });
 fs.mkdirSync(path.join(uploadsDir, 'trips'), { recursive: true });
 app.use('/uploads', express.static(uploadsDir));
 
-app.use('/api', createApiRouter(service, sessions, trackingService));
+app.use('/api', createApiRouter(service, sessions, trackingService, bookingFees));
 app.use(errorHandler);
 
 app.listen(env.port, () => {

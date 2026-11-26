@@ -69,7 +69,7 @@ function getBearerToken(req) {
   return header.startsWith('Bearer ') ? header.slice(7) : null;
 }
 
-export function createApiRouter(service, sessions, trackingService) {
+export function createApiRouter(service, sessions, trackingService, bookingFees) {
   const router = Router();
   const googleOAuthClient = new OAuth2Client();
 
@@ -244,6 +244,8 @@ export function createApiRouter(service, sessions, trackingService) {
 
   router.get('/trips/:tripId', async (req, res, next) => {
     try {
+      // Release lapsed booking-fee holds here too, so seat counts are right even if cron hasn't run.
+      await expireOverdueBookingHolds(req.params.tripId);
       const trip = await service.getTripDetail(req.params.tripId);
       if (!trip) {
         res.status(404).json({ message: 'Trip not found' });
@@ -420,6 +422,32 @@ export function createApiRouter(service, sessions, trackingService) {
     const trip = await service.getTripById(tripId);
     if (!trip || Number(trip.host.id) !== Number(userId)) return null;
     return trip;
+  }
+
+  function formatHold(minutes) {
+    if (minutes >= 120) return `${Math.floor(minutes / 60)} hours`;
+    return minutes >= 60 ? '1 hour' : `${minutes} minutes`;
+  }
+
+  function notifyBookingFeeRefund(userId, tripId, tripTitle) {
+    const body = `Your ₹${bookingFees.fee} booking fee for "${tripTitle}" is being refunded. It usually reaches your account in 5–7 working days.`;
+    notifyUser(userId, 'booking_fee_refunded', 'Booking fee refunded', body, Number(tripId)).catch(() => {});
+    pushToUsers(service, [userId], 'Booking fee refunded', body, { tripId: String(tripId) }).catch(() => {});
+  }
+
+  // Releases seats whose booking-fee hold has lapsed (all trips, or one trip on read) and tells both sides.
+  async function expireOverdueBookingHolds(tripId = null) {
+    const ids = await bookingFees.overdueHolds(tripId);
+    for (const requestId of ids) {
+      const info = await service.getRequestById(requestId);
+      await service.updateRequestStatus(requestId, 'expired');
+      if (!info) continue;
+      const travelerBody = `Your seat on "${info.tripTitle}" was released because the booking fee wasn't paid in time. You can request again if seats are left.`;
+      pushToUsers(service, [info.travelerUserId], 'Seat released', travelerBody, { tripId: String(info.tripId) }).catch(() => {});
+      notifyUser(info.travelerUserId, 'booking_expired', 'Seat released', travelerBody, info.tripId).catch(() => {});
+      notifyUser(info.hostUserId, 'booking_expired', 'Seat released', `${info.travelerName} didn't confirm their seat on "${info.tripTitle}" in time, so it's open again.`, info.tripId).catch(() => {});
+    }
+    return ids.length;
   }
 
   const NO_SHOW_REASONS = ['vehicle_breakdown', 'medical_emergency', 'weather_issue', 'accident', 'cancelled_forgot_update', 'other'];
@@ -1174,7 +1202,12 @@ export function createApiRouter(service, sessions, trackingService) {
       // A host manually setting the status always overrides the Awaiting-Host/no-show
       // verification pipeline — direct action beats a crowdsourced guess.
       await service.clearVerification(req.params.tripId);
-      if (status === 'cancelled') await service.setOutcome(req.params.tripId, 'cancelled_by_host');
+      if (status === 'cancelled') {
+        await service.setOutcome(req.params.tripId, 'cancelled_by_host');
+        for (const userId of await bookingFees.refundAllForTrip(req.params.tripId)) {
+          notifyBookingFeeRefund(userId, req.params.tripId, existingTrip.title);
+        }
+      }
       if (status === 'completed') await service.setOutcome(req.params.tripId, 'successful');
       if (status === 'completed' || status === 'cancelled') {
         trackingService.endActiveSessionForTrip(req.params.tripId, status).then((session) => {
@@ -1418,21 +1451,37 @@ export function createApiRouter(service, sessions, trackingService) {
       if (isHost && !['approved', 'rejected', 'removed'].includes(status)) {
         res.status(400).json({ message: 'Invalid status.' }); return;
       }
-      if (status === 'removed' && info.status !== 'approved') {
+      if (status === 'approved' && info.status === 'awaiting_payment') {
+        res.status(400).json({ message: 'Already approved — waiting for the traveler to pay the booking fee.' }); return;
+      }
+      if (status === 'removed' && info.status !== 'approved' && info.status !== 'awaiting_payment') {
         res.status(400).json({ message: 'Only an approved traveler can be removed.' }); return;
       }
       if (status === 'withdrawn' && new Date(info.departureDate) <= new Date()) {
         res.status(400).json({ message: 'Cannot withdraw after the trip departure date.' }); return;
       }
+      // With a booking fee on, approval holds the seat until the traveler pays (unless already paid).
+      let newStatus = status;
+      let paymentDueMinutes = null;
       if (status === 'approved' && info.status !== 'approved') {
         const trip = await service.getTripById(info.tripId);
         if (!trip || trip.seatsLeft <= 0) {
           res.status(400).json({ message: 'This trip is already fully booked.' }); return;
         }
+        if (await bookingFees.isRequired(info.tripId, info.travelerUserId)) {
+          newStatus = 'awaiting_payment';
+          paymentDueMinutes = bookingFees.holdMinutes(trip);
+        }
       }
 
-      const updated = await service.updateRequestStatus(req.params.requestId, status);
+      const updated = await service.updateRequestStatus(req.params.requestId, newStatus, { paymentDueMinutes });
       res.json(updated);
+      // Refund a paid booking fee per the refund policy (withdrawals only when ≥48h before departure).
+      if (['withdrawn', 'removed', 'rejected'].includes(status)) {
+        bookingFees.refundIfEligible(info.tripId, info.travelerUserId, status, info.departureDate).then((refunded) => {
+          if (refunded) notifyBookingFeeRefund(info.travelerUserId, info.tripId, info.tripTitle);
+        }).catch((err) => console.error('[booking-fee] refund failed:', err?.message ?? err));
+      }
       // Notify traveler on approved/rejected (non-blocking)
       if (isHost && (status === 'approved' || status === 'rejected')) {
         const tripUrl = `${env.appBaseUrl}/trips/${info.tripId}`;
@@ -1440,9 +1489,11 @@ export function createApiRouter(service, sessions, trackingService) {
         sendRequestStatusEmail(info.travelerEmail, info.travelerName, status === 'approved', info.tripTitle, tripUrl)
           .catch((err) => console.error('[email] sendRequestStatusEmail failed:', err?.message ?? err));
         const pushTitle = status === 'approved' ? 'Request approved!' : 'Request update';
-        const pushBody = status === 'approved'
-          ? `You have been approved to join "${info.tripTitle}"`
-          : `Your request for "${info.tripTitle}" was not approved`;
+        const pushBody = newStatus === 'awaiting_payment'
+          ? `You're approved for "${info.tripTitle}"! Pay the ₹${bookingFees.fee} booking fee within ${formatHold(paymentDueMinutes)} to confirm your seat.`
+          : status === 'approved'
+            ? `You have been approved to join "${info.tripTitle}"`
+            : `Your request for "${info.tripTitle}" was not approved`;
         pushToUsers(service, [info.travelerUserId], pushTitle, pushBody, { tripId: String(info.tripId) })
           .catch((err) => console.error('[push] request status notify failed:', err?.message ?? err));
         notifyUser(info.travelerUserId, status === 'approved' ? 'request_approved' : 'request_rejected', status === 'approved' ? '🎉 Request approved!' : 'Request not approved', pushBody, info.tripId).catch(() => {});
@@ -1490,6 +1541,11 @@ export function createApiRouter(service, sessions, trackingService) {
       }
       if (await service.isBlockedEitherWay(req.auth.userId, otherUserId)) {
         res.status(403).json({ message: 'Unable to message this user.' });
+        return;
+      }
+      // With a booking fee on, messaging a host you have no trip connection with requires booking.
+      if (bookingFees.enabled && !(await bookingFees.canMessageWithoutFee(req.auth.userId, otherUserId))) {
+        res.status(402).json({ code: 'BOOKING_FEE_REQUIRED', tripId: req.body.tripId || null, fee: bookingFees.fee, message: `Book a seat on one of their trips (₹${bookingFees.fee} booking fee) to message this host.` });
         return;
       }
       const conversation = await service.findOrCreateConversation(req.auth.userId, otherUserId, req.body.tripId || null);
@@ -1660,6 +1716,96 @@ export function createApiRouter(service, sessions, trackingService) {
         res.status(409).json({ message: 'This email address is already registered.' });
         return;
       }
+      next(error);
+    }
+  });
+
+  // ── Booking fee ─────────────────────────────────────────────────────────────
+
+  router.get('/config', (req, res) => {
+    res.json({ bookingFee: bookingFees.fee, paymentProvider: env.paymentProvider });
+  });
+
+  router.get('/trips/:tripId/booking-fee', requireAuth, async (req, res, next) => {
+    try {
+      const paid = bookingFees.enabled ? await bookingFees.hasPaid(req.params.tripId, req.auth.userId) : false;
+      res.json({ fee: bookingFees.fee, required: bookingFees.enabled && !paid, paid });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/trips/:tripId/booking-fee/order', requireAuth, async (req, res, next) => {
+    try {
+      if (!bookingFees.enabled) {
+        res.status(400).json({ message: 'There is no booking fee right now.' });
+        return;
+      }
+      const trip = await service.getTripById(req.params.tripId);
+      if (!trip) {
+        res.status(404).json({ message: 'Trip not found.' });
+        return;
+      }
+      if (Number(trip.host.id) === Number(req.auth.userId)) {
+        res.status(400).json({ message: 'Hosts don\'t pay a booking fee on their own trip.' });
+        return;
+      }
+      if (await bookingFees.hasPaid(trip.id, req.auth.userId)) {
+        res.status(409).json({ message: 'You have already paid the booking fee for this trip.' });
+        return;
+      }
+      if (await service.isBlockedEitherWay(req.auth.userId, trip.host.id)) {
+        res.status(403).json({ message: 'Unable to book this trip.' });
+        return;
+      }
+      const request = await bookingFees.getRequestForTripUser(trip.id, req.auth.userId);
+      const holdingSeat = request?.status === 'awaiting_payment';
+      if (!holdingSeat) {
+        // Paying up front (e.g. to message the host) — same eligibility as requesting to join.
+        if (trip.status !== 'open') {
+          res.status(400).json({ message: 'This trip is not open for bookings.' });
+          return;
+        }
+        const traveler = await service.getCurrentUser(req.auth.userId);
+        const genderError = genderPreferenceError(trip.genderPreference, traveler?.gender, 'traveler');
+        if (genderError) {
+          res.status(403).json({ message: genderError });
+          return;
+        }
+      }
+      const order = await bookingFees.createOrder(trip.id, req.auth.userId);
+      res.status(201).json({ orderId: order.id, amount: order.amount, provider: order.provider });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Test-only stand-in for a real gateway: instantly marks the order paid.
+  router.post('/booking-fee/orders/:orderId/mock-pay', requireAuth, async (req, res, next) => {
+    try {
+      if (env.paymentProvider !== 'mock') {
+        res.status(404).json({ message: 'Not found.' });
+        return;
+      }
+      const order = await bookingFees.getOrder(req.params.orderId);
+      if (!order || Number(order.userId) !== Number(req.auth.userId)) {
+        res.status(404).json({ message: 'Order not found.' });
+        return;
+      }
+      const result = await bookingFees.confirmPayment(order, `mock_${order.id}_${Date.now()}`);
+      if (!result) {
+        res.status(409).json({ message: 'This order was already processed.' });
+        return;
+      }
+      res.json({ paid: true, confirmedSeat: result.confirmedSeat });
+      if (result.confirmedSeat) {
+        const info = await service.getRequestById(result.requestId);
+        if (info) {
+          notifyUser(info.hostUserId, 'booking_confirmed', 'Seat confirmed', `${info.travelerName} paid and confirmed their seat on "${info.tripTitle}".`, info.tripId).catch(() => {});
+          pushToUsers(service, [info.hostUserId], 'Seat confirmed', `${info.travelerName} confirmed their seat on "${info.tripTitle}"`, { tripId: String(info.tripId) }).catch(() => {});
+        }
+      }
+    } catch (error) {
       next(error);
     }
   });
@@ -2158,7 +2304,17 @@ export function createApiRouter(service, sessions, trackingService) {
         return;
       }
 
-      const results = { sent24h: 0, sentShort: 0 };
+      const results = { sent24h: 0, sentShort: 0, bookingHoldsExpired: 0, bookingFeeReminders: 0 };
+
+      results.bookingHoldsExpired = await expireOverdueBookingHolds();
+      for (const requestId of await bookingFees.claimHoldsNeedingReminder(240)) {
+        const info = await service.getRequestById(requestId);
+        if (!info) continue;
+        const body = `Only a few hours left to pay the ₹${bookingFees.fee} booking fee and confirm your seat on "${info.tripTitle}".`;
+        pushToUsers(service, [info.travelerUserId], 'Confirm your seat', body, { tripId: String(info.tripId) }).catch(() => {});
+        notifyUser(info.travelerUserId, 'booking_fee_reminder', '⏳ Confirm your seat', body, info.tripId).catch(() => {});
+        results.bookingFeeReminders++;
+      }
 
       const trips24h = await service.getTripsNeeding24hReminder();
       for (const trip of trips24h) {

@@ -207,14 +207,62 @@ export const mockRepository = {
     return result;
   },
 
-  async updateRequestStatus(requestId, status) {
+  // Booking fee (mock mode keeps fees in memory; holds never expire)
+  async hasPaidBookingFee(tripId, userId) {
+    return (store.bookingFees ?? []).some((f) => f.tripId === Number(tripId) && f.userId === Number(userId) && f.status === 'paid');
+  },
+
+  async createBookingFeeOrder(tripId, userId, amount, provider) {
+    store.bookingFees ??= [];
+    const order = { id: store.bookingFees.length + 1, tripId: Number(tripId), userId: Number(userId), amount, status: 'created', provider, providerOrderId: null, providerPaymentId: null };
+    store.bookingFees.push(order);
+    return order;
+  },
+
+  async getBookingFeeOrder(id) {
+    return (store.bookingFees ?? []).find((f) => f.id === Number(id)) || null;
+  },
+
+  async markBookingFeePaid(id, providerPaymentId) {
+    const order = (store.bookingFees ?? []).find((f) => f.id === Number(id) && f.status === 'created');
+    if (!order) return false;
+    order.status = 'paid';
+    order.providerPaymentId = providerPaymentId;
+    return true;
+  },
+
+  async refundBookingFees(tripId, userId = null) {
+    const paid = (store.bookingFees ?? []).filter((f) => f.tripId === Number(tripId) && f.status === 'paid' && (userId == null || f.userId === Number(userId)));
+    paid.forEach((f) => { f.status = 'refunded'; });
+    return paid.map((f) => f.userId);
+  },
+
+  async getRequestForTripUser(tripId, userId) {
+    const r = store.requests.find((entry) => entry.tripId === Number(tripId) && entry.travelerId === Number(userId));
+    return r ? { id: r.id, status: r.status } : null;
+  },
+
+  async getOverdueBookingHolds() {
+    return [];
+  },
+
+  async claimBookingHoldsNeedingReminder() {
+    return [];
+  },
+
+  async canMessageWithoutFee() {
+    return true;
+  },
+
+  async updateRequestStatus(requestId, status, { paymentDueMinutes = null } = {}) {
     const request = store.requests.find((entry) => entry.id === Number(requestId));
     if (!request) return null;
     request.status = status;
+    request.paymentDueAt = status === 'awaiting_payment' ? new Date(Date.now() + paymentDueMinutes * 60000).toISOString() : null;
     // Keep seatsLeft in sync with approved count, matching MySQL behaviour
     const trip = store.trips.find((t) => t.id === request.tripId);
     if (trip) {
-      const approvedCount = store.requests.filter((r) => r.tripId === trip.id && r.status === 'approved').length;
+      const approvedCount = store.requests.filter((r) => r.tripId === trip.id && (r.status === 'approved' || r.status === 'awaiting_payment')).length;
       trip.seatsLeft = trip.seatsTotal - approvedCount;
     }
     return request;
