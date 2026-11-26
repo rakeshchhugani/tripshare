@@ -141,6 +141,14 @@ export function createTripshareService(repository) {
       return repository.register(payload);
     },
 
+    loginWithGoogle(profile) {
+      return repository.loginWithGoogle(profile);
+    },
+
+    completeProfile(userId, payload) {
+      return repository.completeProfile(userId, payload);
+    },
+
     getCurrentUser(userId) {
       return repository.getCurrentUser(userId);
     },

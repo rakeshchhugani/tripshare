@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { sendEmailVerificationEmail, sendPasswordResetEmail, sendNewRequestEmail, sendRequestStatusEmail, sendTripCancelledEmail, sendWelcomeEmail, sendPasswordChangedEmail, sendTripUpdatedEmail, sendReviewRequestEmail, sendTripReminderEmail, sendReportAlertEmail, sendSosAlertEmail, sendImageReviewSubmittedEmail, sendImageReviewDecisionEmail, sendHostNoShowEmail } from '../utils/email.js';
 import { sendPushToTokens } from '../utils/push.js';
+import { OAuth2Client } from 'google-auth-library';
 import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
 import { isValidEmail, isStrongPassword, isValidPhone, isNonEmptyString, isPositiveNumber, validateTripPayload, EXPENSE_TYPES } from '../utils/validation.js';
@@ -70,6 +71,7 @@ function getBearerToken(req) {
 
 export function createApiRouter(service, sessions, trackingService) {
   const router = Router();
+  const googleOAuthClient = new OAuth2Client();
 
   // SSE registry: tripId (string) → Set of active response objects
   const tripSseClients = new Map();
@@ -1636,6 +1638,95 @@ export function createApiRouter(service, sessions, trackingService) {
         res.status(409).json({ message: 'This email address is already registered.' });
         return;
       }
+      next(error);
+    }
+  });
+
+  router.post('/auth/google', async (req, res, next) => {
+    try {
+      if (!env.googleClientIds.length) {
+        res.status(503).json({ message: 'Google sign-in is not configured.' });
+        return;
+      }
+      const { idToken } = req.body;
+      if (!isNonEmptyString(idToken, 4096)) {
+        res.status(400).json({ message: 'idToken is required.' });
+        return;
+      }
+      let payload;
+      try {
+        const ticket = await googleOAuthClient.verifyIdToken({ idToken, audience: env.googleClientIds });
+        payload = ticket.getPayload();
+      } catch {
+        res.status(401).json({ message: 'Google sign-in failed. Please try again.' });
+        return;
+      }
+      if (!payload?.sub || !payload.email) {
+        res.status(401).json({ message: 'Google sign-in failed. Please try again.' });
+        return;
+      }
+      const result = await service.loginWithGoogle({
+        sub: payload.sub,
+        email: payload.email.toLowerCase(),
+        emailVerified: payload.email_verified === true,
+        name: payload.name
+      });
+      if (!result) {
+        res.status(403).json({ message: 'This account has been deleted.' });
+        return;
+      }
+      const { user, created } = result;
+      const token = await sessions.create(user.id);
+      if (created) {
+        sendWelcomeEmail(user.email, user.name).catch((err) => console.error('[email] sendWelcomeEmail failed:', err?.message ?? err));
+      }
+      res.status(created ? 201 : 200).json({
+        token,
+        user: { ...user, isAdmin: !!env.adminUserId && user.id === env.adminUserId },
+        needsProfile: !user.phone || !user.city
+      });
+    } catch (error) {
+      if (error.code === 'GOOGLE_EMAIL_UNVERIFIED') {
+        res.status(400).json({ message: error.message });
+        return;
+      }
+      next(error);
+    }
+  });
+
+  // Fills phone/city/gender for accounts created via Google. Only usable while the profile is
+  // still incomplete — afterwards these fields go through PATCH /me and the phone OTP flow.
+  router.post('/me/complete-profile', requireAuth, async (req, res, next) => {
+    try {
+      const current = await service.getCurrentUser(req.auth.userId);
+      if (!current) {
+        res.status(404).json({ message: 'User not found.' });
+        return;
+      }
+      if (current.phone && current.city) {
+        res.status(409).json({ message: 'Your profile is already complete.' });
+        return;
+      }
+      const { phone, city, gender, role } = req.body;
+      if (!isValidPhone(phone)) {
+        res.status(400).json({ message: 'A valid phone number is required.' });
+        return;
+      }
+      if (!isNonEmptyString(city, 80)) {
+        res.status(400).json({ message: 'City is required and must be 80 characters or fewer.' });
+        return;
+      }
+      if (!current.gender && !['female', 'male', 'prefer_not_to_say'].includes(gender)) {
+        res.status(400).json({ message: 'Please select how you identify.' });
+        return;
+      }
+      if (role && !['host', 'traveler', 'both'].includes(role)) {
+        res.status(400).json({ message: 'Invalid role.' });
+        return;
+      }
+      const user = await service.completeProfile(req.auth.userId, { phone, city: city.trim(), gender, role });
+      res.json(user);
+    } catch (error) {
       next(error);
     }
   });

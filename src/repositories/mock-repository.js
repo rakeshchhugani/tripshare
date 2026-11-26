@@ -551,6 +551,37 @@ export const mockRepository = {
     return sanitizeUser(user);
   },
 
+  async loginWithGoogle({ sub, email, emailVerified, name }) {
+    let user = store.users.find((u) => u.googleSub === sub)
+      || (emailVerified ? store.users.find((u) => u.email === email) : null);
+    let created = false;
+    if (user) {
+      user.googleSub = sub;
+      user.emailVerified = true;
+    } else {
+      if (!emailVerified) {
+        const err = new Error('Your Google email address is not verified.');
+        err.code = 'GOOGLE_EMAIL_UNVERIFIED';
+        throw err;
+      }
+      user = { id: Date.now(), name: name || email.split('@')[0], email, phone: null, city: null, role: 'traveler', gender: null, rating: 5, verified: false, emailVerified: true, bio: '', googleSub: sub, passwordHash: null };
+      store.users.push(user);
+      created = true;
+    }
+    const { googleSub, ...rest } = user;
+    return { user: sanitizeUser(rest), created };
+  },
+
+  async completeProfile(userId, { phone, city, gender, role }) {
+    const user = store.users.find((u) => u.id === Number(userId));
+    if (!user) return null;
+    user.phone = user.phone || phone;
+    user.city = city;
+    user.gender = user.gender || gender;
+    if (role) user.role = role;
+    return sanitizeUser(user);
+  },
+
   async getCurrentUser(userId) {
     return sanitizeUser(store.users.find((user) => user.id === Number(userId)) || null);
   },

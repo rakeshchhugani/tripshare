@@ -89,6 +89,9 @@ export function createMysqlRepository(config) {
   pool.query(`ALTER TABLE users ADD COLUMN response_time VARCHAR(20) DEFAULT NULL`).catch(() => {});
   pool.query(`ALTER TABLE trip_requests MODIFY COLUMN status ENUM('pending','approved','rejected','withdrawn','removed') NOT NULL DEFAULT 'pending'`).catch(() => {});
   pool.query(`ALTER TABLE users ADD COLUMN phone_verified TINYINT(1) NOT NULL DEFAULT 0`).catch(() => {});
+  // Google sign-in: accounts created via Google have no password until they use "forgot password".
+  pool.query(`ALTER TABLE users ADD COLUMN google_sub VARCHAR(64) NULL UNIQUE`).catch(() => {});
+  pool.query(`ALTER TABLE users MODIFY COLUMN password_hash VARCHAR(255) NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN reminder_24h_sent_at TIMESTAMP NULL`).catch(() => {});
   pool.query(`ALTER TABLE trips ADD COLUMN reminder_short_sent_at TIMESTAMP NULL`).catch(() => {});
 
@@ -1355,6 +1358,51 @@ export function createMysqlRepository(config) {
         [result.insertId]
       );
       return normalizeUser(rows[0] || null);
+    },
+
+    // Find-or-create for Google sign-in. Matching order: google_sub, then (only when Google
+    // vouches for the email) an existing account with that email, which gets linked.
+    async loginWithGoogle({ sub, email, emailVerified, name }) {
+      const [bySub] = await pool.query('SELECT id, deleted_at AS deletedAt FROM users WHERE google_sub = ? LIMIT 1', [sub]);
+      let row = bySub[0] || null;
+      let created = false;
+      if (!row && emailVerified) {
+        const [byEmail] = await pool.query('SELECT id, deleted_at AS deletedAt FROM users WHERE email = ? LIMIT 1', [email]);
+        row = byEmail[0] || null;
+        if (row) {
+          await pool.query('UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?', [sub, row.id]);
+        }
+      }
+      if (!row) {
+        if (!emailVerified) {
+          const err = new Error('Your Google email address is not verified.');
+          err.code = 'GOOGLE_EMAIL_UNVERIFIED';
+          throw err;
+        }
+        const [result] = await pool.query(
+          `INSERT INTO users (full_name, email, role, rating, is_verified, email_verified, google_sub, password_hash) VALUES (?, ?, 'traveler', 5, 0, 1, ?, NULL)`,
+          [String(name || email.split('@')[0]).slice(0, 120), email, sub]
+        );
+        row = { id: result.insertId, deletedAt: null };
+        created = true;
+      }
+      if (row.deletedAt) return null;
+      return { user: await this.getCurrentUser(row.id), created };
+    },
+
+    // One-time fill of the fields Google doesn't provide. Never overwrites an existing
+    // phone or gender (phone changes go through OTP; gender is locked once set).
+    async completeProfile(userId, { phone, city, gender, role }) {
+      await pool.query(
+        `UPDATE users SET
+           phone = COALESCE(phone, ?),
+           city = ?,
+           gender = COALESCE(gender, ?),
+           role = COALESCE(?, role)
+         WHERE id = ?`,
+        [phone, city, gender, role || null, userId]
+      );
+      return this.getCurrentUser(userId);
     },
 
     async getCurrentUser(userId) {

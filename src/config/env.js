@@ -26,6 +26,8 @@ export const env = {
   twoFactorApiKey: process.env.TWOFACTOR_API_KEY || '',
   internalCronSecret: process.env.INTERNAL_CRON_SECRET || '',
   adminEmail: process.env.ADMIN_EMAIL || '',
+  // OAuth client IDs whose Google ID tokens we accept (web, plus Android once added). Comma-separated.
+  googleClientIds: (process.env.GOOGLE_CLIENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
   adminUserId: process.env.ADMIN_USER_ID ? Number(process.env.ADMIN_USER_ID) : null,
   nominatimUserAgent: process.env.NOMINATIM_USER_AGENT || 'CoRoute/1.0 (contact: rakesh.chhugani@gmail.com)',
   mysql: mysqlFromUrl || {
