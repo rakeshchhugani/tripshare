@@ -237,9 +237,9 @@ const HERO_PHOTOS = [
           <h2>Why join CoRoute?</h2>
           <div class="benefit-list">
             <div class="benefit-item"><span class="benefit-icon teal"></span><span><strong>Join group trips</strong><small>Travel with verified hosts and travelers</small></span></div>
-            <div class="benefit-item"><span class="benefit-icon orange"></span><span><strong>Split expenses</strong><small>Save more by sharing costs</small></span></div>
+            <div class="benefit-item"><span class="benefit-icon orange"></span><span><strong>Share the costs</strong><small>Travel for less as a group</small></span></div>
             <div class="benefit-item"><span class="benefit-icon pink"></span><span><strong>Meet like-minded people</strong><small>Connect with travelers who vibe with you</small></span></div>
-            <div class="benefit-item"><span class="benefit-icon blue"></span><span><strong>Host your own trips</strong><small>Share your plan and earn as a host</small></span></div>
+            <div class="benefit-item"><span class="benefit-icon blue"></span><span><strong>Host your own trips</strong><small>Share your plan and fill your seats</small></span></div>
           </div>
         </div>
         </div>
@@ -279,7 +279,7 @@ const HERO_PHOTOS = [
 
           <div class="auth-art-copy">
             <h1>Travel together.<br>Share more.<br><span>Create memories.</span></h1>
-            <p>Find amazing travel companions, split costs, and explore the world with like-minded people.</p>
+            <p>Find amazing travel companions, share the journey, and explore the world with like-minded people.</p>
           </div>
 
           <div class="auth-feat-row">
@@ -294,8 +294,8 @@ const HERO_PHOTOS = [
               <span class="auth-feat-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
               </span>
-              <strong>Transparent Costs</strong>
-              <span class="auth-feat-sub">Split trip expenses clearly in-app</span>
+              <strong>Clear Costs</strong>
+              <span class="auth-feat-sub">Per-person cost shown upfront</span>
             </div>
             <div class="auth-feat">
               <span class="auth-feat-icon">
@@ -444,7 +444,7 @@ const HERO_PHOTOS = [
             </div>
             <div class="auth-trust-item">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
-              <div><strong>Transparent Costs</strong><span>Split expenses in-app</span></div>
+              <div><strong>Clear Costs</strong><span>Shown upfront</span></div>
             </div>
             <div class="auth-trust-item">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 9 22 9.5 17 14.5 18.5 22 12 18 5.5 22 7 14.5 2 9.5 9 9"/></svg>

@@ -582,7 +582,8 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                   <h3>{{ trip.title }}</h3>
                   <span class="jx-route">{{ trip.origin }} → {{ trip.destination }}</span>
                   <span class="jx-daterange">{{ dateRange(trip) }}</span>
-                  <div class="pending-notice">Waiting for host approval</div>
+                  <div class="pending-notice" *ngIf="trip.requestStatus !== 'awaiting_payment'">Waiting for host approval</div>
+                  <div class="pending-notice pay-notice" *ngIf="trip.requestStatus === 'awaiting_payment'">🎉 Approved — pay the booking fee to confirm your seat</div>
                 </div>
                 <div class="jx-actions">
                   <button *ngIf="confirmWithdrawId() !== trip.requestId" type="button" class="button danger-outline small" (click)="confirmWithdrawId.set(trip.requestId)">Withdraw</button>
@@ -590,7 +591,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
                     <button type="button" class="button danger small" [disabled]="withdrawingId() === trip.requestId" (click)="withdraw(trip)">Yes, withdraw</button>
                     <button type="button" class="button secondary small" (click)="confirmWithdrawId.set(null)">Cancel</button>
                   </ng-container>
-                  <a class="button primary small" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">View Trip</a>
+                  <a class="button primary small" [routerLink]="['/trips', tripSlug(trip.origin, trip.destination, trip.id)]">{{ trip.requestStatus === 'awaiting_payment' ? 'Pay to confirm seat' : 'View Trip' }}</a>
                 </div>
               </article>
             </div>
@@ -1124,6 +1125,7 @@ const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
     .jx-main h3 { margin:0; font-size:15.5px; font-weight:900; color:var(--ink); }
     .jx-route, .jx-daterange { font-size:12px; color:var(--body); font-weight:600; }
     .pending-notice { font-size:12px; color:#a07800; font-weight:700; margin-top:2px; }
+    .pending-notice.pay-notice { color:#1d4ed8; }
     .jx-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
 
     /* ── Invite banner ── */
@@ -1342,11 +1344,11 @@ export class MyTripsPageComponent {
   });
 
   private matchesUpcomingFilter(t: TravelerTrip, filter: UpcomingFilter): boolean {
-    if (t.status === 'cancelled' || ['rejected', 'withdrawn', 'removed'].includes(t.requestStatus)) {
+    if (t.status === 'cancelled' || ['rejected', 'withdrawn', 'removed', 'expired'].includes(t.requestStatus)) {
       return filter === 'cancelled_removed';
     }
     switch (filter) {
-      case 'needs_attention': return t.requestStatus === 'pending';
+      case 'needs_attention': return t.requestStatus === 'pending' || t.requestStatus === 'awaiting_payment';
       case 'confirmed': return t.requestStatus === 'approved';
       case 'cancelled_removed': return false;
       default: return true;
@@ -1428,7 +1430,8 @@ export class MyTripsPageComponent {
   });
   readonly joiningRequestedTrips = computed(() => {
     const q = this.joiningRequestedSearch().trim().toLowerCase();
-    let list = this.requestedTrips().filter(t => t.requestStatus === 'pending');
+    // Approved-but-unpaid trips stay here too: the traveller still has to act (pay the booking fee).
+    let list = this.requestedTrips().filter(t => t.requestStatus === 'pending' || t.requestStatus === 'awaiting_payment');
     if (q) list = list.filter(t => this.matchesSearch(t, q));
     return list;
   });
@@ -1540,7 +1543,18 @@ export class MyTripsPageComponent {
         { label: 'Trip completed', date: trip.endDate || trip.departureDate, state: completed ? 'done' : 'pending' }
       ];
     }
-    const negLabel = trip.requestStatus === 'rejected' ? 'Declined' : trip.requestStatus === 'withdrawn' ? 'Withdrawn' : 'Removed';
+    if (trip.requestStatus === 'awaiting_payment') {
+      return [
+        requestedStep,
+        { label: 'Approved', date: trip.respondedAt, state: 'done' },
+        { label: 'Pay booking fee', state: 'current' },
+        { label: 'Trip starts', date: trip.departureDate, state: 'pending' },
+        { label: 'Trip completed', date: trip.endDate || trip.departureDate, state: 'pending' }
+      ];
+    }
+    const negLabel = trip.requestStatus === 'rejected' ? 'Declined'
+      : trip.requestStatus === 'withdrawn' ? 'Withdrawn'
+      : trip.requestStatus === 'expired' ? 'Seat released' : 'Removed';
     return [
       requestedStep,
       { label: negLabel, date: trip.respondedAt, state: 'negative' },
@@ -1952,6 +1966,8 @@ export class MyTripsPageComponent {
     if (status === 'rejected') return 'Not approved';
     if (status === 'withdrawn') return 'Withdrawn';
     if (status === 'removed') return 'Removed by host';
+    if (status === 'awaiting_payment') return '💳 Pay to confirm seat';
+    if (status === 'expired') return 'Seat released';
     return status;
   }
 

@@ -73,7 +73,7 @@ const TESTIMONIALS = [
     name: 'Siddharth Joshi', destination: 'Spiti Valley, HP', color: '#e56c0a'
   },
   {
-    quote: "CoRoute made hosting my first Rajasthan group trip effortless. The join-request flow saved hours of coordination, and every expense was split to the rupee.",
+    quote: "CoRoute made hosting my first Rajasthan group trip effortless. The join-request flow saved hours of coordination, and the group chat kept everyone on the same page.",
     name: 'Vikram Singh', destination: 'Jaisalmer, RJ', color: '#047857'
   },
 ];
@@ -166,9 +166,9 @@ function avatarColor(name: string): string {
           </li>
           <li>
             <span class="fi fi-green">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
             </span>
-            Split costs, travel more
+            Live trip tracking &amp; SOS
           </li>
         </ul>
 
@@ -480,7 +480,7 @@ function avatarColor(name: string): string {
               <div class="hiw-num n3">3</div>
               <div class="hiw-step-text">
                 <strong>Travel together</strong>
-                <p>Meet your crew, follow the shared itinerary, split every expense in-app, and come back with memories worth keeping.</p>
+                <p>Meet your crew, follow the shared itinerary, track the journey live, and come back with memories worth keeping.</p>
               </div>
             </div>
           </div>
@@ -566,32 +566,23 @@ function avatarColor(name: string): string {
             </div>
           </div>
 
-          <!-- Panel 3: Cost split -->
+          <!-- Panel 3: Live trip -->
           <div class="hiw-panel" [class.hiw-panel-visible]="activeStep() === 3">
             <div class="ap-body">
               <div class="ap-split-head">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                Trip expenses — Kasol
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                Live trip — Kasol
               </div>
-              <div class="ap-expense" *ngFor="let e of sampleExpenses">
-                <span class="ap-exp-label">{{ e.label }}</span>
-                <span class="ap-exp-amt">₹{{ e.total | number }}</span>
-              </div>
-              <div class="ap-divider"></div>
-              <div class="ap-total-row">
-                <strong>Total</strong>
-                <strong>₹5,000</strong>
-              </div>
-              <div class="ap-split-row">
-                <span>÷ 4 travelers</span>
-                <span class="ap-split-each">₹1,250 each</span>
+              <div class="ap-expense" *ngFor="let row of sampleLiveTrip">
+                <span class="ap-exp-label">{{ row.label }}</span>
+                <span class="ap-exp-amt">{{ row.value }}</span>
               </div>
               <div class="ap-member-row">
                 <span class="ap-av" style="background:#1269f3">R</span>
                 <span class="ap-av" style="background:#b0388a">P</span>
                 <span class="ap-av" style="background:#0b5f4b">A</span>
                 <span class="ap-av" style="background:#7c3aed">K</span>
-                <span class="ap-settled">All settled ✓</span>
+                <span class="ap-settled">All seats confirmed ✓</span>
               </div>
             </div>
           </div>
@@ -634,8 +625,8 @@ function avatarColor(name: string): string {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
             </div>
             <div class="st-pillar-text">
-              <h3>Transparent Costs</h3>
-              <p>All expenses are shared upfront. No hidden charges, no surprises.</p>
+              <h3>Clear Costs</h3>
+              <p>Every trip shows its per-person cost before you request. No surprises.</p>
             </div>
           </div>
 
@@ -1762,11 +1753,11 @@ export class LandingPageComponent implements OnDestroy {
   });
   readonly faqs         = FAQS;
   readonly activeStep   = signal(1);
-  readonly sampleExpenses = [
-    { label: 'Transport (shared cab)', total: 2400 },
-    { label: 'Campsite stay (2 nights)', total: 1600 },
-    { label: 'Meals & snacks', total: 800 },
-    { label: 'Entry fees & misc', total: 200 },
+  readonly sampleLiveTrip = [
+    { label: 'Host', value: '🟢 On the way' },
+    { label: 'Distance to pickup', value: '2.4 km' },
+    { label: 'Pickup', value: 'Bus stand · 6:30 AM' },
+    { label: 'Seats', value: '4 / 4 confirmed' }
   ];
 
   readonly openTrips = computed(() =>

@@ -95,6 +95,18 @@ export class ApiService {
     return this.http.post<AuthResponse>(`${this.baseUrl}/auth/register`, payload);
   }
 
+  getAppConfig(): Observable<{ bookingFee: number; paymentProvider: string }> {
+    return this.http.get<{ bookingFee: number; paymentProvider: string }>(`${this.baseUrl}/config`);
+  }
+
+  createBookingFeeOrder(tripId: number | string): Observable<{ orderId: number; amount: number; provider: string }> {
+    return this.http.post<{ orderId: number; amount: number; provider: string }>(`${this.baseUrl}/trips/${tripId}/booking-fee/order`, {});
+  }
+
+  mockPayBookingFee(orderId: number): Observable<{ paid: boolean; confirmedSeat: boolean }> {
+    return this.http.post<{ paid: boolean; confirmedSeat: boolean }>(`${this.baseUrl}/booking-fee/orders/${orderId}/mock-pay`, {});
+  }
+
   loginWithGoogle(idToken: string): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.baseUrl}/auth/google`, { idToken });
   }

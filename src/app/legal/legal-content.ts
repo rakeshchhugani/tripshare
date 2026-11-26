@@ -62,10 +62,10 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
         ]
       },
       {
-        heading: '6. Payments and shared expenses',
+        heading: '6. Payments and booking fees',
         paragraphs: [
-          'Unless the app clearly shows otherwise, CoRoute does not collect or hold money for trips. Trip costs and shared expenses are paid directly between members, and the in-app expense tracker is a record-keeping tool only.',
-          'If CoRoute charges a booking or platform fee, the amount will be shown before you pay, and refunds are handled under our Refund & Cancellation Policy.'
+          'CoRoute does not collect or hold money for trips. Trip costs (such as the per-person cost shown on a trip) are paid directly to the host or between members, as you agree with them.',
+          'CoRoute may charge travellers a one-time booking fee per trip. It confirms your seat once the host approves you, and lets you message the host. The amount is always shown before you pay. If the host approves you and you do not pay within the time shown, your held seat is released. Refunds are handled under our Refund & Cancellation Policy.'
         ]
       },
       {
@@ -128,7 +128,7 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
         bullets: [
           'Account details: name, email address, phone number, city, gender, password (stored only as a secure hash) and role. If you sign in with Google, we receive your name and email address from Google.',
           'Profile details you choose to add: photo, bio, languages, interests, vehicle details, gallery photos and emergency contact details.',
-          'Trip activity: trips you host or join, join requests, chat messages, expenses, reviews, reports and SOS alerts.',
+          'Trip activity: trips you host or join, join requests, booking fee payments, chat messages, reviews, reports and SOS alerts.',
           'Location: when live tracking is on during a trip, the GPS location of the host — and of a traveller who chooses to share theirs on the way to the pickup point. Location is only collected while sharing is switched on.',
           'Device and usage data: push notification tokens, and usage analytics such as pages visited (via Google Analytics).'
         ]
@@ -138,7 +138,7 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
         bullets: [
           'To create and run your account and verify your email and phone number.',
           'To show trips, match hosts and travellers, and apply women-only and men-only trip rules.',
-          'To power chat, expense tracking, live trip tracking, notifications and emails.',
+          'To power chat, booking fees, live trip tracking, notifications and emails.',
           'To keep the community safe — handling reports, SOS alerts and host reliability.',
           'To understand usage and improve CoRoute.'
         ]
@@ -207,25 +207,27 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
     summary: 'How cancellations work on CoRoute, and when fees paid to CoRoute are refunded.',
     sections: [
       {
-        heading: '1. Trip costs paid between members',
+        heading: '1. Trip costs paid to the host',
         paragraphs: [
-          'Trip costs — the estimated split and shared expenses such as fuel, tolls or stays — are paid directly between hosts and travellers, not to CoRoute. Refunds of these amounts are agreed between the members of the trip. If there is a disagreement, use the dispute option in the expense tracker or contact us and we will help where we can.'
+          'Trip costs — the per-person cost shown on a trip, and shared costs such as fuel, tolls or stays — are paid directly to the host or between members, not to CoRoute. Refunds of these amounts are agreed between the members of the trip. If there is a disagreement, contact us and we will help where we can.'
         ]
       },
       {
         heading: '2. Booking fees paid to CoRoute',
-        paragraphs: ['Where CoRoute charges a booking fee to confirm your seat, it is refunded in full if:'],
+        paragraphs: ['The one-time booking fee you pay CoRoute for a trip is refunded in full if:'],
         bullets: [
-          'the host cancels the trip, or is marked as a no-show;',
-          'you cancel 48 hours or more before the scheduled departure;',
-          'the host removes you from the trip before departure, unless for breaking these terms or the trip rules;',
+          'the host cancels the trip;',
+          'the host does not approve your request after you paid up front (for example, to message the host);',
+          'the host removes you from the trip;',
+          'you withdraw 48 hours or more before the scheduled departure;',
+          'the host does not turn up — contact us and we will refund the fee;',
           'you were charged but your seat was not confirmed, or you were charged twice.'
         ]
       },
       {
         heading: '',
         paragraphs: [
-          'Booking fees are not refunded if you cancel less than 48 hours before departure, do not turn up, or are removed for breaking our Terms of Service.'
+          'Booking fees are not refunded if you withdraw less than 48 hours before departure or do not turn up. If the host approves you and you do not pay within the time shown, your seat is simply released — nothing is charged. We may refuse refunds in cases of fraud or abuse of this policy.'
         ]
       },
       {

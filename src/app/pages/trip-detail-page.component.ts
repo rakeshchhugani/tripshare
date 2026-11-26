@@ -9,6 +9,8 @@ import { Geolocation } from '@capacitor/geolocation';
 import { ArrivalConfirmationStatus, CallContact, ExpenseShareStatus, ItineraryStop, JoinRequest, Review, Trip, TripExpense } from '../models';
 import { DicebearPipe } from '../pipes/dicebear.pipe';
 import { RouteMapComponent } from '../components/route-map.component';
+import { BookingFeeSheetComponent } from '../components/booking-fee-sheet.component';
+import { BookingFeeService } from '../services/booking-fee.service';
 import { SeoService } from '../services/seo.service';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
@@ -84,7 +86,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ReadableTimePipe, DicebearPipe, RouteMapComponent],
+  imports: [CommonModule, FormsModule, RouterLink, ReadableTimePipe, DicebearPipe, RouteMapComponent, BookingFeeSheetComponent],
   template: `
     <ng-template #stateTpl>
       <section class="container section">
@@ -522,7 +524,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             </div>
 
             <!-- ── Expenses: balances + itemized list ── -->
-            <div class="mp-section mp-divider expense-card" *ngIf="!isUpcomingTrip()">
+            <div class="mp-section mp-divider expense-card" *ngIf="expenseSplittingEnabled && !isUpcomingTrip()">
               <div class="expense-card-head">
                 <h3>Trip Expenses</h3>
                 <button class="button primary small" type="button" *ngIf="currentUserRole() === 'host' || currentUserRole() === 'member'" (click)="openAddExpenseModal()">+ Add expense</button>
@@ -855,6 +857,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                       {{ submittingRequest() ? 'Sending...' : 'Join This Trip' }}
                     </button>
                   </form>
+                  <p class="bk-fee-note" *ngIf="bookingFees.enabled()">Free to request. If the host approves you, a one-time ₹{{ bookingFees.fee() }} booking fee confirms your seat.</p>
                   <p class="bk-status-line">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
                     Trip is Open
@@ -868,6 +871,14 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                 <p>Your join request is awaiting approval from the host.</p>
               </div>
 
+              <!-- Approved, booking fee unpaid — seat is held until the deadline -->
+              <div *ngIf="currentUserRole() === 'awaiting_payment'" class="bk-notice pay-state">
+                <strong>🎉 You're approved! Confirm your seat</strong>
+                <p>Pay the one-time ₹{{ bookingFees.fee() }} booking fee to confirm your seat and unlock the group chat and host's contact.</p>
+                <p class="pay-deadline" *ngIf="paymentTimeLeft()">⏳ Seat held for {{ paymentTimeLeft() }} more</p>
+                <button class="bk-join-btn" type="button" (click)="feeSheetMode.set('seat')">Pay ₹{{ bookingFees.fee() }} to confirm seat</button>
+              </div>
+
               <!-- Rejected -->
               <div *ngIf="currentUserRole() === 'rejected'" class="bk-notice rejected-state">
                 <strong>Request not approved</strong>
@@ -875,10 +886,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
               </div>
 
               <!-- Withdrawn -->
-              <ng-container *ngIf="currentUserRole() === 'withdrawn'">
+              <ng-container *ngIf="currentUserRole() === 'withdrawn' || currentUserRole() === 'expired'">
                 <div *ngIf="!showRerequestForm()" class="bk-notice withdrawn-state">
-                  <strong>You withdrew from this trip</strong>
-                  <p>Your seat was released. Changed your mind?</p>
+                  <strong>{{ currentUserRole() === 'expired' ? 'Your seat was released' : 'You withdrew from this trip' }}</strong>
+                  <p>{{ currentUserRole() === 'expired' ? 'The booking fee wasn\'t paid in time. Still want to go?' : 'Your seat was released. Changed your mind?' }}</p>
                   <button class="bk-join-btn" *ngIf="trip()!.status === 'open' && !isFull() && isUpcomingTrip()" (click)="showRerequestForm.set(true)">Request to join again</button>
                 </div>
                 <form *ngIf="showRerequestForm()" class="bk-join-form" (ngSubmit)="submitRequest()">
@@ -1157,6 +1168,16 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
           </ng-template>
         </div>
       </div>
+
+      <!-- Booking fee pay sheet -->
+      <app-booking-fee-sheet
+        *ngIf="feeSheetMode() && trip()"
+        [tripId]="trip()!.id"
+        [tripTitle]="trip()!.title"
+        [hostName]="trip()!.host.name"
+        [mode]="feeSheetMode()!"
+        (paid)="onBookingFeePaid()"
+        (closed)="feeSheetMode.set(null)"></app-booking-fee-sheet>
 
       <!-- Add / edit expense modal -->
       <div class="exp-modal-overlay" *ngIf="expenseModalOpen()" (click)="closeExpenseModal()">
@@ -1674,6 +1695,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-notice.signin-prompt { background:#f0f3ff; border:1px solid #c4cfff; }
     .bk-notice.signin-prompt strong { color:#4456d4; }
     .bk-notice.pending-state { background:#fff8e1; border:1px solid #f0c550; }
+    .bk-notice.pay-state { background:#eef6ff; border:1px solid #9cc3ff; }
+    .bk-notice.pay-state .bk-join-btn { margin-top:10px; width:100%; }
+    .pay-deadline { margin:6px 0 0; font-weight:700; color:#1d4ed8; font-size:13px; }
+    .bk-fee-note { margin:8px 0 0; color:var(--body); font-size:12.5px; line-height:1.5; }
     .bk-notice.pending-state strong { color:#f0ad4e; }
     .bk-notice.overdue-notice { background:#fff8e1; border:1px solid #f0c550; }
     .bk-notice.overdue-notice strong { color:#a06600; }
@@ -2303,7 +2328,13 @@ export class TripDetailPageComponent implements OnDestroy {
         this.messagingHost.set(false);
         this.router.navigate(['/messages', conversation.id]);
       },
-      error: () => this.messagingHost.set(false)
+      error: (err) => {
+        this.messagingHost.set(false);
+        // Booking fee on and no trip connection yet — offer to book, then open the chat.
+        if (err?.status === 402 && err?.error?.code === 'BOOKING_FEE_REQUIRED') {
+          this.feeSheetMode.set(this.currentUserRole() === 'awaiting_payment' ? 'seat' : 'chat');
+        }
+      }
     });
   }
   readonly isUpcomingTrip = computed(() => {
@@ -2400,7 +2431,7 @@ export class TripDetailPageComponent implements OnDestroy {
   readonly confirmDeleteExpenseId = signal<number | null>(null);
   readonly deletingExpenseId = signal<number | null>(null);
 
-  readonly currentUserRole = computed<'host' | 'member' | 'pending' | 'rejected' | 'withdrawn' | 'removed' | 'none'>(() => {
+  readonly currentUserRole = computed<'host' | 'member' | 'pending' | 'rejected' | 'withdrawn' | 'removed' | 'awaiting_payment' | 'expired' | 'none'>(() => {
     const user = this.auth.user();
     const trip = this.trip();
     if (!user || !trip) return 'none';
@@ -2411,8 +2442,39 @@ export class TripDetailPageComponent implements OnDestroy {
     if (req?.status === 'rejected') return 'rejected';
     if (req?.status === 'withdrawn') return 'withdrawn';
     if (req?.status === 'removed') return 'removed';
+    if (req?.status === 'awaiting_payment') return 'awaiting_payment';
+    if (req?.status === 'expired') return 'expired';
     return 'none';
   });
+
+  // ── Booking fee ──
+  readonly expenseSplittingEnabled = environment.features.expenseSplitting;
+  protected readonly bookingFees = inject(BookingFeeService);
+  /** Open pay sheet: 'seat' = confirm an approved seat, 'chat' = book up front to message the host. */
+  readonly feeSheetMode = signal<'seat' | 'chat' | null>(null);
+  private readonly nowTick = signal(Date.now());
+  private readonly nowTimer = typeof window !== 'undefined' ? setInterval(() => this.nowTick.set(Date.now()), 60_000) : null;
+
+  /** "23 h" / "45 min" left to pay before the held seat is released. */
+  readonly paymentTimeLeft = computed(() => {
+    const me = this.auth.user()?.id;
+    const due = (this.trip()?.requests ?? []).find((r) => r.travelerId === me)?.paymentDueAt;
+    if (!due) return '';
+    const minutes = Math.max(0, Math.round((new Date(due).getTime() - this.nowTick()) / 60000));
+    return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+  });
+
+  onBookingFeePaid(): void {
+    const mode = this.feeSheetMode();
+    this.feeSheetMode.set(null);
+    const trip = this.trip();
+    if (!trip) return;
+    if (mode === 'chat') {
+      this.messageHost();
+    } else {
+      this.silentRefresh(String(trip.id));
+    }
+  }
 
   readonly approvedMembers = computed(() =>
     (this.trip()?.requests ?? []).filter((req) => req.status === 'approved')
@@ -2652,7 +2714,9 @@ export class TripDetailPageComponent implements OnDestroy {
 
       forkJoin({
         trip: this.api.getTrip(id),
-        expenses: this.api.getTripExpenses(id).pipe(catchError(() => of<TripExpense[]>([]))),
+        expenses: this.expenseSplittingEnabled
+          ? this.api.getTripExpenses(id).pipe(catchError(() => of<TripExpense[]>([])))
+          : of<TripExpense[]>([]),
         reviews: this.api.getReviews(id).pipe(catchError(() => of<Review[]>([])))
       }).subscribe({
         next: ({ trip, expenses, reviews }) => {
@@ -2721,6 +2785,7 @@ export class TripDetailPageComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.nowTimer) clearInterval(this.nowTimer);
     this.document.body.classList.remove('trip-detail-open');
     this.expenseEventSource?.close();
     this.tracking.reset();
@@ -2729,7 +2794,7 @@ export class TripDetailPageComponent implements OnDestroy {
   private connectExpenseSse(tripId: string): void {
     this.expenseEventSource?.close();
     this.expenseEventSource = null;
-    if (!this.auth.isAuthenticated()) return;
+    if (!this.expenseSplittingEnabled || !this.auth.isAuthenticated()) return;
     const role = this.currentUserRole();
     if (role !== 'host' && role !== 'member') return;
     const url = `${environment.apiUrl}/trips/${tripId}/expenses/stream?token=${this.auth.token()}`;
@@ -2742,7 +2807,9 @@ export class TripDetailPageComponent implements OnDestroy {
   private silentRefresh(id: string): void {
     forkJoin({
       trip: this.api.getTrip(id),
-      expenses: this.api.getTripExpenses(id).pipe(catchError(() => of<TripExpense[]>([]))),
+      expenses: this.expenseSplittingEnabled
+        ? this.api.getTripExpenses(id).pipe(catchError(() => of<TripExpense[]>([])))
+        : of<TripExpense[]>([]),
       reviews: this.api.getReviews(id).pipe(catchError(() => of<Review[]>([])))
     }).subscribe({
       next: ({ trip, expenses, reviews }) => {
@@ -2757,6 +2824,10 @@ export class TripDetailPageComponent implements OnDestroy {
         });
         this.expenses.set(expenses);
         this.reviews.set(reviews);
+        // Just became a member (e.g. paid the booking fee) — load the contacts members get.
+        if (this.currentUserRole() === 'member' && this.callContacts().length === 0) {
+          this.api.getTripCallContacts(id).subscribe({ next: (c) => this.callContacts.set(c), error: () => {} });
+        }
       },
       error: () => {}
     });

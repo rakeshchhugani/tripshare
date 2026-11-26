@@ -118,6 +118,7 @@ const MOBILE_SECTIONS: { id: string; segment: string; icon: string; color: strin
               <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
               {{ messaging() ? 'Opening…' : 'Message' }}
             </button>
+            <p class="needs-booking" *ngIf="messageNeedsBooking()">To message {{ p.name.split(' ')[0] }}, open one of their <a [routerLink]="['/users', p.id, 'trips']">trips</a> and book a seat.</p>
             <button type="button" class="safety-btn" [disabled]="blockBusy()" (click)="toggleBlock()">
               {{ isBlocked() ? 'Unblock' : 'Block' }}
             </button>
@@ -346,6 +347,7 @@ const MOBILE_SECTIONS: { id: string; segment: string; icon: string; color: strin
             <button type="button" class="mp-message-btn" [disabled]="messaging() || isBlocked()" (click)="messageUser()">
               {{ messaging() ? 'Opening…' : 'Message' }}
             </button>
+            <p class="needs-booking" *ngIf="messageNeedsBooking()">To message {{ p.name.split(' ')[0] }}, open one of their <a [routerLink]="['/users', p.id, 'trips']">trips</a> and book a seat.</p>
           </div>
         </div>
       </div>
@@ -360,6 +362,8 @@ const MOBILE_SECTIONS: { id: string; segment: string; icon: string; color: strin
     </ng-container>
   `,
   styles: [`
+    .needs-booking { flex-basis:100%; margin:8px 0 0; color:var(--body); font-size:13px; }
+    .needs-booking a { color:var(--blue); font-weight:700; }
     /* ── COVER ── */
     .cover { height: 160px; position: relative; background-size: cover; background-position: center; }
     .cover-tint { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.15), rgba(0,0,0,.4)); }
@@ -644,6 +648,7 @@ export class UserProfilePageComponent {
   }
   readonly loading = signal(true);
   readonly messaging = signal(false);
+  readonly messageNeedsBooking = signal(false);
   readonly isBlocked = signal(false);
   readonly blockBusy = signal(false);
   readonly showReportPanel = signal(false);
@@ -687,7 +692,11 @@ export class UserProfilePageComponent {
         this.messaging.set(false);
         this.router.navigate(['/messages', conversation.id]);
       },
-      error: () => this.messaging.set(false)
+      error: (err) => {
+        this.messaging.set(false);
+        // Booking fee on: messaging a host needs a booking on one of their trips first.
+        if (err?.status === 402) this.messageNeedsBooking.set(true);
+      }
     });
   }
 

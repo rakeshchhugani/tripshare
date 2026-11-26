@@ -122,7 +122,7 @@ export interface Trip {
   requests?: JoinRequest[];
   messages?: ChatMessage[];
   /** Current logged-in user's join-request status on this trip, from the /trips list endpoint only. */
-  myRequestStatus?: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'removed' | null;
+  myRequestStatus?: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'removed' | 'awaiting_payment' | 'expired' | null;
   customImageUrl?: string | null;
   pendingImageUrl?: string | null;
   outcome?: string | null;
@@ -163,7 +163,10 @@ export interface JoinRequest {
   travelerReviewCount?: number;
   intro: string;
   pickupPreference: string;
+  /** pending | approved | rejected | withdrawn | removed | awaiting_payment (approved, booking fee unpaid) | expired */
   status: string;
+  /** Set while status is 'awaiting_payment' — the seat is held until then. */
+  paymentDueAt?: string | null;
   createdAt: string;
 }
 

@@ -91,7 +91,7 @@ type RequestTab = 'pending' | 'approved' | 'rejected';
               <p class="req-pickup" *ngIf="req.pickupPreference">Pickup: {{ req.pickupPreference }}</p>
             </div>
           </div>
-          <span class="req-chip req-approved">Approved</span>
+          <span class="req-chip" [class.req-approved]="req.status === 'approved'" [class.req-awaiting]="req.status === 'awaiting_payment'">{{ req.status === 'awaiting_payment' ? 'Awaiting booking fee' : 'Approved' }}</span>
         </div>
       </ng-container>
 
@@ -147,6 +147,7 @@ type RequestTab = 'pending' | 'approved' | 'rejected';
     .req-actions { display: flex; gap: 8px; flex-shrink: 0; }
     .req-chip { padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; flex-shrink: 0; }
     .req-approved { background: #e8faf4; color: #0b5f4b; }
+    .req-awaiting { background: #eef6ff; color: #1d4ed8; }
     .req-rejected { background: #fff0ee; color: #b24331; }
 
     .status-open        { background: #e8faf4; color: #0b5f4b; }
@@ -180,7 +181,8 @@ export class TripRequestsPageComponent {
   tab = signal<RequestTab>('pending');
 
   readonly pending = computed(() => this.requests().filter(r => r.status === 'pending'));
-  readonly approved = computed(() => this.requests().filter(r => r.status === 'approved'));
+  // Includes travellers approved but still to pay the booking fee (their seat is held).
+  readonly approved = computed(() => this.requests().filter(r => r.status === 'approved' || r.status === 'awaiting_payment'));
   readonly rejected = computed(() => this.requests().filter(r => r.status === 'rejected'));
 
   constructor() {
@@ -211,7 +213,8 @@ export class TripRequestsPageComponent {
 
   respond(requestId: number, status: 'approved' | 'rejected'): void {
     this.api.updateRequestStatus(requestId, status).subscribe({
-      next: () => this.requests.update(list => list.map(r => r.id === requestId ? { ...r, status } : r)),
+      // The server may answer 'awaiting_payment' instead of 'approved' when a booking fee applies.
+      next: (updated) => this.requests.update(list => list.map(r => r.id === requestId ? { ...r, status: updated?.status ?? status } : r)),
       error: () => this.error.set('Failed to update request.')
     });
   }

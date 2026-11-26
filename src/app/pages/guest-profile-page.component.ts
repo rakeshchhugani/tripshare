@@ -31,8 +31,8 @@ import { RouterLink } from '@angular/router';
           <div class="value-item">
             <div class="value-icon vi-orange">💰</div>
             <div class="value-text">
-              <strong>Split expenses</strong>
-              <span>Save more by sharing fuel, tolls, and stay costs</span>
+              <strong>Share the costs</strong>
+              <span>Travel for less by sharing fuel, tolls, and stays with your group</span>
             </div>
           </div>
           <div class="value-item">
