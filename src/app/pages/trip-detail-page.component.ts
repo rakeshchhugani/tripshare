@@ -13,9 +13,11 @@ import { SeoService } from '../services/seo.service';
 import { ApiService, mediaBaseUrl } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
+import { TrackingService } from '../services/tracking.service';
 import { ReadableTimePipe } from '../pipes/readable-time.pipe';
 import { effectiveTripBadge, tripHealthCopy, tripHealthTier, tripStatusLabel } from '../utils/trip-status.util';
 import { tripIdFromSlug, tripSlug } from '../utils/trip-slug.util';
+import { formatDistance, formatEta, formatCountdown, estimateEtaSeconds, haversineMeters } from '../utils/geo.util';
 import { environment } from '../../environments/environment';
 
 interface ExpenseParticipant {
@@ -437,7 +439,7 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
             <!-- ── Route: map with pickup / stops / drop-off ── -->
             <div class="mp-section mp-divider" *ngIf="(trip()!.routePoints || []).length > 1">
               <h3>Route</h3>
-              <app-route-map [points]="trip()!.routePoints!"></app-route-map>
+              <app-route-map [points]="trip()!.routePoints!" [livePosition]="tracking.hostPosition()" [focusMode]="tracking.focusMode()"></app-route-map>
             </div>
 
             <!-- ── Members: redesigned ── -->
@@ -489,6 +491,10 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                           <button class="button secondary small" type="button" (click)="confirmRemoveId.set(null)">Cancel</button>
                         </ng-container>
                       </ng-container>
+                      <div class="member-tracking-row" *ngIf="currentUserRole() === 'host' && (tracking.session()?.status === 'active' || tracking.session()?.status === 'paused') && travelerDistanceLabel(member.travelerId) as d">
+                        📍 {{ d }} away
+                        <a *ngIf="callContactFor(member.travelerId) as c" [href]="'tel:' + c.phone" class="member-call-link">📞 Call</a>
+                      </div>
                     </div>
                   </div>
                   <div class="inline-rate-form" *ngIf="ratingForTraveler() === member.travelerId">
@@ -749,6 +755,63 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
                    *ngIf="trip()!.status === 'in_progress' || trip()!.status === 'completed' || trip()!.status === 'cancelled'">
                   Browse similar trips →
                 </a>
+              </div>
+
+              <!-- Live tracking (in-progress trips, participants only) -->
+              <div class="tracking-block" *ngIf="trip()!.status === 'in_progress' && currentUserRole() === 'host'">
+                <ng-container *ngIf="!tracking.session() || tracking.session()!.status === 'completed' || tracking.session()!.status === 'cancelled'; else hostSharingTpl">
+                  <button type="button" class="tracking-start-btn" [disabled]="startingJourney()" (click)="startJourney()">
+                    {{ startingJourney() ? 'Starting…' : '🚗 Start Journey — share live location' }}
+                  </button>
+                </ng-container>
+                <ng-template #hostSharingTpl>
+                  <ng-container *ngIf="tracking.session()!.status === 'paused'; else hostActiveTpl">
+                    <div class="tracking-pause-row">
+                      <div>
+                        <strong>⏸ {{ tracking.session()!.pauseReason || 'Rest stop' }}</strong>
+                        <span class="tracking-meta" *ngIf="pauseCountdownLabel() as c">{{ c }} remaining</span>
+                      </div>
+                      <button type="button" class="tracking-stop-btn" [disabled]="resumingJourney()" (click)="resumeJourney()">
+                        {{ resumingJourney() ? 'Resuming…' : 'Resume journey' }}
+                      </button>
+                    </div>
+                  </ng-container>
+                  <ng-template #hostActiveTpl>
+                    <div class="tracking-live-row">
+                      <span class="tracking-live-dot"></span> Sharing your live location
+                      <button type="button" class="tracking-pause-btn" [disabled]="pausingJourney()" (click)="pauseJourney()">
+                        {{ pausingJourney() ? 'Starting stop…' : 'Stop here' }}
+                      </button>
+                      <button type="button" class="tracking-stop-btn" [disabled]="stoppingJourney()" (click)="stopJourney()">
+                        {{ stoppingJourney() ? 'Stopping…' : 'Stop sharing' }}
+                      </button>
+                    </div>
+                  </ng-template>
+                </ng-template>
+              </div>
+
+              <div class="tracking-block" *ngIf="trip()!.status === 'in_progress' && currentUserRole() === 'member' && tracking.session() && tracking.session()!.status !== 'completed' && tracking.session()!.status !== 'cancelled'">
+                <ng-container *ngIf="tracking.session()!.status === 'paused'; else memberActiveTpl">
+                  <div class="tracking-pause-row">
+                    <div>
+                      <strong>⏸ Host stopped — {{ tracking.session()!.pauseReason || 'Rest stop' }}</strong>
+                      <span class="tracking-meta" *ngIf="pauseCountdownLabel() as c">Resuming in {{ c }}</span>
+                    </div>
+                  </div>
+                </ng-container>
+                <ng-template #memberActiveTpl>
+                  <div class="tracking-live-row" [class.tracking-offline]="tracking.hostOffline()">
+                    <span class="tracking-live-dot" [class.tracking-dot-offline]="tracking.hostOffline()"></span>
+                    <ng-container *ngIf="!tracking.hostOffline(); else hostOfflineTpl">
+                      Host is on the way
+                      <span class="tracking-meta" *ngIf="hostDistanceLabel() as d">— {{ d }} away{{ hostEtaLabel() ? ', ETA ' + hostEtaLabel() : '' }}</span>
+                    </ng-container>
+                    <ng-template #hostOfflineTpl>Host's location signal is stale — last update a moment ago</ng-template>
+                  </div>
+                </ng-template>
+                <button type="button" class="tracking-share-btn" *ngIf="!tracking.arrivedPickup()" (click)="toggleMySharing()">
+                  {{ tracking.sharing() ? '✓ Sharing your location with host' : "I'm leaving — share my location" }}
+                </button>
               </div>
 
               <!-- SOS (in-progress trips, participants only) -->
@@ -1406,6 +1469,8 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .member-name { font-size:14px; font-weight:700; color:var(--ink); text-decoration:none; line-height:1.2; }
     .member-name:hover { color:var(--blue); text-decoration:underline; }
     .member-role-lbl { font-size:12px; color:var(--body); font-weight:500; }
+    .member-tracking-row { display:flex; align-items:center; gap:8px; margin-top:4px; font-size:11.5px; font-weight:700; color:#15803d; }
+    .member-call-link { color:var(--blue-deep); text-decoration:none; }
     .member-verified-badge { display:inline-flex; align-items:center; gap:4px; margin-top:2px; padding:2px 8px 2px 6px; border-radius:999px; background:#dcfce7; color:#15803d; font-size:11px; font-weight:700; border:1px solid #bbf7d0; width:fit-content; }
     /* empty seats */
     .empty-seats-group { display:flex; flex-direction:column; align-items:center; gap:6px; }
@@ -1626,6 +1691,42 @@ const EXPENSE_TYPE_COLORS: Record<string, string> = {
     .bk-notice.approved-state strong { color:#0b5f4b; }
     .bk-notice.inprogress-member-state { background:#e8f0ff; border:1px solid #7b96ff; }
     .bk-notice.inprogress-member-state strong { color:#1269f3; }
+
+    .tracking-block { display:flex; margin-bottom:10px; }
+    .tracking-start-btn {
+      width:100%; padding:12px; border-radius:12px; border:1.5px solid var(--blue);
+      background:var(--soft); color:var(--blue-deep); font-size:14px; font-weight:800; cursor:pointer;
+    }
+    .tracking-start-btn:disabled { opacity:.6; cursor:not-allowed; }
+    .tracking-live-row {
+      width:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+      padding:10px 12px; border-radius:12px; border:1.5px solid #bbf7d0; background:#f0fdf4;
+      font-size:13px; font-weight:700; color:#15803d;
+    }
+    .tracking-live-row.tracking-offline { border-color:var(--line); background:var(--soft); color:var(--body); }
+    .tracking-meta { font-weight:600; color:var(--body); }
+    .tracking-live-dot { width:9px; height:9px; border-radius:50%; background:#22c55e; flex-shrink:0; animation:tracking-pulse 1.6s infinite; }
+    .tracking-live-dot.tracking-dot-offline { background:#94a3b8; animation:none; }
+    @keyframes tracking-pulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+    .tracking-stop-btn {
+      margin-left:auto; padding:6px 12px; border-radius:10px; border:1.5px solid var(--line);
+      background:#fff; color:var(--body); font-size:12.5px; font-weight:700; cursor:pointer;
+    }
+    .tracking-stop-btn:disabled, .tracking-pause-btn:disabled { opacity:.6; cursor:not-allowed; }
+    .tracking-pause-btn {
+      padding:6px 12px; border-radius:10px; border:1.5px solid #bae6fd;
+      background:#f0f9ff; color:#0369a1; font-size:12.5px; font-weight:700; cursor:pointer;
+    }
+    .tracking-pause-row {
+      width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
+      padding:10px 12px; border-radius:12px; border:1.5px solid #fde68a; background:#fffbeb;
+    }
+    .tracking-pause-row strong { display:block; font-size:13px; color:#92400e; }
+    .tracking-pause-row .tracking-meta { color:#92400e; opacity:.85; }
+    .tracking-share-btn {
+      width:100%; margin-top:8px; padding:9px; border-radius:10px; border:1.5px dashed var(--line);
+      background:#fff; color:var(--blue-deep); font-size:12.5px; font-weight:700; cursor:pointer;
+    }
 
     .sos-block { display:flex; }
     .sos-btn {
@@ -1893,6 +1994,7 @@ export class TripDetailPageComponent implements OnDestroy {
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
   private readonly notif = inject(NotificationService);
+  protected readonly tracking = inject(TrackingService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly seo = inject(SeoService);
   private readonly document = inject(DOCUMENT);
@@ -1984,6 +2086,124 @@ export class TripDetailPageComponent implements OnDestroy {
         input.value = '';
       }
     });
+  }
+
+  // ── Live trip tracking ─────────────────────────────────────────────────────
+  readonly startingJourney = signal(false);
+  readonly stoppingJourney = signal(false);
+  readonly myPosition = signal<{ lat: number; lng: number } | null>(null);
+
+  readonly trackingFocusPoint = computed(() => {
+    const trip = this.trip();
+    if (!trip?.routePoints?.length) return null;
+    return trip.routePoints.find(p => p.kind === 'pickup') ?? trip.routePoints[0];
+  });
+
+  readonly hostDistanceMeters = computed(() => {
+    const host = this.tracking.hostPosition();
+    const me = this.myPosition();
+    if (!host || !me) return null;
+    return haversineMeters({ lat: host.lat, lng: host.lng }, me);
+  });
+
+  readonly hostDistanceLabel = computed(() => {
+    const m = this.hostDistanceMeters();
+    return m === null ? null : formatDistance(m);
+  });
+
+  readonly hostEtaLabel = computed(() => {
+    const m = this.hostDistanceMeters();
+    if (m === null) return null;
+    return formatEta(estimateEtaSeconds(m, this.tracking.hostPosition()?.speedKmh ?? null));
+  });
+
+  async startJourney(): Promise<void> {
+    const trip = this.trip();
+    if (!trip || this.startingJourney()) return;
+    if (trip.status !== 'in_progress') {
+      alert('Set the trip status to "In progress" before starting live tracking.');
+      return;
+    }
+    if (!confirm('Start sharing your live location with travelers on this trip?')) return;
+    this.startingJourney.set(true);
+    this.api.startTracking(trip.id).subscribe({
+      next: async () => {
+        this.tracking.connect(trip.id);
+        try { await this.tracking.startSharing(trip.id); } catch { /* permission denied — session still exists, user can retry */ }
+        this.startingJourney.set(false);
+      },
+      error: () => this.startingJourney.set(false)
+    });
+  }
+
+  stopJourney(): void {
+    const trip = this.trip();
+    if (!trip || this.stoppingJourney()) return;
+    this.stoppingJourney.set(true);
+    this.tracking.stopSharing();
+    this.api.stopTracking(trip.id).subscribe({
+      next: () => this.stoppingJourney.set(false),
+      error: () => this.stoppingJourney.set(false)
+    });
+  }
+
+  readonly pausingJourney = signal(false);
+  readonly resumingJourney = signal(false);
+
+  readonly pauseCountdownLabel = computed(() => {
+    const secs = this.tracking.pauseRemainingSeconds();
+    return secs === null ? null : formatCountdown(secs);
+  });
+
+  pauseJourney(): void {
+    const trip = this.trip();
+    if (!trip || this.pausingJourney()) return;
+    const reason = prompt('What kind of stop is this? (e.g. Tea break, Fuel stop)', 'Tea break');
+    if (reason === null) return;
+    const minutesStr = prompt('Expected duration, in minutes?', '15');
+    if (minutesStr === null) return;
+    const expectedMinutes = Math.max(1, parseInt(minutesStr, 10) || 15);
+    this.pausingJourney.set(true);
+    this.api.pauseTracking(trip.id, reason || 'Rest stop', expectedMinutes).subscribe({
+      next: () => this.pausingJourney.set(false),
+      error: () => this.pausingJourney.set(false)
+    });
+  }
+
+  resumeJourney(): void {
+    const trip = this.trip();
+    if (!trip || this.resumingJourney()) return;
+    this.resumingJourney.set(true);
+    this.api.resumeTracking(trip.id).subscribe({
+      next: () => this.resumingJourney.set(false),
+      error: () => this.resumingJourney.set(false)
+    });
+  }
+
+  // Host-side: distance from the host's own live position to a sharing traveler's, and their
+  // call contact — both reuse data that's already loaded (tracking.travelerPositions,
+  // callContacts from getTripCallContacts), no new fetch needed.
+  travelerDistanceLabel(travelerId: number): string | null {
+    const host = this.tracking.hostPosition();
+    const t = this.tracking.travelerPositions().get(travelerId);
+    if (!host || !t) return null;
+    return formatDistance(haversineMeters({ lat: host.lat, lng: host.lng }, { lat: t.lat, lng: t.lng }));
+  }
+
+  callContactFor(userId: number): CallContact | undefined {
+    return this.callContacts().find((c) => c.id === userId);
+  }
+
+  toggleMySharing(): void {
+    const trip = this.trip();
+    if (!trip) return;
+    this.tracking.toggleTravelerSharing(trip.id, !this.tracking.sharing());
+  }
+
+  private refreshMyPosition(): void {
+    Geolocation.getCurrentPosition({ timeout: 8000 }).then((position) => {
+      this.myPosition.set({ lat: position.coords.latitude, lng: position.coords.longitude });
+    }).catch(() => { /* no permission / unavailable — distance/ETA just won't show */ });
   }
 
   readonly showSosPanel = signal(false);
@@ -2425,6 +2645,7 @@ export class TripDetailPageComponent implements OnDestroy {
       this.callContacts.set([]);
       this.expenseEventSource?.close();
       this.expenseEventSource = null;
+      this.tracking.reset();
 
       forkJoin({
         trip: this.api.getTrip(id),
@@ -2459,6 +2680,10 @@ export class TripDetailPageComponent implements OnDestroy {
                 next: (contacts) => this.callContacts.set(contacts),
                 error: () => {}
               });
+              if (trip.status === 'in_progress') {
+                this.tracking.connect(id);
+                if (role === 'member') this.refreshMyPosition();
+              }
             }
           }
           this.api.getTrips().pipe(catchError(() => of<Trip[]>([]))).subscribe(all => {
@@ -2495,6 +2720,7 @@ export class TripDetailPageComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.document.body.classList.remove('trip-detail-open');
     this.expenseEventSource?.close();
+    this.tracking.reset();
   }
 
   private connectExpenseSse(tripId: string): void {

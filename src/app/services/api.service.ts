@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AppNotification, ArrivalConfirmationStatus, AuthResponse, CallContact, ChatMessage, Conversation, DirectMessage, HostReliability, ImageReview, JoinRequest, LandingData, PublicUser, Review, TopHost, Trip, TripChatSummary, TripExpense, User, UserReview } from '../models';
+import { AppNotification, ArrivalConfirmationStatus, AuthResponse, CallContact, ChatMessage, Conversation, DirectMessage, HostReliability, ImageReview, JoinRequest, LandingData, PublicUser, Review, TopHost, Trip, TrackingPosition, TrackingSession, TripChatSummary, TripExpense, User, UserReview } from '../models';
 import { environment } from '../../environments/environment';
 
 export const mediaBaseUrl = environment.apiUrl.replace(/\/api$/, '');
@@ -269,6 +269,42 @@ export class ApiService {
 
   triggerSos(tripId: number | string, latitude?: number, longitude?: number): Observable<{ ok: boolean }> {
     return this.http.post<{ ok: boolean }>(`${this.baseUrl}/trips/${tripId}/sos`, { latitude, longitude });
+  }
+
+  startTracking(tripId: number | string): Observable<TrackingSession> {
+    return this.http.post<TrackingSession>(`${this.baseUrl}/trips/${tripId}/tracking/start`, {});
+  }
+
+  stopTracking(tripId: number | string): Observable<{ stopped: boolean }> {
+    return this.http.post<{ stopped: boolean }>(`${this.baseUrl}/trips/${tripId}/tracking/stop`, {});
+  }
+
+  getTrackingSession(tripId: number | string): Observable<{ session: TrackingSession | null; hostPosition: TrackingPosition | null }> {
+    return this.http.get<{ session: TrackingSession | null; hostPosition: TrackingPosition | null }>(`${this.baseUrl}/trips/${tripId}/tracking/session`);
+  }
+
+  postLocation(tripId: number | string, point: {
+    latitude: number; longitude: number; speedKmh?: number | null; heading?: number | null; accuracyM?: number | null; recordedAt?: string;
+  }): Observable<{ stored: number; autoStopSharing?: boolean }> {
+    return this.http.post<{ stored: number; autoStopSharing?: boolean }>(`${this.baseUrl}/trips/${tripId}/tracking/location`, point);
+  }
+
+  postLocationBatch(tripId: number | string, points: Array<{
+    latitude: number; longitude: number; speedKmh?: number | null; heading?: number | null; accuracyM?: number | null; recordedAt?: string;
+  }>): Observable<{ stored: number }> {
+    return this.http.post<{ stored: number }>(`${this.baseUrl}/trips/${tripId}/tracking/location`, { points });
+  }
+
+  pauseTracking(tripId: number | string, reason: string, expectedMinutes: number): Observable<TrackingSession> {
+    return this.http.post<TrackingSession>(`${this.baseUrl}/trips/${tripId}/tracking/pause`, { reason, expectedMinutes });
+  }
+
+  resumeTracking(tripId: number | string): Observable<TrackingSession> {
+    return this.http.post<TrackingSession>(`${this.baseUrl}/trips/${tripId}/tracking/resume`, {});
+  }
+
+  setTrackingShare(tripId: number | string, sharing: boolean): Observable<{ sharing: boolean }> {
+    return this.http.post<{ sharing: boolean }>(`${this.baseUrl}/trips/${tripId}/tracking/share`, { sharing });
   }
 
   uploadTripImage(tripId: number | string, file: File): Observable<{ pendingImageUrl: string }> {

@@ -1,7 +1,7 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, Input, OnChanges, OnDestroy, PLATFORM_ID, SimpleChanges, ViewChild, inject } from '@angular/core';
 import type * as Leaflet from 'leaflet';
-import { RoutePoint } from '../models';
+import { RoutePoint, TrackingPosition } from '../models';
 
 type L = typeof Leaflet;
 
@@ -47,10 +47,18 @@ const KIND_LABEL: Record<RoutePoint['kind'], string> = {
       .rm-map { height:220px; }
       .rm-legend { max-width:150px; padding:8px 10px; }
     }
+    /* Smoothly animates position changes on the live vehicle marker (setLatLng just moves
+       the underlying transform, so a plain CSS transition on it is enough — no rAF/lerp loop
+       needed unless this fights with Leaflet's own pan/zoom repositioning in practice). */
+    :host ::ng-deep .rm-live-icon { transition: transform 4s linear; }
   `]
 })
 export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() points: RoutePoint[] = [];
+  @Input() livePosition: TrackingPosition | null = null;
+  /** Once the host has reached the pickup point, callers flip this to 'destination' so the map
+   *  re-centers on what's actually relevant for the rest of the trip. */
+  @Input() focusMode: 'pickup' | 'destination' = 'pickup';
   @ViewChild('mapEl') mapEl!: ElementRef<HTMLDivElement>;
 
   private readonly platformId = inject(PLATFORM_ID);
@@ -65,6 +73,7 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private viewReady = false;
   private resizeObserver: ResizeObserver | null = null;
   private lastBounds: Leaflet.LatLngBounds | null = null;
+  private liveMarker: Leaflet.Marker | null = null;
 
   async ngAfterViewInit(): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
@@ -74,6 +83,7 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.L = ((leafletModule as unknown as { default?: L }).default ?? leafletModule) as L;
     this.viewReady = true;
     this.render();
+    this.renderLiveMarker();
     // The map's container size at init time can be wrong — content above it (host card,
     // Journey Progress, images/fonts still loading) may still be reflowing the page, and
     // Leaflet caches whatever size it saw first. A ResizeObserver catches every subsequent
@@ -88,12 +98,57 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['points'] && this.viewReady) this.render();
+    if (changes['livePosition'] && this.viewReady) this.renderLiveMarker();
+    if (changes['focusMode'] && !changes['focusMode'].firstChange && this.viewReady) this.applyFocus();
   }
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     this.map?.remove();
     this.map = null;
+  }
+
+  // Kept separate from render() deliberately: render() clears+redraws every Marker/Polyline on
+  // the map on every `points` change, which would visibly flicker/reset the live marker (and
+  // interrupt its CSS-transition animation) if it were folded into that same code path.
+  private renderLiveMarker(): void {
+    if (!this.map) return;
+    if (!this.livePosition || typeof this.livePosition.lat !== 'number' || typeof this.livePosition.lng !== 'number') {
+      if (this.liveMarker) { this.map.removeLayer(this.liveMarker); this.liveMarker = null; }
+      return;
+    }
+    const { lat, lng, heading } = this.livePosition;
+    const rotation = heading ?? 0;
+    if (!this.liveMarker) {
+      const icon = this.L!.divIcon({
+        className: 'rm-live-icon',
+        html: `<div style="transform:rotate(${rotation}deg);width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:#1269f3;border:3px solid #fff;border-radius:50%;box-shadow:0 3px 10px rgba(18,105,243,.5);font-size:16px;">🚗</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+      this.liveMarker = this.L!.marker([lat, lng], { icon, zIndexOffset: 1000 }).addTo(this.map);
+    } else {
+      this.liveMarker.setLatLng([lat, lng]);
+      const el = this.liveMarker.getElement()?.querySelector('div') as HTMLElement | null;
+      if (el) el.style.transform = `rotate(${rotation}deg)`;
+    }
+  }
+
+  private applyFocus(): void {
+    if (!this.map || !this.points.length) return;
+    if (this.focusMode === 'pickup') {
+      // Back to showing the whole planned route.
+      if (this.lastBounds) this.map.fitBounds(this.lastBounds, { padding: [32, 32] });
+      return;
+    }
+    const destination = this.points.find(p => p.kind === 'dropoff') ?? this.points[this.points.length - 1];
+    const targets: Leaflet.LatLng[] = [this.L!.latLng(destination.lat, destination.lng)];
+    if (this.livePosition) targets.push(this.L!.latLng(this.livePosition.lat, this.livePosition.lng));
+    if (targets.length === 1) {
+      this.map.setView(targets[0], 11);
+    } else {
+      this.map.fitBounds(this.L!.latLngBounds(targets), { padding: [40, 40] });
+    }
   }
 
   private render(): void {
@@ -106,6 +161,7 @@ export class RouteMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       }).addTo(this.map);
     }
     this.map.eachLayer(layer => {
+      if (layer === this.liveMarker) return;
       if (layer instanceof this.L!.Marker || layer instanceof this.L!.Polyline) this.map!.removeLayer(layer);
     });
 

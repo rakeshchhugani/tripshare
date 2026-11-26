@@ -69,6 +69,29 @@ export interface RoutePoint {
   lng: number;
 }
 
+export interface TrackingSession {
+  id: number;
+  tripId: number;
+  hostUserId: number;
+  status: 'active' | 'paused' | 'completed' | 'cancelled';
+  startedAt: string;
+  endedAt: string | null;
+  pauseReason: string | null;
+  pauseStartedAt: string | null;
+  pauseExpectedMinutes: number | null;
+}
+
+export interface TrackingPosition {
+  userId: number;
+  role: 'host' | 'traveler';
+  lat: number;
+  lng: number;
+  speedKmh: number | null;
+  heading: number | null;
+  accuracyM: number | null;
+  recordedAt: string;
+}
+
 export interface Trip {
   id: number;
   hostId?: number;
