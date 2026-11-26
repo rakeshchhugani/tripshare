@@ -157,17 +157,18 @@ const TRIP_MAX_DURATION_DAYS = 60;
                 <span>Mix</span>
                 <span class="gender-sub">Everyone welcome</span>
               </label>
-              <label class="gender-option" [class.selected]="form.genderPreference === 'women_only'" (click)="form.genderPreference = 'women_only'">
+              <label class="gender-option" [class.selected]="form.genderPreference === 'women_only'" [class.locked]="genderOptionLocked('women_only')" [attr.aria-disabled]="genderOptionLocked('women_only')" (click)="pickGenderPreference('women_only')">
                 <span class="gender-icon">♀</span>
                 <span>Women only</span>
-                <span class="gender-sub">Female travelers only</span>
+                <span class="gender-sub">{{ genderOptionLocked('women_only') ? '🔒 Female hosts only' : 'Female travelers only' }}</span>
               </label>
-              <label class="gender-option" [class.selected]="form.genderPreference === 'men_only'" (click)="form.genderPreference = 'men_only'">
+              <label class="gender-option" [class.selected]="form.genderPreference === 'men_only'" [class.locked]="genderOptionLocked('men_only')" [attr.aria-disabled]="genderOptionLocked('men_only')" (click)="pickGenderPreference('men_only')">
                 <span class="gender-icon">♂</span>
                 <span>Men only</span>
-                <span class="gender-sub">Male travelers only</span>
+                <span class="gender-sub">{{ genderOptionLocked('men_only') ? '🔒 Male hosts only' : 'Male travelers only' }}</span>
               </label>
             </div>
+            <p class="gender-lock-hint" *ngIf="genderLockHint()">{{ genderLockHint() }}</p>
           </div>
         </div>
 
@@ -373,6 +374,8 @@ const TRIP_MAX_DURATION_DAYS = 60;
     .gender-option span:nth-child(3) { font-size:13px; font-weight:800; color:var(--ink); }
     .gender-sub { font-size:11px; color:var(--body); font-weight:600; }
     .gender-option.selected { border-color:var(--blue); background:#f0f5ff; }
+    .gender-option.locked { cursor:not-allowed; opacity:.5; background:var(--soft); }
+    .gender-lock-hint { margin:8px 0 0; color:var(--body); font-size:12px; }
     .gender-option.selected span:nth-child(3) { color:var(--blue); }
     @media (max-width:980px) { .cols-2 { grid-template-columns:1fr; } .field-group { grid-column:span 1; } }
   `]
@@ -382,6 +385,29 @@ export class EditTripPageComponent {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private savedGenderPreference: string | null = null;
+
+  // Women-only trips need a female host and men-only a male host (the server enforces this too).
+  // The trip's saved preference always stays selectable so older trips remain editable.
+  genderOptionLocked(pref: 'women_only' | 'men_only'): boolean {
+    if (pref === this.savedGenderPreference) return false;
+    const gender = this.auth.user()?.gender;
+    return pref === 'women_only' ? gender !== 'female' : gender !== 'male';
+  }
+
+  pickGenderPreference(pref: 'mix' | 'women_only' | 'men_only'): void {
+    if (pref !== 'mix' && this.genderOptionLocked(pref)) return;
+    this.form.genderPreference = pref;
+  }
+
+  genderLockHint(): string {
+    if (!this.genderOptionLocked('women_only') && !this.genderOptionLocked('men_only')) return '';
+    const gender = this.auth.user()?.gender;
+    if (!gender) return 'Set your gender in your profile to host a women-only or men-only trip.';
+    if (gender === 'male') return 'Women-only trips can only be hosted by women.';
+    if (gender === 'female') return 'Men-only trips can only be hosted by men.';
+    return 'Women-only and men-only trips can only be hosted by women and men respectively.';
+  }
 
   readonly loading = signal(true);
   readonly loadError = signal('');
@@ -473,6 +499,7 @@ export class EditTripPageComponent {
         this.form.travelMode = trip.travelMode;
         this.form.vibe = trip.vibe;
         this.form.genderPreference = trip.genderPreference;
+        this.savedGenderPreference = trip.genderPreference;
         this.form.meetingPoint = trip.meetingPoint;
         this.form.description = trip.description;
         this.form.tags = trip.tags ? [...trip.tags] : [];

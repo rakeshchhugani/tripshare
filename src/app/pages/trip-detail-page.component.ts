@@ -2039,8 +2039,11 @@ export class TripDetailPageComponent implements OnDestroy {
     const pref = this.trip()?.genderPreference;
     const userGender = this.auth.user()?.gender;
     if (!pref || pref === 'mix') return false;
-    if (pref === 'women_only' && userGender === 'male') return true;
-    if (pref === 'men_only' && userGender === 'female') return true;
+    // 'prefer_not_to_say' is blocked too (server enforces the same) — gender can't be changed
+    // once set, so sending them to 'update profile' wouldn't help.
+    if (!userGender) return false;
+    if (pref === 'women_only') return userGender !== 'female';
+    if (pref === 'men_only') return userGender !== 'male';
     return false;
   });
 
@@ -2048,7 +2051,7 @@ export class TripDetailPageComponent implements OnDestroy {
     const pref = this.trip()?.genderPreference;
     const userGender = this.auth.user()?.gender;
     if (!pref || pref === 'mix') return false;
-    return !userGender || userGender === 'prefer_not_to_say';
+    return !userGender;
   });
 
   readonly emailUnverified = computed(() => this.auth.user()?.emailVerified === false);
