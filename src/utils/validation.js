@@ -99,6 +99,23 @@ function validateTripPayload(payload, { partial = false } = {}) {
       }
     }
   }
+  if (has('genderPreference') && payload.genderPreference != null && !GENDER_PREFERENCES.includes(payload.genderPreference)) {
+    return 'Invalid gender preference.';
+  }
+  return null;
+}
+
+const GENDER_PREFERENCES = ['mix', 'women_only', 'men_only'];
+
+// Women-only trips are for women and men-only trips for men — on both sides: who may host one
+// and who may join one. Users with no gender or 'prefer_not_to_say' can only host/join mixed trips.
+function genderPreferenceError(genderPreference, userGender, as) {
+  if (genderPreference === 'women_only' && userGender !== 'female') {
+    return as === 'host' ? 'Only female hosts can create women-only trips.' : 'This trip is for women only.';
+  }
+  if (genderPreference === 'men_only' && userGender !== 'male') {
+    return as === 'host' ? 'Only male hosts can create men-only trips.' : 'This trip is for men only.';
+  }
   return null;
 }
 
@@ -110,6 +127,7 @@ export {
   isPositiveNumber,
   isValidDateStr,
   validateTripPayload,
+  genderPreferenceError,
   SEATS_MAX,
   PRICE_MAX,
   EXPENSE_TYPES,

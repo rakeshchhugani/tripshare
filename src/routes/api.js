@@ -8,7 +8,7 @@ import { sendPushToTokens } from '../utils/push.js';
 import { OAuth2Client } from 'google-auth-library';
 import { sendPhoneOtp, verifyPhoneOtp } from '../utils/sms.js';
 import { env } from '../config/env.js';
-import { isValidEmail, isStrongPassword, isValidPhone, isNonEmptyString, isPositiveNumber, validateTripPayload, EXPENSE_TYPES } from '../utils/validation.js';
+import { isValidEmail, isStrongPassword, isValidPhone, isNonEmptyString, isPositiveNumber, validateTripPayload, genderPreferenceError, EXPENSE_TYPES } from '../utils/validation.js';
 import { parseIstTimestamp } from '../utils/dates.js';
 import { tripSlug } from '../utils/trip-slug.js';
 
@@ -230,6 +230,12 @@ export function createApiRouter(service, sessions, trackingService) {
         res.status(400).json({ message: validationError });
         return;
       }
+      const host = await service.getCurrentUser(req.auth.userId);
+      const genderError = genderPreferenceError(req.body.genderPreference, host?.gender, 'host');
+      if (genderError) {
+        res.status(403).json({ message: genderError });
+        return;
+      }
       res.status(201).json(await service.createTrip({ ...req.body, hostUserId: req.auth.userId }));
     } catch (error) {
       next(error);
@@ -328,6 +334,12 @@ export function createApiRouter(service, sessions, trackingService) {
       }
       if (trip.seatsLeft <= 0) {
         res.status(400).json({ message: 'This trip is fully booked.' });
+        return;
+      }
+      const traveler = await service.getCurrentUser(req.auth.userId);
+      const genderError = genderPreferenceError(trip.genderPreference, traveler?.gender, 'traveler');
+      if (genderError) {
+        res.status(403).json({ message: genderError });
         return;
       }
       const hostContact = await service.getTripHostContact(req.params.tripId);
@@ -1066,6 +1078,16 @@ export function createApiRouter(service, sessions, trackingService) {
       if (validationError) {
         res.status(400).json({ message: validationError });
         return;
+      }
+      // Only checked when the preference actually changes, so trips created before this rule
+      // existed stay editable as-is.
+      if (req.body.genderPreference !== undefined && req.body.genderPreference !== existing.genderPreference) {
+        const host = await service.getCurrentUser(req.auth.userId);
+        const genderError = genderPreferenceError(req.body.genderPreference, host?.gender, 'host');
+        if (genderError) {
+          res.status(403).json({ message: genderError });
+          return;
+        }
       }
       const trip = await service.updateTrip(req.params.tripId, req.body);
       if (!trip) {
