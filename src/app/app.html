@@ -7,7 +7,7 @@
   </div>
 </div>
 
-<div class="shell" [class.auth-shell]="isAuthRoute() && !auth.isAuthenticated()">
+<div class="shell" [class.auth-shell]="isAuthRoute() && !auth.isAuthenticated()" [class.with-footer]="showFooter()">
   <header class="topbar">
 
     <!-- Logo -->
@@ -154,6 +154,21 @@
   <main class="page-body">
     <router-outlet></router-outlet>
   </main>
+
+  <footer class="footer" *ngIf="showFooter()">
+    <div>
+      <strong>CoRoute</strong>
+      <p>Find people travelling your way, plan together and split costs clearly.</p>
+      <p class="footer-copy">© {{ currentYear }} CoRoute</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a routerLink="/help">Help & Support</a>
+      <a routerLink="/contact">Contact us</a>
+      <a routerLink="/terms">Terms of Service</a>
+      <a routerLink="/privacy">Privacy Policy</a>
+      <a routerLink="/refund-policy">Refund & Cancellation</a>
+    </nav>
+  </footer>
 
   <nav class="bottom-nav" aria-label="Mobile navigation">
 

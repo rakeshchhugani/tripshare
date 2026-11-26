@@ -45,6 +45,12 @@ export class App {
     { initialValue: this.router.url }
   );
   readonly isAuthRoute = computed(() => this.currentUrl().startsWith('/auth'));
+  // Chat screens fill the viewport like an app, so the site footer is left off there.
+  readonly showFooter = computed(() => {
+    const url = this.currentUrl().split('?')[0];
+    return !url.startsWith('/messages') && !/^\/trips\/[^/]+\/chat/.test(url);
+  });
+  readonly currentYear = new Date().getFullYear();
 
   private readonly platformId = inject(PLATFORM_ID);
 

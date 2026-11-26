@@ -292,10 +292,10 @@ const HERO_PHOTOS = [
             </div>
             <div class="auth-feat">
               <span class="auth-feat-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
               </span>
-              <strong>Secure Payments</strong>
-              <span class="auth-feat-sub">Encrypted &amp; safe transactions</span>
+              <strong>Transparent Costs</strong>
+              <span class="auth-feat-sub">Split trip expenses clearly in-app</span>
             </div>
             <div class="auth-feat">
               <span class="auth-feat-icon">
@@ -443,8 +443,8 @@ const HERO_PHOTOS = [
               <div><strong>Verified Hosts</strong><span>Identity checked</span></div>
             </div>
             <div class="auth-trust-item">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <div><strong>Secure Payments</strong><span>Encrypted &amp; safe</span></div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+              <div><strong>Transparent Costs</strong><span>Split expenses in-app</span></div>
             </div>
             <div class="auth-trust-item">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 9 22 9.5 17 14.5 18.5 22 12 18 5.5 22 7 14.5 2 9.5 9 9"/></svg>
@@ -453,24 +453,24 @@ const HERO_PHOTOS = [
           </div>
 
           <div class="auth-footer-links">
-            <span class="auth-footer-link" title="Privacy policy — coming soon">
+            <a class="auth-footer-link" routerLink="/privacy">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
               Privacy
-            </span>
-            <span class="auth-footer-link" title="Terms of service — coming soon">
+            </a>
+            <a class="auth-footer-link" routerLink="/terms">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
               Terms
-            </span>
-            <span class="auth-footer-link" title="Safety information — coming soon">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-              Safety
-            </span>
+            </a>
+            <a class="auth-footer-link" routerLink="/contact">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22 6 12 13 2 6"/></svg>
+              Contact
+            </a>
             <a class="auth-footer-link" routerLink="/help">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
               Help
             </a>
           </div>
-          <p class="auth-footer-copy">By continuing, you agree to our Terms of Service and Privacy Policy.</p>
+          <p class="auth-footer-copy">By continuing, you agree to our <a routerLink="/terms">Terms of Service</a> and <a routerLink="/privacy">Privacy Policy</a>.</p>
 
           <!-- Register form -->
           <ng-template #registerTpl>
@@ -936,6 +936,7 @@ const HERO_PHOTOS = [
     a.auth-footer-link { color: #45505f; cursor: pointer; }
     a.auth-footer-link:hover { color: #087747; }
     .auth-footer-copy { margin-top: 10px; text-align: center; font-size: 11.5px; color: #9aa4b2; line-height: 1.5; }
+    .auth-footer-copy a { color: #45505f; text-decoration: underline; }
 
     .benefit-card,
     .auth-mobile-copy,

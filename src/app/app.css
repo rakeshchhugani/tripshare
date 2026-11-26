@@ -379,6 +379,10 @@
   line-height: 1.5;
 }
 
+.footer .footer-copy {
+  font-size: 13px;
+}
+
 .footer-links {
   display: flex;
   flex-wrap: wrap;
@@ -518,6 +522,15 @@
   /* Pad page body so content clears the bottom nav */
   .page-body {
     padding-bottom: 80px;
+  }
+
+  /* With the footer shown, the footer (not the page body) clears the bottom nav */
+  .with-footer .page-body {
+    padding-bottom: 24px;
+  }
+
+  .with-footer .footer {
+    padding-bottom: 96px;
   }
 
   /* Bottom nav */

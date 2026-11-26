@@ -34,6 +34,10 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'auth', renderMode: RenderMode.Prerender },
   { path: 'profile', renderMode: RenderMode.Prerender },
   { path: 'forgot-password', renderMode: RenderMode.Prerender },
+  { path: 'terms', renderMode: RenderMode.Prerender },
+  { path: 'privacy', renderMode: RenderMode.Prerender },
+  { path: 'refund-policy', renderMode: RenderMode.Prerender },
+  { path: 'contact', renderMode: RenderMode.Prerender },
   { path: 'reset-password', renderMode: RenderMode.Prerender },
   { path: 'verify-email', renderMode: RenderMode.Prerender },
 
